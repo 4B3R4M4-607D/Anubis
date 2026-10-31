@@ -6,22 +6,33 @@ Added `web-parameter-names`, pinned SecLists
 `Discovery/Web-Content/burp-parameter-names.txt` at commit
 `00f80ec9cc39bed63ee40cf6805a6b1b77e87644` (6,453 lines, 54,157 bytes,
 SHA-256 `91f7e457415ffd0e4278d13887804036b62240a135a022a6fd6e831a7151899f`).
-Explicit request-file mode takes a queryless GET URL, exactly one exact-name or
-case-sensitive substring selector, and 1..25 candidates. It filters credentials,
-PII, state-changing and sensitive resource names, uses a plain text marker, repeats
+Explicit request-file mode takes a GET URL (static query controls are preserved),
+exactly one exact-name or case-sensitive substring selector, and 1..25 candidates.
+It filters credentials, PII, state-changing, SSRF and sensitive resource names,
+uses a plain text marker or an operator-supplied safe candidate value, repeats
 baseline/candidate responses and fails closed on unstable/truncated results. Stable
-differences are observations and are passed to the existing deterministic GET
-checks; no parameter-name match is a finding.
+differences are observations and only the selected parameter is passed to existing
+deterministic GET checks; no parameter-name match is a finding.
 
 Seven-app lab curriculum was bounded to 3 candidates/app at 2 rps and one thread.
 Juice Shop exact `q` on `/rest/products/search` found one stable parameter and the
 built-in SQLi verifier confirmed the known SQLite signature with control and repeat
-(scan `c8bbb16fa79a3dc1208ccb9e`, 19 requests, 1 verified SQLi). Six app roots had
+(scan `5fda199390284a099a755298`, 19 requests, 1 verified SQLi). Six app roots had
 no differences in their selected `Search` prefix; this is limited coverage, not a
 negative security result. Summary:
-`anubis-data/training/20261101T045455-parameter-discovery/summary.json`.
+`anubis-data/training/20261101T050545-parameter-discovery/summary.json` (latest replay after collision guard; Juice Shop `45939342b4ff33c41acd7db0`).
 `make build check` and the labelled 63-case corpus passed. External targets were
 not contacted.
+
+The authenticated extension fixes two important use cases: preserving a static
+GET form control (`Submit=Submit`) and using benign numeric `candidate_value=1` so
+the SQL verifier's baseline is valid. DVWA SQLi `id`, bWAPP SQLi `title`, and
+VulnNodeApp SQLi `id` all yielded a parameter observation and one verified built-in
+SQLi result. Temporary fixture cookies stayed outside Anubis artifacts and passed
+stdout/stderr leak checks. Summary:
+`anubis-data/training/20261101T050519-auth-parameter-discovery/summary.json`.
+Latest per-app scans: DVWA `b4c06f3c21fee3c0fdb353b5`, bWAPP
+`3bf781db63118578c65c7a0b`, VulnNodeApp `9640a879c1697750215ed758`.
 
 ## Pinned SecLists content discovery — 2026-11-01
 

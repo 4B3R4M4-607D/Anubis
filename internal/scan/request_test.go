@@ -522,12 +522,22 @@ func TestParameterDiscoveryValidationIsExplicitAndQuerylessGET(t *testing.T) {
 	if err := validateRequest(RequestSpec{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: valid}); err != nil {
 		t.Fatalf("valid parameter discovery rejected: %v", err)
 	}
+	if err := validateRequest(RequestSpec{URL: "http://lab.example/?Submit=Submit", Method: "GET", ParameterDiscovery: valid}); err != nil {
+		t.Fatalf("operator-supplied GET control query rejected: %v", err)
+	}
+	withValue := *valid
+	withValue.CandidateValue = "1"
+	if err := validateRequest(RequestSpec{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &withValue}); err != nil {
+		t.Fatalf("plain operator-supplied candidate value rejected: %v", err)
+	}
 	for _, spec := range []RequestSpec{
-		{URL: "http://lab.example/?q=1", Method: "GET", ParameterDiscovery: valid},
+		{URL: "http://lab.example/?bad=%", Method: "GET", ParameterDiscovery: valid},
+		{URL: "http://lab.example/#fragment", Method: "GET", ParameterDiscovery: valid},
 		{URL: "http://lab.example/", Method: "POST", ParameterDiscovery: valid},
 		{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "other", CandidateContains: "search", MaxCandidates: 5}},
 		{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "", MaxCandidates: 5}},
 		{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", CandidateExact: "search", MaxCandidates: 5}},
+		{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateExact: "id", CandidateValue: "' OR 1=1", MaxCandidates: 1}},
 		{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", MaxCandidates: 26}},
 	} {
 		if err := validateRequest(spec); err == nil {
@@ -538,8 +548,14 @@ func TestParameterDiscoveryValidationIsExplicitAndQuerylessGET(t *testing.T) {
 
 func TestParameterDiscoveryUsesStableGETCandidatesThenQueuesBuiltInChecks(t *testing.T) {
 	var candidateRequests, downstreamVerifierRequests int
+	controlQueryChanged := false
+	var changedQueries []string
 	candidateMarker := ""
 	transport := roundTrip(func(r *http.Request) (*http.Response, error) {
+		if (r.URL.Query().Has("search") || r.URL.Query().Has("mode")) && r.URL.Query().Get("mode") != "static" {
+			controlQueryChanged = true
+			changedQueries = append(changedQueries, r.URL.String())
+		}
 		body := "home"
 		if value := r.URL.Query().Get("search"); value != "" {
 			if strings.HasPrefix(value, "anubis") {
@@ -561,12 +577,13 @@ func TestParameterDiscoveryUsesStableGETCandidatesThenQueuesBuiltInChecks(t *tes
 	})
 	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 100,
 		WordlistSource: fixtureWordlist{candidates: []string{"search", "delete", "password"}},
-		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", MaxCandidates: 5}}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/?mode=static", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", MaxCandidates: 5}}},
 		Transport:      transport})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := e.Run(context.Background())
+	e.runRequestSpecs(context.Background(), e.options.Requests)
+	r := e.result
 	if len(r.WordlistRuns) != 1 {
 		t.Fatalf("parameter discovery accounting missing: %+v", r.WordlistRuns)
 	}
@@ -579,6 +596,9 @@ func TestParameterDiscoveryUsesStableGETCandidatesThenQueuesBuiltInChecks(t *tes
 	}
 	if downstreamVerifierRequests == 0 {
 		t.Fatal("differing parameter candidate was not queued for built-in verification")
+	}
+	if controlQueryChanged {
+		t.Fatalf("operator-supplied control query was dropped or modified during discovery/verifier requests: %q", changedQueries)
 	}
 	found := false
 	for _, endpoint := range r.Endpoints {
@@ -611,6 +631,30 @@ func TestParameterDiscoveryDropsUnstableCandidateResponse(t *testing.T) {
 	r := e.Run(context.Background())
 	if candidateRequests != 2 || len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Matches != 0 {
 		t.Fatalf("unstable candidate response was accepted: requests=%d runs=%+v", candidateRequests, r.WordlistRuns)
+	}
+}
+
+func TestParameterDiscoveryDoesNotReplaceOperatorControlValue(t *testing.T) {
+	var candidateRequests int
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 20,
+		WordlistSource: fixtureWordlist{candidates: []string{"search"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/?search=operator-value", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateExact: "search", MaxCandidates: 1}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Query().Get("search") != "operator-value" {
+				candidateRequests++
+			}
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader("stable response"))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.runRequestSpecs(context.Background(), e.options.Requests)
+	if candidateRequests != 0 || len(e.result.WordlistRuns) != 1 {
+		t.Fatalf("operator control was replaced by parameter candidate: requests=%d runs=%+v", candidateRequests, e.result.WordlistRuns)
+	}
+	run := e.result.WordlistRuns[0]
+	if run.Selected != 0 || run.Filtered != 1 || run.StopReason != "candidate-names-collide-with-control-query" {
+		t.Fatalf("control-query collision was misreported: %+v", run)
 	}
 }
 

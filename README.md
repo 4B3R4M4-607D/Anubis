@@ -259,13 +259,15 @@ observations only, never as vulnerability findings. Candidate requests are bound
 by `max_candidates` (1..25), plus two not-found controls; the global rate and scan
 budget also apply.
 
-Parameter-name discovery is opt-in and requires an explicit queryless GET request.
-Choose one case-sensitive substring filter or one exact name. Anubis repeats the
-baseline and each candidate request to suppress unstable responses, uses a plain
-alphanumeric marker, and filters sensitive or action-like parameter names. Stable
-differences become endpoint observations and are passed to built-in deterministic
-checks; the wordlist match itself is never a finding. Each candidate costs two
-discovery requests, plus any verifier traffic under the ordinary request budget.
+Parameter-name discovery is opt-in and requires an explicit GET request. Its URL
+may include operator-supplied control query values, which Anubis preserves; a
+candidate name already present in that query is skipped. Choose one case-sensitive
+substring filter or one exact name. Anubis repeats the baseline and each candidate
+request to suppress unstable responses, uses a plain alphanumeric marker unless a
+safe `candidate_value` is supplied, and filters sensitive or action-like parameter
+names. Stable differences become endpoint observations and are passed to built-in
+deterministic checks; the wordlist match itself is never a finding. Each candidate
+costs two discovery requests, plus verifier traffic under the ordinary budget.
 Example for the local Juice Shop lab:
 
 ```json
@@ -279,6 +281,12 @@ Example for the local Juice Shop lab:
 
 GET handlers can still perform state changes. Use this only on explicitly
 authorized endpoints and session contexts.
+
+For a numeric parameter whose arbitrary marker makes the baseline invalid, an
+operator can supply a harmless expected value such as `candidate_value: "1"`.
+Values are restricted to letters, digits, dot, underscore and hyphen. This value
+is only for identifying the parameter; SQLi/XSS payloads still come from the
+deterministic verifier.
 
 A selected request can refresh a form nonce with `token_source_url` and
 `token_field`. Before each baseline/probe the engine fetches that same-origin,

@@ -141,15 +141,18 @@ two not-found controls. The current content list is SecLists
 `Discovery/Web-Content/common.txt`, pinned at the same commit and verified by size
 and SHA-256 before use.
 
-Parameter-name discovery is a separate explicit request-file mode on a queryless
-GET URL. The operator supplies one exact name or a case-sensitive substring and a
-1..25 maximum. Names that look like credentials, personal data, state changes or
-sensitive resource selectors are filtered. The baseline is repeated and each
-candidate is requested twice with the same plain alphanumeric marker; unstable or
-truncated responses fail closed. A stable difference is recorded as a parameter
-observation and queued for the existing deterministic GET checks. It is not a
-vulnerability verdict. Each selected candidate costs two discovery requests, plus
-the normal verifier spend. SecLists
+Parameter-name discovery is a separate explicit request-file mode on an operator
+selected GET URL. It may include static control query values, which are preserved;
+candidate names colliding with those values are skipped. The operator supplies one
+exact name or a case-sensitive substring and a 1..25 maximum. Names that look like
+credentials, personal data, state changes, SSRF destinations or sensitive resource
+selectors are filtered. The baseline is repeated and each candidate is requested
+twice; the default value is a plain alphanumeric marker, or an operator may supply a
+safe value from letters, digits, dot, underscore and hyphen when a typed parameter
+needs a valid baseline (for example `id=1`). Unstable or truncated responses fail
+closed. A stable difference is recorded as a parameter observation and queued for
+the existing deterministic GET checks. It is not a vulnerability verdict. Each
+selected candidate costs two discovery requests, plus the normal verifier spend. SecLists
 `Discovery/Web-Content/burp-parameter-names.txt` is pinned at commit
 `00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, SHA-256
 `91f7e457415ffd0e4278d13887804036b62240a135a022a6fd6e831a7151899f`.

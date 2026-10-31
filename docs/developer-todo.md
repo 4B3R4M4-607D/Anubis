@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint `b4f2cb2`; parameter discovery
+Terakhir diperbarui: 2026-11-01. Base checkpoint `a2240d8`; parameter discovery
 sudah diimplementasikan dan divalidasi di tujuh lab. Lanjutkan TODO endpoint-specific.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
@@ -84,22 +84,32 @@ Port lab 38101–38107.
   404 dan fail-closed pada timestamp/control dinamis.
 - [x] Pin SecLists `Discovery/Web-Content/burp-parameter-names.txt` pada commit
   `00f80ec9…`, SHA-256 `91f7e457…`, 6.453 baris, ukuran 54.157 byte, MIT.
-- [x] Tambahkan parameter discovery eksplisit untuk queryless GET: exact-name atau
-  substring filter, maksimum 25, marker alfanumerik, baseline dan kandidat diulang,
-  nama sensitif/aksi disaring; perbedaan stabil diteruskan ke built-in GET checks.
+- [x] Tambahkan parameter discovery eksplisit untuk GET: exact-name atau substring
+  filter, maksimum 25, optional stable control query and safe candidate value,
+  baseline dan kandidat diulang, nama sensitif/aksi disaring; hanya parameter
+  terpilih diteruskan ke built-in GET checks.
 - [x] Uji positive/patched engine fixture, exact-name selector dan validasi request;
   Juice Shop `/rest/products/search?q=` menghasilkan satu parameter observation
-  dan built-in SQLi verified dengan kontrol/repeat. Run `c8bbb16fa79a3dc1208ccb9e`.
+  dan built-in SQLi verified dengan kontrol/repeat. Run `5fda199390284a099a755298`.
+- [x] Pertahankan query kontrol GET yang operator berikan dan batasi verifier ke
+  parameter terpilih. Nilai kandidat aman yang eksplisit tersedia bagi tipe numerik
+  agar respons marker invalid tidak menjadi baseline error. Regression test
+  membuktikan query kontrol tetap utuh dan parameter lain tidak ikut diprobing.
 - [x] Jalankan curriculum bounded pada tujuh app. Juice Shop endpoint khusus `q`
   memberi positive; enam root lainnya memilih tiga kandidat `Search` dan tidak
   menunjukkan perbedaan. Run awal root-only juga tidak menemukan parameter.
   Ini bukan hasil clean: selain prefix Juice Shop, sampel sangat sempit. Summary:
-  `20261101T045455-parameter-discovery`; lesson ini dijalankan setelah safety
+  `20261101T050545-parameter-discovery` (replay after collision guard); lesson ini dijalankan setelah safety
   filter sensitif diperketat. Juice Shop menemukan `q` dan mengirimnya ke verifier;
   enam aplikasi lain hanya menguji tiga nama `Search` di root.
-- [ ] Perluas parameter-name lesson ke endpoint-specific fixture yang terkonfirmasi
-  pada enam app lainnya dan pasangkan kontrol negatif stabil per aplikasi; jangan
-  simpulkan tidak ada parameter dari root atau prefix terbatas.
+- [~] Endpoint-specific authenticated lessons: DVWA `id` (control `Submit=Submit`,
+  `candidate_value=1`), bWAPP `title`, dan VulnNodeApp `id` (`default=English`,
+  `candidate_value=1`) masing-masing menghasilkan parameter observation dan SQLi
+  verified pada 2 rps, 1 thread. Summary `20261101T050519-auth-parameter-discovery` (latest replay; verified positives reconfirmed).
+  Juice Shop `q` sudah menjadi positive sebelumnya. WebGoat, WebWolf dan VulnerableApp
+  masih perlu endpoint-specific positive/patched controls.
+- [ ] Perluas parameter-name lesson ke tiga lab tersisa dan pasangkan kontrol negatif
+  stabil per aplikasi; jangan simpulkan tidak ada parameter dari root/prefix terbatas.
 - [ ] Verifikasi keamanan semantic-name blocklist terhadap SecLists lengkap; tambahkan
   unit fixtures untuk alias camelCase/underscore dan parameter yang sensitif tetapi
   tidak mengandung token yang sekarang diblokir.

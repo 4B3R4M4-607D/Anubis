@@ -1,5 +1,28 @@
 # Hermes development log
 
+## Follow-up — authenticated parameter controls and query preservation (2026-11-01)
+
+The bounded parameter-name mode now preserves explicit operator-supplied GET control
+query values and skips candidate names already present. When a candidate is found,
+only that selected parameter is passed to the existing deterministic GET checks;
+other static control parameters are not fuzzed. Added `candidate_value` for safe
+alphanumeric/dot/underscore/hyphen baselines when the default marker is invalid for a
+typed field. The scanner validates the value and keeps all SQL/XSS payloads inside
+the built-in verifier. Tests cover query preservation, verifier-only selection,
+candidate collisions, safe-value validation, cancellation and counters.
+
+Authenticated local lessons acquire fixture sessions outside Anubis and pass a
+temporary Netscape cookie jar. DVWA's GET SQLi handler requires `Submit=Submit`, and
+the numeric `id` baseline requires `1`; bWAPP's `title` and VulnNodeApp's numeric `id`
+also reached their existing built-in SQLi verifiers. All three parameter leads were
+confirmed by SQL error signature + control + repeat (DVWA 19 requests, bWAPP 10,
+VulnNodeApp 19). The fixture harness checked stdout/stderr and artifact directories
+for cookie leakage. Summary:
+`anubis-data/training/20261101T050519-auth-parameter-discovery/summary.json`. Latest scan IDs: DVWA `b4c06f3c21fee3c0fdb353b5`, bWAPP `3bf781db63118578c65c7a0b`, VulnNodeApp `9640a879c1697750215ed758`. Replayed after the final code changes; all three still confirmed.
+Scan IDs and remaining coverage are in the matrix. This materially improves the
+parameter-discovery-to-verifier path, but WebGoat, WebWolf and VulnerableApp still
+need endpoint-specific positive/patched lessons. No external target was contacted.
+
 ## Follow-up — bounded SecLists parameter-name discovery (2026-11-01)
 
 Added pinned `web-parameter-names` from SecLists
@@ -18,9 +41,9 @@ The seven-app lesson used 1 thread, 2 rps and max 60 requests/app. Juice Shop's
 known `/rest/products/search` endpoint with exact `q` produced one stable parameter
 observation and the built-in SQL verifier confirmed the known SQLite error with a
 benign control and repeat: one high verified SQLi in 19 total requests (scan
-`c8bbb16fa79a3dc1208ccb9e`). Six other app roots tested only three `Search` names
+`5fda199390284a099a755298`). Six other app roots tested only three `Search` names
 each and showed no difference; these narrow prefixes are not negative coverage.
-Summary: `anubis-data/training/20261101T045455-parameter-discovery/summary.json`.
+Latest replay summary: `anubis-data/training/20261101T050545-parameter-discovery/summary.json`; Juice Shop positive scan `45939342b4ff33c41acd7db0`. The six root-only lessons remain narrow and inconclusive.
 An initial all-roots lesson without the Juice Shop endpoint found no leads; the
 targeted known positive showed why root-only curriculum was insufficient. No
 external target was contacted. Next, expand endpoint-specific positive/patched

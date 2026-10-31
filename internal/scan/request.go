@@ -98,15 +98,16 @@ type WordlistCandidateSource interface {
 }
 
 type RequestSpec struct {
-	TokenSourceURL     string                  `json:"token_source_url,omitempty"`
-	TokenField         string                  `json:"token_field,omitempty"`
-	URL                string                  `json:"url"`
-	Method             string                  `json:"method"`
-	Headers            http.Header             `json:"headers,omitempty"`
-	Body               string                  `json:"body,omitempty"`
-	PathTraversal      *PathTraversalSpec      `json:"path_traversal,omitempty"`
-	ContentDiscovery   *ContentDiscoverySpec   `json:"content_discovery,omitempty"`
-	ParameterDiscovery *ParameterDiscoverySpec `json:"parameter_discovery,omitempty"`
+	TokenSourceURL      string                  `json:"token_source_url,omitempty"`
+	TokenField          string                  `json:"token_field,omitempty"`
+	URL                 string                  `json:"url"`
+	Method              string                  `json:"method"`
+	Headers             http.Header             `json:"headers,omitempty"`
+	Body                string                  `json:"body,omitempty"`
+	PathTraversal       *PathTraversalSpec      `json:"path_traversal,omitempty"`
+	ContentDiscovery    *ContentDiscoverySpec   `json:"content_discovery,omitempty"`
+	ParameterDiscovery  *ParameterDiscoverySpec `json:"parameter_discovery,omitempty"`
+	verifyOnlyParameter string
 }
 
 // PathTraversalSpec is an explicit operator-provided canary check. It never
@@ -133,6 +134,7 @@ type ParameterDiscoverySpec struct {
 	Wordlist          string `json:"wordlist"`
 	CandidateContains string `json:"candidate_contains"`
 	CandidateExact    string `json:"candidate_exact,omitempty"`
+	CandidateValue    string `json:"candidate_value,omitempty"`
 	MaxCandidates     int    `json:"max_candidates"`
 }
 
@@ -184,8 +186,21 @@ func validateRequest(s RequestSpec) error {
 				}
 			}
 		}
-		if s.Method != "GET" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.Body != "" || u.RawQuery != "" || u.Fragment != "" || p.Wordlist != "web-parameter-names" || filterCount != 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
-			return fmt.Errorf("parameter discovery requires queryless GET, pinned web-parameter-names list, exactly one substring or exact-name filter and max_candidates 1..25")
+		if p.CandidateValue != "" {
+			if len(p.CandidateValue) > 64 {
+				return fmt.Errorf("parameter discovery candidate_value must be 1..64 plain characters")
+			}
+			for _, r := range p.CandidateValue {
+				if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || strings.ContainsRune("._-", r)) {
+					return fmt.Errorf("parameter discovery candidate_value must be 1..64 plain characters")
+				}
+			}
+		}
+		if s.Method != "GET" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.Body != "" || u.Fragment != "" || p.Wordlist != "web-parameter-names" || filterCount != 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
+			return fmt.Errorf("parameter discovery requires an explicit GET URL, pinned web-parameter-names list, exactly one substring or exact-name filter and max_candidates 1..25")
+		}
+		if _, err := url.ParseQuery(u.RawQuery); err != nil {
+			return fmt.Errorf("parameter discovery URL has invalid control query: %w", err)
 		}
 	}
 	if p := s.PathTraversal; p != nil {
@@ -388,6 +403,9 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 	selected, input, deduplicated, filtered, limited, digest, err := selector(p.Wordlist, filter, p.MaxCandidates)
 	safe := make([]string, 0, len(selected))
 	seen := map[string]bool{}
+	baseURL, _ := url.Parse(spec.URL) // validateRequest parsed this URL.
+	baseQuery := baseURL.Query()
+	controlCollisions := 0
 	for _, name := range selected {
 		normalized, ok := wordlists.NormalizeParameterName(name)
 		matches := strings.Contains(normalized, p.CandidateContains)
@@ -396,6 +414,11 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 		}
 		if !ok || !matches {
 			filtered++
+			continue
+		}
+		if baseQuery.Has(normalized) {
+			filtered++ // Do not replace an operator-supplied control value.
+			controlCollisions++
 			continue
 		}
 		if seen[normalized] {
@@ -409,9 +432,19 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 	run := model.WordlistRun{ID: p.Wordlist, Mode: "parameter-discovery", SHA256: digest, InputEntries: input, Deduplicated: deduplicated, Filtered: filtered, Selected: len(selected), Limited: limited}
 	index := len(e.result.WordlistRuns)
 	e.result.WordlistRuns = append(e.result.WordlistRuns, run)
-	if err != nil || len(selected) == 0 {
+	if err != nil {
 		e.result.WordlistRuns[index].StopReason = "wordlist-unavailable-or-invalid"
-		e.issue("coverage", spec.URL, "pinned parameter-name wordlist unavailable or no safe candidates matched the explicit filter")
+		e.issue("coverage", spec.URL, "pinned parameter-name wordlist unavailable or invalid")
+		return
+	}
+	if len(selected) == 0 {
+		e.result.WordlistRuns[index].StopReason = "candidate-filter-empty"
+		if controlCollisions > 0 {
+			e.result.WordlistRuns[index].StopReason = "candidate-names-collide-with-control-query"
+			e.issue("coverage", spec.URL, "all selected parameter names are already present in the operator-supplied control query; no candidates sent")
+		} else {
+			e.issue("coverage", spec.URL, "pinned parameter-name wordlist has no safe candidates matched by the explicit filter")
+		}
 		return
 	}
 	if limited > 0 {
@@ -431,7 +464,13 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 		e.issue("coverage", spec.URL, "parameter discovery stopped because the baseline response was unstable or truncated")
 		return
 	}
-	marker := "anubis" + e.ID()
+	marker := p.CandidateValue
+	normalizeMarker := true
+	if marker == "" {
+		marker = "anubis" + e.ID()
+	} else {
+		normalizeMarker = false
+	}
 	var verifiedSpecs []RequestSpec
 	for _, name := range selected {
 		if ctx.Err() != nil {
@@ -439,7 +478,8 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 			return
 		}
 		u, _ := url.Parse(spec.URL)
-		query := url.Values{name: []string{marker}}
+		query := u.Query()
+		query.Set(name, marker)
 		u.RawQuery = query.Encode()
 		probe := spec
 		probe.URL = u.String()
@@ -465,8 +505,12 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 			e.issue("coverage", probe.URL, "parameter candidate response was truncated")
 			return
 		}
-		firstSig := parameterResponseSignature(first, probe.URL, name, marker)
-		secondSig := parameterResponseSignature(second, probe.URL, name, marker)
+		signatureMarker := marker
+		if !normalizeMarker {
+			signatureMarker = ""
+		}
+		firstSig := parameterResponseSignature(first, probe.URL, name, signatureMarker)
+		secondSig := parameterResponseSignature(second, probe.URL, name, signatureMarker)
 		if first.Status == http.StatusNotFound || first.Status == http.StatusUnauthorized || first.Status == http.StatusForbidden || firstSig != secondSig {
 			continue
 		}
@@ -476,10 +520,13 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 		}
 		e.result.WordlistRuns[index].Matches++
 		observationURL := *u
-		observationURL.RawQuery = url.QueryEscape(name) + "=[ANUBIS_VALUE]"
+		observationQuery := observationURL.Query()
+		observationQuery.Set(name, "[ANUBIS_VALUE]")
+		observationURL.RawQuery = observationQuery.Encode()
 		e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{Method: http.MethodGet, ContextID: contextID, URL: redact.URL(observationURL.String()), StatusCode: first.Status, ContentType: first.Header.Get("Content-Type"), Source: "wordlist:" + p.Wordlist})
 		probe.ParameterDiscovery = nil
 		probe.ContentDiscovery = nil
+		probe.verifyOnlyParameter = name
 		verifiedSpecs = append(verifiedSpecs, probe)
 	}
 	finalRun := &e.result.WordlistRuns[index]
@@ -705,6 +752,9 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 		e.verifyPathTraversal(ctx, contextID, spec, r)
 		e.discoverContentPaths(ctx, contextID, spec)
 		e.discoverParameterNames(ctx, contextID, spec, r)
+		if spec.ParameterDiscovery != nil {
+			continue // Only the selected discovered parameter is sent to built-in checks below.
+		}
 		jsonBody := spec.Method == "POST" && strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/json")
 		if spec.Method == "POST" && !strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/x-www-form-urlencoded") && !jsonBody {
 			continue
@@ -731,6 +781,9 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 		}
 		sort.Strings(keys)
 		for _, key := range keys {
+			if spec.verifyOnlyParameter != "" && key != spec.verifyOnlyParameter {
+				continue
+			}
 			if sensitiveInput(key) || key == spec.TokenField {
 				continue
 			}

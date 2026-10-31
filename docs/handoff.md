@@ -45,14 +45,20 @@ checkpoint is not a resumable scan.
 
 Latest tested SecLists features: install the pinned LFI, content-path or parameter
 list with `wordlists install <ID>`. Content and parameter discovery only run from
-explicit request-file entries. For parameter discovery, use a queryless GET URL,
-one `candidate_exact` or `candidate_contains` filter, and `max_candidates` (1..25).
-The baseline and candidates repeat for stability; stable parameter differences are
-sent to built-in GET checks but remain leads unless a verifier establishes a result.
+explicit request-file entries. For parameter discovery, use a GET URL (including any required static control
+query), one `candidate_exact` or `candidate_contains` filter, and `max_candidates`
+(1..25). Static GET controls are preserved; candidate-name collisions are skipped.
+Use a safe `candidate_value` when a default marker would make a typed baseline
+invalid. The baseline and candidates repeat for stability; only the discovered
+parameter is sent to built-in GET checks, and it remains a lead unless a verifier
+establishes a result.
 See [README](../README.md) and [architecture](architecture.md) for the contracts.
 The bounded seven-lab lesson can be replayed with
 `python3 scripts/train-parameter-discovery.py`; it uses local fixture services and
-keeps each run under `anubis-data/training/` (ignored by Git).
+keeps each run under `anubis-data/training/` (ignored by Git). Authenticated positive
+controls can be replayed with `python3 scripts/train-parameter-authenticated.py`; it
+obtains fixture cookies in the harness and checks that cookie values do not enter
+CLI output or artifacts.
 
 For LFI canary verification, install the pinned list with
 `wordlists install lfi-path-test`, then explicitly select it in a private request
