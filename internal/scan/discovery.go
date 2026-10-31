@@ -151,7 +151,24 @@ func discoverHTML(base string, body []byte) document {
 				if typ == "password" || sensitiveInput(name) {
 					sensitive = true
 				}
-				if typ == "submit" || typ == "reset" || typ == "button" || typ == "file" {
+				if typ == "submit" || typ == "image" {
+					// A browser submits the clicked submit control. Forms that gate
+					// their handler on isset($_GET['Submit']) never execute otherwise,
+					// so omitting it silently skips the actual endpoint.
+					if name != "" {
+						value := attr(input, "value")
+						if value == "" {
+							value = "Submit"
+						}
+						if len(value) > 256 || sensitiveInput(name) {
+							value = "Submit"
+						}
+						names[name] = true
+						q.Add(name, value)
+					}
+					return
+				}
+				if typ == "reset" || typ == "button" || typ == "file" {
 					return
 				}
 				if (typ == "checkbox" || typ == "radio") && !hasAttr(input, "checked") {

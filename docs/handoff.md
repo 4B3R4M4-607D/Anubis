@@ -6,7 +6,13 @@ serah terima. Baseline kode terakhir: `05d7dec`. Dokumen ini melengkapi TODO den
 konteks lingkungan dan batas desain.
 
 Current continuation (2026-11-01):
-[provenance/workflow/recovery](provenance-workflow-resume.md) documents the latest
+[hermes.md](hermes.md) is the latest session log: built-in error-based SQL injection
+verifier, additional disclosure probes, workflow/form hardening, the six-service
+curriculum rerun and the InstaDeep integration check.
+[lab-coverage-matrix.md](lab-coverage-matrix.md) records per-module expected versus
+observed behaviour, scan IDs and gaps; it supersedes the older aggregate tables for
+current detector claims.
+[provenance-workflow-resume.md](provenance-workflow-resume.md) documents the earlier
 features, schema compatibility, measured runs and remaining acceptance work.
 [Reference review](reference-review.md) records read-only THORN/BLACK-RECON
 analysis; no reference source was copied or executed. Source maps are observations;

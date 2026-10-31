@@ -59,6 +59,10 @@ type Engine struct {
 	requestSequence int
 	surfaceLimited  bool
 	secrets         []string
+	sqlProbes       int
+	sqlLimitNoted   bool
+	sqlBudgetNoted  bool
+	sqlSeen         map[string]bool
 }
 type page struct {
 	url, source string
@@ -587,6 +591,11 @@ func (e *Engine) parameters(ctx context.Context, raw string, baseline response) 
 		if r.Status == 200 && strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "text/html") && strings.Contains(string(r.Body), marker) && !strings.Contains(string(baseline.Body), marker) {
 			e.add("potential", "medium", "Unescaped HTML input reflection", v.String(), key, "Unique input containing HTML markup was reflected unchanged in an HTML response. Browser execution and context safety are unverified; do not report this as confirmed XSS.")
 		}
+		// The SQL comparison runs on the original value, not the reflection
+		// marker: an error page or a differential result is only meaningful
+		// against the request that the application actually served.
+		original := *u
+		e.sqlInjection(ctx, sqlTarget{ContextID: "scan", Method: "GET", URL: raw, Values: original.Query(), Key: key, Baseline: baseline, BaselineKnown: true})
 		l := strings.ToLower(key)
 		if !(strings.Contains(l, "redirect") || l == "next" || l == "url" || l == "return" || l == "continue") {
 			continue

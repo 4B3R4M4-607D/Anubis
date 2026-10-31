@@ -1,156 +1,113 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Baseline implementasi: commit `05d7dec`.
-Status: experimental alpha. Checklist ini pekerjaan berikutnya, bukan daftar
-fitur yang semuanya sudah selesai. Kerjakan berurutan; catat hasil dan hambatan
-di [progress.md](progress.md).
+Terakhir diperbarui: 2026-11-01 (sore). Baseline implementasi: commit `05d7dec`,
+sesi pengembangan terakhir dicatat di [hermes.md](hermes.md).
+Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
+[progress.md](progress.md).
+
+Legenda: `[x]` selesai dan diverifikasi pada sesi 2026-11-01, `[~]` sebagian,
+`[ ]` belum.
 
 ## 1. Ambil alih dan pastikan baseline
 
-- [ ] Baca [handoff](handoff.md), [progress](progress.md), lalu
-  [kontrak fitur terbaru](provenance-workflow-resume.md). Gunakan
-  [architecture](architecture.md) untuk mencari kode. `hermes.md` dan review lama
-  adalah riwayat; jangan menganggap semua kekurangan di sana masih berlaku.
-- [ ] Periksa `git status --short` dan `git log -5 --oneline`. Pertahankan perubahan
-  operator/dev lain. Buat branch kerja bila diperlukan; jangan reset working tree.
-- [ ] Pastikan Go 1.24+, C compiler dan Python 3 tersedia. Ikuti opsi cache lokal
-  di handoff jika cache Go tidak bisa ditulis. Jangan memasang dependency global
-  atau memakai sudo untuk scan/toolchain Anubis.
-- [ ] Periksa Docker yang sudah berjalan dengan perintah di bawah. Enam aplikasi
-  ditambah WebWolf berarti tujuh service, bukan tujuh corpus independen.
-- [ ] Jika pindah mesin, pindahkan evidence/database yang diperlukan secara privat.
-  Git tidak membawa `anubis-data/`, session, image/volume atau source lab ignored.
-  Sebelum membuka database lama dengan binary baru, simpan backup konsisten
-  dengan scanner berhenti atau gunakan fasilitas backup SQLite. Schema saat ini 3;
-  binary yang hanya mendukung schema 2 menolak database tersebut.
-- [ ] Jalankan baseline berikut dan catat hasilnya sebelum mengubah engine.
-
-```sh
-git status --short
-git log -5 --oneline
-make build check
-./bin/anubis --home ./anubis-data lab benchmark
-python3 scripts/test-checkpoint-resume.py
-docker compose -f lab/docker/compose.yaml ps -a
-./bin/anubis --home ./anubis-data/managed-lab doctor --json
-```
-
-Baseline yang diharapkan: build/vet/race tests lolos, corpus 48/48, verified
-TP/FP/FN/TN = 11/0/0/23, reflection = 5/0/0/4, coverage = 2/0/0/3, dan uji
-kill/restart lolos. Jika berbeda, investigasi sebelum menambah fitur. Angka itu
-hanya berlaku untuk corpus ini. `doctor` menunjukkan kondisi tool di data home
-tersebut; tool hilang di mesin baru bukan kegagalan detector.
+- [x] Baca [handoff](handoff.md), [progress](progress.md), lalu
+  [kontrak fitur terbaru](provenance-workflow-resume.md). `hermes.md` dan review lama
+  adalah riwayat.
+- [x] Periksa `git status --short` dan `git log -5 --oneline`. Working tree bersih
+  saat mulai; tidak ada reset.
+- [x] Pastikan Go 1.24+, C compiler dan Python 3 tersedia (Go 1.26.5, gcc 15.3.0,
+  Python 3.14.6). Cache lokal dipakai via `GOMODCACHE`/`GOCACHE`; tanpa sudo.
+- [x] Periksa Docker: 7 service + edge up, WebGoat `unhealthy` karena healthcheck
+  image (login tetap berfungsi).
+- [x] Baseline dijalankan dan cocok dengan harapan (corpus 48/48, verified
+  11/0/0/23, reflection 5/0/0/4, coverage 2/0/0/3, kill/restart lolos).
+- [ ] Pindah mesin: evidence/database harus dipindah privat; schema 3 tidak dibaca
+  binary schema 2. (Tidak berlaku untuk sesi ini.)
 
 Jangan reset volume, `down -v`, prune image atau menghentikan service host lain.
-Port lab sudah dialokasikan pada loopback 38101–38107. WebGoat bisa berstatus
-unhealthy akibat healthcheck image; periksa HTTP/session sebelum mengubah container.
+Port lab 38101–38107.
 
-## 2. Prioritas pertama: perluas kontrol workflow dan form
+## 2. Prioritas pertama: perluas kontrol workflow dan form — SELESAI
 
-- [ ] Tambahkan fixture positif/negatif untuk extractor `json:dotted.path`:
-  string/number, field hilang, tipe salah, JSON invalid dan nilai terlalu besar.
-- [ ] Tambahkan kontrol encoding query/header/form serta input HTML yang ambigu,
-  disabled atau hilang. Periksa error tidak membocorkan nilai runtime.
-- [ ] Uji POST berurutan pada fixture lokal: assertion gagal menghentikan langkah
-  berikutnya, transport failure tidak menyebabkan auto-retry POST, scope/origin
-  tetap diperiksa setelah interpolasi.
-- [ ] Tambahkan kasus redaksi untuk nonce/body/header yang diekstrak. Periksa CLI,
-  SQLite, JSON/Markdown dan audit subprocess, bukan hanya stdout.
-- [ ] Tentukan kebutuhan JSON/multipart body bersama use case yang jelas sebelum
-  menambah format baru. Saat ini interpolasi body hanya URL-encoded.
+- [x] Fixture positif/negatif untuk extractor `json:dotted.path`: string, integer,
+  desimal, field hilang, boolean/objek/array (tipe salah), JSON invalid, path kosong,
+  segmen kosong. Lihat `TestExtractorJSONDottedPath`.
+- [x] Kontrol extractor `input:` untuk input ambigu (duplikat), `disabled`, hilang,
+  tanpa `value`, dan nilai kosong (sekarang ditolak). Lihat
+  `TestExtractorInputAmbiguity`.
+- [x] Kontrol encoding query/header/form: nilai dengan `&`, `=`, spasi, `+` tidak
+  menciptakan parameter/field baru; header divalidasi **ulang setelah** substitusi
+  (CRLF/NUL/hop-by-hop ditolak); body non-urlencoded dengan template ditolak.
+- [x] Uji POST berurutan: assertion gagal menghentikan langkah berikutnya, POST tidak
+  di-retry otomatis pada kegagalan transport ambigu, scope diperiksa ulang setelah
+  interpolasi.
+- [x] Kasus redaksi untuk nonce yang diekstrak: nilai didaftarkan sebagai runtime
+  secret saat ekstraksi, dan uji end-to-end CLI memastikan nonce tidak muncul di
+  stdout/stderr, `result.json`, Markdown, maupun SQLite. (Audit subprocess tidak
+  relevan: workflow tidak menjalankan subprocess.)
+- [x] Keputusan JSON/multipart body: **belum ditambahkan**. Interpolasi body tetap
+  hanya urlencoded karena belum ada use case tervalidasi yang membutuhkannya;
+  permintaan API JSON dicatat sebagai gap method-profile.
 
-Selesai jika fixture positif/negatif lolos, tidak ada secret canary tersimpan,
-dan workflow failure tidak dilaporkan sebagai keberhasilan assessment. HTTP 200
-atau dua langkah yang lolos belum membuktikan CSRF/login bypass.
+## 3. Latihan lab per modul — matriks dibuat, sebagian modul masih gap
 
-Kode awal: `internal/scan/workflow.go`, `request.go`, `headers.go`,
-`workflow_test.go`, dan `internal/cli/scan.go`.
-
-## 3. Latihan lab per modul, bukan sekadar service reachable
-
-- [ ] Buat matriks di docs: aplikasi/modul, session diperlukan, method,
-  positive control, patched/negative control, expected/observed, scan ID,
-  evidence path dan alasan gap.
-- [ ] Jalankan curriculum yang ada terlebih dahulu bila akses lab tersedia.
-  Script memperoleh session fixture di luar engine; ini bukan fitur auto-login.
-
-```sh
-python3 scripts/train-seven.py
-ANUBIS_TRAIN_ONLY=dvwa ANUBIS_DVWA_SECURITY=impossible python3 scripts/train-seven.py
-```
-
-- [ ] Pilih modul berikutnya berdasarkan gap matriks: discovery, method,
-  access/session, token, budget, tool atau detector. Jangan menyebut semua hasil
-  kosong sebagai FN. Jangan mengklaim semua pelajaran aplikasi sudah tercakup.
-- [ ] Untuk bug engine yang ditemukan, buat reproducer lokal kecil dan kontrol
-  negatif sebelum memperbaiki detector; kemudian jalankan ulang modul terkait.
-- [ ] Pertahankan source-map sebagai observation dan XSS reflection sebagai
-  potential. Hubungan evidence lintas tool tidak otomatis membuktikan exploit.
-- [ ] Catat tool/version/template snapshot, request spend dan limit. Tool exit 0
-  dengan budget habis tetap partial. Ukur dengan budget yang eksplisit.
-
-Selesai per modul jika hasil bisa direproduksi dan expected/observed serta gap
-tercatat. Tidak ada target "semua bug harus ditemukan" atau klaim akurasi dunia
-nyata dari corpus sintetis. Simpan session/evidence di lokasi ignored.
+- [x] Matriks aplikasi/modul, session, method, kontrol positif, kontrol patched,
+  expected/observed, scan ID, evidence path dan alasan gap:
+  [lab-coverage-matrix.md](lab-coverage-matrix.md).
+- [x] Curriculum dijalankan untuk enam service (Juice Shop, VulnerableApp, DVWA low,
+  DVWA impossible, VulnNodeApp, bWAPP). WebGoat/WebWolf belum: sesi operator belum
+  diberikan pada sesi ini.
+- [~] Pilih modul berikutnya berdasarkan gap matriks: bWAPP SQLi/XSS module (page
+  budget), VulnerableApp (method profile JSON/POST), dan Juice Shop write endpoints.
+  Ketiganya butuh perubahan engine, bukan sekadar menambah budget.
+- [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:
+  (a) header injection lewat interpolasi, (b) probe SQL kehilangan token preflight,
+  (c) form GET yang butuh nilai tombol submit. Ketiganya punya uji regresi.
+- [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai
+  potential.
+- [~] Catat tool/version/template snapshot, request spend dan limit. Sesi ini hanya
+  memakai engine bawaan (`--builtin-only`), jadi snapshot toolchain identik dengan
+  baseline; `requests_by_stage` tercatat per scan.
 
 ## 4. OAST: buktikan collector sebelum verifier
 
-- [ ] Gunakan provider yang dipilih operator. Laptop tidak perlu inbound port:
-  client mendaftarkan payload dan polling outbound. Jelaskan data apa yang akan
-  dikirim ke provider dan pilih fixture lokal untuk pengujian callback.
-- [ ] Buktikan callback terkontrol benar-benar diterima, bukan hanya proses client
-  berhasil berjalan. Uji provider unavailable, timeout, cancellation dan duplicate.
-- [ ] Rancang korelasi callback ke scan/request dengan nonce unik dan expiry;
-  callback asing/terlambat tidak boleh mengonfirmasi request lain.
-- [ ] Pisahkan event collector dari verdict. Belum boleh mengklaim verified SSRF
-  hanya karena tersedia payload domain atau event tanpa korelasi request.
+- [ ] Gunakan provider yang dipilih operator; jelaskan data yang dikirim.
+- [ ] Buktikan callback terkontrol benar-benar diterima (bukan hanya proses client
+  berjalan). Uji provider unavailable, timeout, cancellation, duplicate.
+- [ ] Rancang korelasi callback → scan/request dengan nonce unik dan expiry.
+- [ ] Pisahkan event collector dari verdict.
 
-Selesai jika callback valid dan kontrol negatif/expired teruji, redaksi/private
-artifact terjaga, dan kesimpulan sesuai konteks request. Gunakan CLI help serta
-bagian OAST README untuk opsi listener yang sudah ada.
+Tidak dikerjakan pada sesi 2026-11-01: belum ada provider yang dipilih operator, dan
+mengarang satu akan melanggar batas privasi target.
 
 ## 5. Browser XSS tetap opsional
 
-- [ ] Pertahankan verifikasi browser manual sampai ada kebutuhan fixture yang
-  tidak bisa dipenuhi verifier HTTP/Dalfox.
-- [ ] Jika browser ditambahkan, buktikan semua traffic termasuk subresource dan
-  redirect melalui boundary scope/session/budget. Periksa source/config Dalfox;
-  proxy CLI saja tidak membuktikan chromedp memakai proxy yang sama.
-- [ ] Tambahkan positive execution control, escaped/negative control,
-  cancellation dan containment test sebelum menaikkan verdict.
-
-Selesai jika eksekusi dan containment terbukti. Bila belum, biarkan potential
-dan tulis operator follow-up; jangan menambah browser sebagai dependency wajib.
+- [x] Verifikasi browser tetap manual; refleksi tetap `potential`
+  (bWAPP 4 kandidat, DVWA 1 kandidat pada sesi ini).
+- [ ] Jika browser ditambahkan, buktikan semua traffic (subresource + redirect)
+  lewat boundary scope/session/budget; periksa source/config Dalfox.
+- [ ] Tambahkan positive execution control, escaped/negative control, cancellation
+  dan containment test sebelum menaikkan verdict.
 
 ## 6. Portabilitas dan recovery lanjutan
 
-- [ ] Uji clean install di environment Linux terisolasi dengan user non-root,
-  tanpa mengubah tools global. Periksa Go build/libc, private Python venv,
-  dependency install/update/rollback, checksum dan error yang membantu debugging.
-- [ ] Ukur waktu, CPU/RAM/disk dan request spend pada baseline tetap; dokumentasikan
-  versi host/tool. Instalasi berhasil pada host sekarang belum cukup untuk release.
-- [ ] Pertahankan tes isolasi cache, redacted frontier, origin/port fairness dan
-  quota tool saat mengubah scheduling/recovery.
-- [ ] Jika perlu resume tool stage, desain fingerprint method/URL/body/session/
-  tool/template terlebih dahulu tanpa menyimpan raw secret. Resume sekarang hanya
-  pending GET ke scan baru; tidak merge temuan lama atau replay POST/workflow/tool.
-
-Selesai jika hasil fresh-host tercatat dan batas kompatibilitas jelas. Full stage
-resume adalah pekerjaan terpisah, bukan syarat menyebut GET recovery berfungsi.
+- [ ] Uji clean install di environment Linux terisolasi, user non-root.
+- [ ] Ukur waktu, CPU/RAM/disk dan request spend pada baseline tetap.
+- [x] Tes isolasi cache, redacted frontier, origin/port fairness dan quota tool tetap
+  lolos (`python3 scripts/test-checkpoint-resume.py`, suite race).
+- [ ] Desain fingerprint stage-artifact untuk resume tool stage.
 
 ## 7. Sebelum menyerahkan kembali
 
-- [ ] Jalankan checks yang relevan. Untuk perubahan engine/persistence:
-  `make build check`, labelled benchmark dan fixture/regresi yang terkait.
-- [ ] Ulangi hanya lab/modul yang terdampak; rekam hasil, request budget dan leak
-  checks. Jangan menyamakan evidence lama dengan pengujian source terbaru.
-- [ ] Perbarui README bila flag berubah, `progress.md`, dokumen fitur terkait,
-  checklist ini dan `checkpoints.md`. Cantumkan yang selesai, yang belum diuji,
-  hambatan dan TODO pertama untuk dev selanjutnya.
-- [ ] Periksa `git diff --check`, staged diff dan daftar file. Jangan force-add
-  ignored session, private program, database, toolchain atau runtime artifact.
-- [ ] Buat commit checkpoint lokal yang menjelaskan perubahan. Catat commit dan
-  evidence path; jangan push/publish tanpa instruksi operator.
+- [x] `make build check` hijau; benchmark berlabel 63/63.
+- [x] Ulangi lab yang terdampak (enam service + DVWA impossible) dan catat request
+  budget serta leak check (harness memeriksa nilai cookie tidak muncul di output
+  CLI maupun artefak).
+- [x] Perbarui README (bagian detektor), `progress.md`, `hermes.md`,
+  `lab-coverage-matrix.md`, `labs.md`, `architecture.md`, `checkpoints.md`, dan
+  checklist ini.
+- [x] `git diff --check` bersih; tidak ada artefak ignored yang di-force-add.
+- [x] Buat commit checkpoint lokal. Tidak push/publish.
 
 Kontrak tetap: Anubis membantu pentester. Akuisisi session, reproduksi akhir,
 penilaian impact, screenshot serta laporan/submission tetap milik operator.

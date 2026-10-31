@@ -115,6 +115,16 @@ func Cases() []Case {
 			ForbidInResult: []string{"lab-source-canary"}, Variant: "sourcemap"},
 		{ID: "sourcemap-patched-404", Category: "file-exposure", Description: "Source map is not served", Variant: "sourcemap-patched"},
 		{ID: "sourcemap-html-decoy", Category: "file-exposure", Description: "HTML page mentions mappings", Variant: "sourcemap-decoy"},
+		{ID: "gitlogs-exposed", Category: "file-exposure", Description: "Git reflog is public", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Git reflog disclosure"}}, Variant: "gitlogs"},
+		{ID: "gitlogs-text-decoy", Category: "file-exposure", Description: "Prose with hex ids is not a reflog", Variant: "gitlogs-decoy"},
+		{ID: "htpasswd-exposed", Category: "file-exposure", Description: "htpasswd hash file is public", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "htpasswd-format hash file disclosure", EvidenceNotContains: "labhashedcanary1234567"}},
+			ForbidInResult: []string{"labhashedcanary1234567"}, Variant: "htpasswd"},
+		{ID: "privatekey-exposed", Category: "file-exposure", Description: "PEM private key is public", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Private key disclosure", EvidenceNotContains: "lab-key-canary"}},
+			ForbidInResult: []string{"lab-key-canary"}, Variant: "privatekey"},
+		{ID: "envlocal-html-decoy", Category: "file-exposure", Description: "HTML response at .env.local is not a dotenv file", Variant: "envlocal-decoy"},
 		// Static JavaScript secrets stay observations: presence does not prove the
 		// credential is valid, and the value must never reach evidence.
 		{ID: "js-secret-aws-key", Category: "js-secret", Description: "AWS access key id shipped in public JavaScript",
@@ -125,6 +135,24 @@ func Cases() []Case {
 			ForbidInResult: []string{"MIIEowIBAAKCAQEA"}, Variant: "pem"},
 		{ID: "js-secret-clean", Category: "js-secret", Description: "Test key prefixes and short decoys are not secrets",
 			ForbidFindings: []ExpectFinding{{Status: "observation", TitleContains: "Hardcoded JavaScript credential"}}, Variant: "clean"},
+		// SQL injection. Error-based detection is verified only with a positive
+		// signature, a control request that stays clean and a repeated identical
+		// observation. Boolean differential stays potential: application logic can
+		// produce the same shape.
+		{ID: "sqli-error-mysql", Category: "sqli", Description: "Single quote produces a repeated MySQL syntax error",
+			ExpectedVerified: 1, ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Error-based SQL injection"}}, Variant: "error"},
+		{ID: "sqli-error-patched", Category: "sqli", Description: "Input is escaped and no driver error appears", Variant: "patched"},
+		{ID: "sqli-error-decoy", Category: "sqli", Description: "Documentation page always quotes a driver error", Variant: "decoy"},
+		{ID: "sqli-error-flaky", Category: "sqli", Description: "Driver error appears once and not on confirmation", Variant: "flaky"},
+		{ID: "sqli-error-waf", Category: "sqli", Description: "Web application firewall blocks the probe with HTTP 403", Variant: "waf"},
+		{ID: "sqli-error-http500", Category: "sqli", Description: "Driver error is returned with HTTP 500", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Error-based SQL injection"}}, Variant: "http500"},
+		{ID: "sqli-error-distinct-control", Category: "sqli", Description: "Control raises a different unrelated database error", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Error-based SQL injection"}}, Variant: "other-control"},
+		{ID: "sqli-boolean-numeric", Category: "sqli", Description: "Falsified conjunct removes result rows", ExpectedPotential: 1,
+			ExpectFindings: []ExpectFinding{{Status: "potential", TitleContains: "Boolean-based SQL injection differential"}}, Variant: "boolean"},
+		{ID: "sqli-boolean-constant", Category: "sqli", Description: "Conjuncts do not change the response", Variant: "constant"},
+		{ID: "sqli-boolean-dynamic", Category: "sqli", Description: "Per-request nonce defeats the differential comparison", Variant: "dynamic"},
 	}
 }
 
@@ -198,6 +226,19 @@ func (c Case) serveExposure(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/.DS_Store" && c.Variant == "dsstore-decoy":
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprint(w, "Bud1 is not a real Finder header\n")
+	case r.URL.Path == "/.git/logs/HEAD" && c.Variant == "gitlogs-decoy":
+		fmt.Fprint(w, "<html><body>Example: 0000 aaaa refs/heads/main mentions a reflog</body></html>")
+	case r.URL.Path == "/.git/logs/HEAD" && c.Variant == "gitlogs":
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, "0000000000000000000000000000000000000000 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa Fixture Dev <dev@lab.example.invalid> 1700000000 +0700	commit (initial): lab\n")
+	case r.URL.Path == "/.htpasswd" && c.Variant == "htpasswd":
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, "admin:$apr1$ab12cd34$labhashedcanary1234567\n")
+	case r.URL.Path == "/id_rsa" && c.Variant == "privatekey":
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, "-----BEGIN OPENSSH PRIVATE KEY-----\nlab-key-canary-8f3d2c1b\n-----END OPENSSH PRIVATE KEY-----\n")
+	case r.URL.Path == "/.env.local" && c.Variant == "envlocal-decoy":
+		fmt.Fprint(w, "<html><body>Not found</body></html>")
 	default:
 		http.NotFound(w, r)
 	}
@@ -226,14 +267,103 @@ func (c Case) serveSecret(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// serveSQLi renders the injection fixtures. "error" emits a real MySQL driver
+// message only for a quote-bearing value; "decoy" always prints the same text as
+// documentation so a baseline comparison must suppress it; "waf" answers 403.
+func (c Case) serveSQLi(w http.ResponseWriter, r *http.Request, quotedHits, hit int) {
+	w.Header().Set("Content-Type", "text/html")
+	if r.URL.Path == "/" {
+		link := "1"
+		if c.Variant == "other-control" {
+			link = "abc"
+		}
+		fmt.Fprintf(w, `<html><body><a href="/item?id=%s">item</a></body></html>`, link)
+		return
+	}
+	if r.URL.Path != "/item" {
+		http.NotFound(w, r)
+		return
+	}
+	id := r.URL.Query().Get("id")
+	quoted := strings.ContainsAny(id, `'"`)
+	rows := ""
+	for i := 1; i <= 20; i++ {
+		rows += fmt.Sprintf("<tr><td>%d</td><td>fixture row %d</td></tr>\n", i, i)
+	}
+	page := "<html><body><table>" + rows + "</table></body></html>"
+	switch c.Variant {
+	case "error":
+		if quoted {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"code":"ER_PARSE_ERROR","errno":1064,"sqlMessage":"You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '''' at line 1","sqlState":"42000"}`)
+			return
+		}
+	case "patched":
+		page = "<html><body><table><tr><td>" + html.EscapeString(id) + "</td></tr></table></body></html>"
+	case "decoy":
+		// Documentation prose that happens to quote a driver error, present for
+		// every request including the baseline.
+		page = `<html><body><pre>error example: You have an error in your SQL syntax; check the manual</pre><table>` + rows + "</table></body></html>"
+	case "flaky":
+		if quoted && quotedHits == 1 {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"code":"ER_PARSE_ERROR","sqlMessage":"You have an error in your SQL syntax"}`)
+			return
+		}
+	case "waf":
+		if quoted {
+			w.WriteHeader(403)
+			fmt.Fprint(w, "<html><body>Blocked: You have an error in your SQL syntax signature detected</body></html>")
+			return
+		}
+	case "http500":
+		if quoted {
+			w.WriteHeader(500)
+			fmt.Fprint(w, `<b>Fatal error</b>: Uncaught mysqli_sql_exception: You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '' at line 1`)
+			return
+		}
+	case "other-control":
+		// The application passes the value into a numeric column without quoting, so
+		// any non-numeric value raises "Unknown column". That is a *different* error
+		// from the syntax error the quote produces and must not invalidate the probe.
+		if quoted {
+			w.WriteHeader(500)
+			fmt.Fprint(w, `<b>Fatal error</b>: Uncaught mysqli_sql_exception: You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '' at line 1`)
+			return
+		}
+		if id != "abc" {
+			w.WriteHeader(500)
+			fmt.Fprintf(w, `<b>Fatal error</b>: Uncaught mysqli_sql_exception: Unknown column '%s' in 'where clause'`, id)
+			return
+		}
+	case "boolean":
+		if strings.Contains(id, "AND 1=2") {
+			page = "<html><body><table><tr><td>no rows</td></tr></table></body></html>"
+			return
+		}
+		if strings.Contains(id, "AND 1=1") {
+			fmt.Fprint(w, page)
+			return
+		}
+	case "dynamic":
+		page = fmt.Sprintf("<html><body><p>nonce %d-%d</p><table>%s</table></body></html>", hit, len(id), rows)
+	}
+	fmt.Fprint(w, page)
+}
+
 func (c Case) Handler() http.Handler {
 	var mu sync.Mutex
 	hits := map[string]int{}
+	quoted := 0
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Anubis-Lab", "synthetic")
 		mu.Lock()
 		hits[r.URL.Path]++
 		hit := hits[r.URL.Path]
+		if r.URL.Path == "/item" && strings.ContainsAny(r.URL.Query().Get("id"), `'"`) {
+			quoted++
+		}
+		quotedHits := quoted
 		mu.Unlock()
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Type", "text/html")
@@ -243,6 +373,10 @@ func (c Case) Handler() http.Handler {
 		}
 		if c.Category == "js-secret" {
 			c.serveSecret(w, r)
+			return
+		}
+		if c.Category == "sqli" {
+			c.serveSQLi(w, r, quotedHits, hit)
 			return
 		}
 		if r.URL.Path == "/" {

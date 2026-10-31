@@ -169,3 +169,31 @@ After operator feedback, the review scope was widened to inventory both repo
 architectures and Blackrecon's pipeline/engine/resource/browser layers. Updated
 the review with stage capability contracts and the limits around workflow
 differential testing. Still not a line-by-line audit of every engine/dependency.
+
+## 2026-11-01 — built-in SQL injection verifier, probe expansion, workflow hardening, lab matrix
+
+Engine checkpoint after the ordered takeover in [developer-todo.md](developer-todo.md).
+New: `internal/scan/sqli.go` (error-based SQL injection verified with a
+type-preserving control and a repeated identical signature; boolean differential
+kept `potential`), four additional disclosure probes (`.git/logs/HEAD`, `.htpasswd`,
+`/id_rsa`, `.env.local`, `.env.production`), clicked-submit fidelity in form
+discovery, and workflow hardening (header revalidation after interpolation, empty
+extractor rejection, extracted values registered as runtime secrets). Two real
+defects were found by new tests and fixed: interpolated CRLF header injection and a
+SQL probe replay that dropped the token preflight.
+
+Measured: `make build check` green; labelled corpus 63/63 with verified
+17/0/0/32, reflection 5/0/0/4, coverage 2/0/0/3; kill/restart fixture still passes.
+Curriculum rerun on six live services (Juice Shop, VulnerableApp, DVWA low,
+DVWA impossible, VulnNodeApp, bWAPP) with per-module expected/observed in
+[lab-coverage-matrix.md](lab-coverage-matrix.md); real SQL injection confirmed on
+Juice Shop, DVWA low and VulnNodeApp, and none on DVWA impossible (negative
+control). WebGoat/WebWolf were not exercised (operator session not supplied).
+
+Real-target integration check on one explicitly scoped InstaDeep wildcard: GET-only,
+1 rps, 45 requests, 39 out-of-scope URLs refused without a request leaving scope,
+0 verified/potential findings. Apex inclusion came from the operator's wildcard and
+still needs confirmation against the full 9-entry scope list.
+
+No lab reset, no toolchain update, no external tool invocation and no push. Commit
+subject: `feat: add built-in SQL injection verifier and harden workflow controls`.

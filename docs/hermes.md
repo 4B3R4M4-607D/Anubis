@@ -1,15 +1,374 @@
 # Hermes development log
 
-Laporan progres sesi pengembangan engine Anubis. Dokumen lain tetap berbahasa
-Inggris dan sinkron dengan perilaku produk: [handoff](handoff.md),
-[progress](progress.md), [architecture](architecture.md),
-[checkpoints](checkpoints.md), [labs](labs.md). Dokumen ini mencatat **apa yang
-diubah, bukti yang diukur, dan apa yang belum dibuktikan**.
+Laporan sesi pengembangan engine Anubis. Dokumen lain tetap berbahasa Inggris dan
+sinkron dengan perilaku produk: [handoff](handoff.md), [progress](progress.md),
+[architecture](architecture.md), [checkpoints](checkpoints.md),
+[matriks cakupan lab](lab-coverage-matrix.md). Dokumen ini mencatat **apa yang
+diubah, bukti yang diukur, dan apa yang belum dibuktikan**. Log sesi lama tetap
+disimpan apa adanya di bagian arsip paling bawah; angka di dalamnya hanya berlaku
+untuk source version masing-masing.
 
-Sesi: 2026-10-31 (WIB). Mulai dari baseline commit `2745e45` + perubahan
-setengah jadi (`internal/scan/access.go`, login/DB-error gate).
+---
 
-## Ringkasan
+# Sesi 2026-11-01 (WIB)
+
+Baseline masuk: commit `05d7dec` + dokumen `88c5829`, working tree bersih.
+Sasaran sesi: mengambil alih engine, menutup prioritas TODO §2, menambah
+kemampuan deteksi yang benar-benar dibutuhkan scanner siap pakai, melatih pada
+tujuh service lab, lalu menguji ke target nyata dari program InstaDeep.
+
+## Ringkasan lintas sesi
+
+| Item | `2745e45` (31 Okt) | `05d7dec` (baseline hari ini) | Setelah sesi ini |
+| --- | --- | --- | --- |
+| Kasus corpus berlabel | 28 | 48 | **63** |
+| Benchmark | 28/28 | 48/48 | **63/63** |
+| Matriks detektor verified (TP/FP/FN/TN) | 7/0/0/12 | 11/0/0/23 | **17/0/0/32** |
+| Detektor SQL injection bawaan | tidak ada | tidak ada | **error-based verified + boolean differential potential** |
+| Probe disclosure terverifikasi | 1 (`.git/HEAD`) | 5 | **9** (tambah `.git/logs/HEAD`, `.htpasswd`, `/id_rsa`, `.env.local`, `.env.production`) |
+| Kontrol workflow/form | minim | sebagian | **extractor, encoding, header, sequential POST, redaksi end-to-end** |
+| Matriks cakupan lab | tidak ada | tidak ada | [ada](lab-coverage-matrix.md) |
+
+Semua angka corpus berlaku hanya untuk corpus sintetis ini.
+
+## 0. Ambil alih dan baseline
+
+Dijalankan sesuai TODO §1 sebelum menyentuh engine:
+
+```
+git status --short                # bersih
+git log -5 --oneline              # 88c5829 docs, 05d7dec feat, ...
+go version                        # go1.26.5, gcc 15.3.0, Python 3.14.6
+make build                        # ok
+make check                        # vet + race tests, semua paket ok
+./bin/anubis --home ./anubis-data lab benchmark
+                                  # 48 passed / 0 failed
+                                  # verified TP=11 FP=0 FN=0 TN=23
+                                  # reflection 5/0/0/4, coverage 2/0/0/3
+python3 scripts/test-checkpoint-resume.py
+                                  # durable pending GET frontier, parent lineage,
+                                  # tanpa replay root/POST
+docker compose -f lab/docker/compose.yaml ps -a
+                                  # 7 service + edge up; WebGoat unhealthy (healthcheck)
+./bin/anubis --home ./anubis-data/managed-lab doctor --json
+                                  # katana, nuclei, dalfox, semgrep, sqlmap,
+                                  # interactsh-client detected; subfinder/dnsx/httpx missing
+```
+
+Baseline **identik** dengan yang dijanjikan `developer-todo.md`. Tidak ada reset
+volume, `down -v`, atau perubahan service host.
+
+## 1. Detektor SQL injection bawaan (kemampuan baru terbesar)
+
+Sebelum sesi ini SQLi hanya bisa lewat sqlmap sebagai subprocess eksternal:
+tidak ada verifikasi bawaan, tidak ada kontrol negatif, dan tidak ada hitungan
+budget per-parameter. File baru: `internal/scan/sqli.go` (372 baris).
+
+Desain dua tingkat, sengaja berbeda:
+
+**a. Error-based → `verified`.** Bar syarat bukti sama dengan probe disclosure:
+1. signature positif — body memuat frasa driver konkret (MySQL/MariaDB, MySQL
+   driver code `ER_*`, PostgreSQL, MSSQL, Oracle, SQLite, PDO/SQLSTATE, Sequelize,
+   Hibernate, Django);
+2. kontrol — varian nilai asli yang *sama tipenya* tidak menghasilkan signature
+   yang sama (`1` → `10`, bukan `1anubisq`; suffix huruf pada konteks numerik
+   justru menciptakan error SQL sendiri, itu pelajaran nyata dari DVWA);
+3. konfirmasi — signature identik muncul lagi pada status yang sama.
+
+Batas yang dipasang setelah melihat target nyata:
+
+- Baseline yang **sudah** memuat error database tidak dipakai sebagai pembanding
+  (kalau tidak, error lama akan dikaitkan ke kutip yang disuntikkan).
+- Status **4xx ditolak** sebagai bukti: halaman blokir WAF bisa mengutip
+  "You have an error in your SQL syntax" tanpa query menyentuh database.
+- Status **5xx diterima**: mode gagal klasik PHP/Java mengembalikan HTTP 500
+  dengan pesan driver di body. Tanpa aturan ini DVWA (fatal error mysqli) hilang
+  sebagai false negative.
+- Pesan driver tidak pernah dikutip ke evidence — pesan itu bisa memuat query
+  server-side dan nilai dari tabel lain.
+
+**b. Boolean differential → `potential`.** `AND 1=1` (truthy, harus mirip
+baseline) versus `AND 1=2` (falsy, harus berbeda tajam dan stabil saat diulang).
+Tidak pernah naik ke verified: logika aplikasi bisa menghasilkan bentuk yang sama.
+Perbandingan memakai Jaccard shingle 4-byte (`bodySimilarity`), jadi halaman
+dengan nonce per-request otomatis gugur karena arm truthy tidak lagi mirip
+baseline.
+
+Biaya dan pengamanan budget:
+
+- `sqlProbeLimit()` = `min(maxRequests/12, 40)` dibatasi minimal 8, jadi scan
+  40-request tidak memboroskan dan scan 500-request tetap menyentuh endpoint nyata.
+- Probing berhenti di 3/4 budget (`sqlBudgetNoted`) agar probe disclosure dan
+  source map tetap punya jatah; kedua kondisi dicatat sebagai gap `coverage`,
+  bukan didiamkan.
+- Satu temuan per `path + method + parameter` (`sqlSeen`), supaya endpoint yang
+  sama lewat dua bentuk query string tidak menghasilkan dua temuan.
+- Probe mewarisi **token preflight** (`token_source_url`/`token_field`) untuk GET
+  maupun POST. Ini penting: tanpa itu, probe ke endpoint ber-token akan menguji
+  halaman error, bukan endpoint aslinya.
+
+Boot di dua jalur nyata: `parameters()` (query GET hasil crawl) dan
+`runRequestSpecs()` (POST form/request-file yang sudah diotorisasi operator).
+
+### Bukti pada aplikasi lab sungguhan (bukan fixture)
+
+| Aplikasi | Endpoint | Hasil | Scan ID |
+| --- | --- | --- | --- |
+| Juice Shop | `/rest/products/search?q=` (anonim) | verified high `Error-based SQL injection` | `a6b47ef3f8948e9b09149468` |
+| DVWA low | `/vulnerabilities/sqli/?id=` | verified high (via HTTP 500 fatal mysqli) | `75b438d0754a9c1ad98c94de` |
+| VulnNodeApp | `/error-based-sqli?id=` | verified high (`ER_PARSE_ERROR`) | `3abc2f0e80ca2e79e13193a8` |
+| VulnNodeApp | `/idor?id=` | verified high | `3abc2f0e80ca2e79e13193a8` |
+| DVWA impossible (patched) | `/vulnerabilities/sqli/?id=` | **0 temuan** (kontrol negatif) | `208008c4f165abe175bfbbef` |
+
+Pemeriksaan manual pendukung (di luar engine, untuk ground truth):
+
+```
+GET /vulnerabilities/sqli/?id=anubis          -> 200, tanpa error
+GET /vulnerabilities/sqli/?id=anubis%27       -> 500, "You have an error in your SQL syntax"
+GET /vulnerabilities/sqli/?id=1%20AND%201=1   -> 17907 byte
+GET /vulnerabilities/sqli/?id=1%20AND%201=2   -> 15408 byte  (baris hasil hilang)
+```
+
+Sepuluh kasus corpus baru mengunci perilaku ini: positif MySQL, patched/escaped,
+decoy dokumentasi (baseline sudah memuat error), flaky (error sekali lalu hilang),
+WAF 403, HTTP 500, kontrol yang menghasilkan error *berbeda*, boolean differential,
+boolean konstan, dan boolean dinamis.
+
+## 2. Perluasan probe disclosure
+
+Empat probe baru dengan signature ketat + kontrol soft-404 di direktori yang sama
+(mekanisme lama dipakai ulang, termasuk probe per-direktori dan probe root saat
+scope mengizinkan):
+
+| Probe | Signature | Severity |
+| --- | --- | --- |
+| `/.git/logs/HEAD` | baris reflog: dua object id 40-hex + ident `<email>` + epoch + tz + TAB | medium |
+| `/.htpasswd` | `user:` + `$apr1$`/`$2b$`/`{SHA}`/crypt(3) | high |
+| `/id_rsa` | blok `-----BEGIN … PRIVATE KEY-----` … `-----END` | high |
+| `/.env.local`, `/.env.production` | signature dotenv yang sama dengan `.env` | high |
+
+Dua pelajaran teknis yang muncul saat menulis signature-nya:
+
+- **Reflog memang memuat `<` dan `>`** (alamat email). Penolakan karakter kurung
+  sudut sebagai "decoy HTML" membuat detektor tidak pernah bisa positif. Diganti
+  dengan penolakan `<html`, `<!doctype`, `<body`.
+- **Judul temuan bisa dimakan scrubber generik.** `htpasswd credential file
+  disclosure` berubah menjadi `htpasswd [REDACTED] file disclosure` karena regex
+  kredensial mencocokkan `passwd` + spasi + kata berikutnya. Judul diganti menjadi
+  `Apache htpasswd-format hash file disclosure` (tanda hubung memutus pola) dan
+  kasus corpus mengunci judulnya.
+
+Tidak ada isi file yang dikutip ke evidence; hash dan materi kunci privat hanya
+disebut keberadaannya. Kasus `htpasswd-exposed` dan `privatekey-exposed` memakai
+`ForbidInResult` untuk membuktikan canary tidak bocor ke evidence/PoC/URL/issue.
+
+## 3. Pengerasan workflow dan form (TODO §2)
+
+Item 2.1-2.4 dikerjakan sebagai kontrol regresi, dan menemukan **dua cacat nyata**:
+
+### Cacat 1 — header injection lewat interpolasi
+
+`renderWorkflowRequest` memvalidasi header **sebelum** substitusi. Variabel yang
+berisi `\r\n` (atau nama header routing seperti `Host`) lolos validasi awal lalu
+masuk ke transport. Perbaikan: header dirender ulang dan `ParseHeaders` dijalankan
+**setelah** substitusi; nilai dengan CR/LF/NUL dan header hop-by-hop ditolak
+dengan pesan yang tidak memuat nilainya. Ada uji untuk CRLF, NUL, dan nilai benign.
+
+### Cacat 2 — probe SQL kehilangan token preflight
+
+Ditemukan oleh `TestFreshTokenBeforeEachRequestAndScrub` yang mulai gagal: replay
+GET untuk probe SQL memakai `e.http.verify()` sehingga **tidak** mengambil token
+baru, padahal request aslinya memakai `token_source_url`. Endpoint ber-token akan
+menjawab halaman error dan perbandingan SQL menguji respons yang salah. Perbaikan:
+replay GET memakai `e.http.RequestSpec` lengkap dengan `TokenSourceURL`/`TokenField`.
+
+### Perbaikan perilaku lain
+
+- `input:` extractor menolak nilai kosong. Sebelumnya token kosong diteruskan dan
+  kegagalan muncul sebagai assertion yang membingungkan.
+- Nilai hasil ekstraksi langsung didaftarkan sebagai runtime secret. Sebelumnya
+  nonce hanya di-scrub kalau langkah berikutnya memakainya; nonce yang diekstrak
+  di langkah terakhir bisa masuk endpoint/evidence.
+- Query dan form body di-encode penuh setelah substitusi (`&`, `=`, spasi, `+`
+  tidak menciptakan parameter baru); nilai yang memuat `{{` ditolak supaya tidak
+  ada ekspansi bersarang.
+- Scope diperiksa di batas HTTP **setelah** interpolasi, jadi workflow tidak bisa
+  keluar dari include list operator. Diuji: request out-of-scope tidak pernah
+  mencapai transport dan dicatat sebagai issue `workflow` + record `failed`.
+- Assertion yang gagal menghentikan sisa langkah (diuji: langkah ketiga tidak
+  pernah dikirim).
+
+### Uji end-to-end artefak (level CLI)
+
+`internal/cli/workflow_artifact_test.go` menjalankan scan nyata terhadap
+`httptest` server dengan nonce, lalu memeriksa **seluruh file** di data home
+(result.json, Markdown, SQLite) dan stdout/stderr: string nonce tidak boleh muncul
+di mana pun. Uji ini juga memastikan langkah setelah kegagalan assertion tidak
+pernah dieksekusi dan `workflow_steps` berisi `passed` lalu `failed`.
+
+## 4. Kesetiaan discovery: kontrol submit
+
+Form GET klasik (`if (isset($_GET['Submit']))`) tidak pernah menjalankan handler
+kalau nilai tombol submit tidak ikut dikirim. Discovery sebelumnya membuang semua
+`type=submit`, sehingga DVWA `sqli`/`sqli_blind` tidak pernah benar-benar diuji —
+endpoint "tercapai" (HTTP 200) tetapi query tidak dieksekusi.
+
+Perbaikan: nilai tombol submit yang **diklik** (dan `type=image`) ikut dikirim,
+sama seperti browser. Nama yang terlihat sensitif tetap diberi nilai `Submit`.
+Dampak terukur: DVWA low berubah dari 0 temuan SQLi menjadi verified high pada
+crawl biasa tanpa `--seed` manual.
+
+## 5. Hasil pelatihan tujuh service
+
+Detail per modul ada di [matriks cakupan lab](lab-coverage-matrix.md). Ringkas:
+
+| Service | Session | Requests | Endpoints | Verified | Potential |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Juice Shop | anonim | 63 | 30 | 1 | 0 |
+| VulnerableApp | anonim | 69 | 60 | 0 | 0 |
+| DVWA low | fixture | 117 | 54 | 2 | 1 |
+| DVWA impossible | fixture | 114 | 56 | 0 | 0 |
+| VulnNodeApp | fixture | 252 | 24 | 2 | 1 |
+| bWAPP | fixture | 101 | 60 | 0 | 4 |
+| WebGoat / WebWolf | tidak diberikan | 0 | 0 | 0 | 0 |
+
+Harness juga menjalankan kontrol independen sebelum scan DVWA: ambil token baru
+untuk `impossible`, kirim marker, dan pastikan output ter-escape. Kontrol itu
+lulus; hasil engine tetap tidak boleh disamakan dengan dukungan CSRF-refresh
+otomatis.
+
+Gap yang dicatat sebagai gap, bukan FN detektor: profil method (POST/JSON tidak
+dijadwalkan), page budget (bWAPP berhenti sebelum modul SQLi), sesi operator
+(WebGoat/WebWolf), LFI generik belum ada, eksekusi browser belum ada, dan crawling
+masih token-unaware. VulnerableApp hanya mendapat 9 request verify karena
+rute-nya berbasis path dengan body POST/JSON.
+
+## 6. Uji integrasi target nyata (InstaDeep, YesWeHack)
+
+Sumber scope: snapshot lokal `lab/Yeswehack/Instadeep/index.html` (program
+"Instadeep - wildcards program", update terakhir 2025-10-01). Entri yang terbaca
+dari snapshot: wildcard `*.instadeep.com`, `*.aichor.ai`, `*.deeppack.ai`,
+`*.deeppcb.ai` serta host eksplisit `auth.aichor.ai`, `deep-pack.eu.auth0.com`,
+`deep-pcb.eu.auth0.com`, `genomics-product.eu.auth0.com`. **Hanya 4 dari 9 baris
+scope yang ter-render di snapshot**, jadi daftar lengkapnya belum terverifikasi —
+ini dicatat sebagai batasan, bukan diasumsikan.
+
+Batas yang dipatuhi: GET-only (`--builtin-only`, tanpa tool eksternal), 1
+request/detik, 10 halaman, 45 request, tanpa POST/mutasi, tanpa follow redirect ke
+luar scope, tanpa credential.
+
+### Percobaan 1 — `https://www.instadeep.com/` sebagai target eksplisit
+
+```
+Scan 08747dd6f7d142e515a10025   requests=2 (crawl=2, verify=0)   status=partial
+endpoint: 301 https://www.instadeep.com/  -> Location https://instadeep.com/
+issue: redirect | https://instadeep.com/ | not-followed-out-of-scope
+```
+
+Perilaku ini **benar**: include eksplisit `https://www.instadeep.com/` tidak
+memberi izin ke apex `instadeep.com`. Scan tidak berpura-pura bersih — ia mencatat
+bahwa tidak ada konten in-scope yang tercapai.
+
+### Percobaan 2 — include wildcard `*.instadeep.com`
+
+```
+Scan 7798f6682043558b0e94e907   requests=39 (crawl=7, verify=32)   status=partial
+endpoint: 200 https://instadeep.com/  (WordPress)
+          301 https://www.instadeep.com/solutions
+          200 4 berkas JS (jquery, jquery-migrate, purify, fancybox)
+temuan:   0 verified, 0 potential, 4 observation (JS sink .innerHTML di library vendored)
+issue:    39 scope (cmp.osano.com, deepchain.bio, deeppack.ai, deeppcb.ai, aichor.ai, ...)
+          1 budget (crawl berhenti lebih awal demi jatah verifier)
+          1 discovery (wildcard root di-seed; subdomain discovery butuh Subfinder)
+```
+
+Yang dibuktikan: engine berjalan pada infrastruktur nyata, menyelesaikan 32
+permintaan verifikasi (probe disclosure + parameter) pada 1 rps, dan **menolak 39
+URL di luar scope** tanpa satu pun permintaan keluar. Yang tidak dibuktikan: tidak
+ada temuan pada situs marketing WordPress ini, dan itu bukan klaim "target aman" —
+halaman yang diuji hanya 7, tidak ada parameter yang diuji, dan file backup yang
+dicoba hanya jalur probe baku.
+
+Catatan penting untuk operator: percobaan 2 mengikuti apex `instadeep.com` karena
+policy `*.instadeep.com` di engine mengizinkannya. Apakah apex termasuk salah satu
+dari 9 entri scope **belum** dikonfirmasi dari snapshot. Konfirmasi ke program
+sebelum melaporkan apa pun dari host apex.
+
+## 7. Berkas yang berubah
+
+Baru:
+
+- `internal/scan/sqli.go` — detektor SQLi (error-based verified, boolean potential).
+- `internal/scan/sqli_test.go` — signature, kontrol numerik, similarity, varian.
+- `internal/scan/workflow_controls_test.go` — extractor, encoding, header, scope,
+  sequential POST, redaksi nonce.
+- `internal/cli/workflow_artifact_test.go` — nonce tidak boleh tersimpan di artefak.
+- `docs/lab-coverage-matrix.md` — matriks cakupan lab.
+
+Diubah:
+
+- `internal/scan/scan.go` — field SQLi, hook ke `parameters()`.
+- `internal/scan/request.go` — hook SQLi pada POST terotorisasi.
+- `internal/scan/exposure.go` — 4 probe baru + 3 signature baru.
+- `internal/scan/workflow.go` — revalidasi header, tolak nilai kosong, daftarkan
+  secret hasil ekstraksi.
+- `internal/scan/discovery.go` — sertakan kontrol submit yang diklik.
+- `internal/lab/corpus.go` — 15 kasus baru (10 sqli, 5 file-exposure).
+- `internal/scan/request_test.go`, `internal/scan/token_test.go` — ekspektasi
+  jumlah request diganti menjadi invarian (token selalu fresh, POST tetap
+  terefleksi) karena verifier baru menambah probe.
+- `README.md` — bagian "What the built-in checks verify".
+- `docs/lab-coverage-matrix.md` (baru), `docs/progress.md`, `docs/developer-todo.md`,
+  `docs/architecture.md`, `docs/checkpoints.md`, `docs/hermes.md`.
+
+## 8. Verifikasi akhir sesi
+
+```
+make build / make check            -> vet + race tests semua paket ok
+./bin/anubis lab benchmark         -> 63/63 cases, verified 17/0/0/32,
+                                      reflection 5/0/0/4, coverage 2/0/0/3
+python3 scripts/test-checkpoint-resume.py
+                                   -> hard-kill recovery ok
+curriculum 6 service + DVWA impossible
+                                   -> semua scan 0 error, artefak berisi hasil
+                                      parsial dengan gap yang dijelaskan
+instadeep (2 percobaan)            -> tercatat di atas
+```
+
+## 9. Yang belum terbukti (jangan diklaim)
+
+- Angka corpus adalah corpus sintetis; tidak ada estimasi presisi/recall dunia nyata.
+- Boolean differential SQLi berhenti di `potential`; belum ada konfirmasi OAST
+  atau eksploitasi manual di sesi ini.
+- Tidak ada eksekusi browser, jadi semua refleksi (termasuk bWAPP) tetap
+  `potential`, bukan XSS terverifikasi.
+- IDOR/BOLA pada VulnNodeApp `/idor` belum dinilai; detektor hanya menemukan SQLi
+  di parameter yang sama.
+- WebGoat/WebWolf belum dijalankan (sesi operator belum diberikan).
+- Target nyata: 2 scan, 41 request total, 0 temuan. Itu bukan bukti target aman.
+- Scope InstaDeep belum lengkap diverifikasi (4 dari 9 entri ter-render).
+
+## 10. Langkah berikutnya
+
+1. Konfirmasi 9 entri scope InstaDeep ke program, lalu ulangi integrasi dengan
+   `--targets-file` eksplisit (bukan wildcard) dan `--robots`.
+2. OAST: buktikan collector dengan provider pilihan operator sebelum menaikkan
+   verdict SSRF/blind-injection; sekarang correlation belum ada.
+3. Detektor LFI/path-traversal berbasis kontrol eksplisit (`--request-file` sudah
+   bisa, oracle generik belum).
+4. JSON/multipart body untuk workflow dan request-file; VulnerableApp menunggu ini.
+5. Browser XSS dengan bukti containment proxy, atau tetap manual.
+6. Portabilitas: build bersih di host lain, ukur CPU/RAM/request spend.
+
+---
+
+# Arsip: sesi 2026-10-31 (WIB)
+
+Dimulai dari baseline commit `2745e45` + perubahan setengah jadi
+(`internal/scan/access.go`, login/DB-error gate). Isi di bawah ini dipertahankan
+apa adanya; angkanya hanya berlaku untuk source version tersebut.
+
+### Ringkasan
 
 | Item | Sebelum | Sesudah |
 | --- | --- | --- |
@@ -26,7 +385,7 @@ setengah jadi (`internal/scan/access.go`, login/DB-error gate).
 hijau pada akhir sesi. Semua angka di atas hanya berlaku untuk corpus sintetis
 ini, bukan akurasi scanner secara umum.
 
-## 1. Menyelesaikan gate access/coverage yang setengah jadi
+### 1. Menyelesaikan gate access/coverage yang setengah jadi
 
 Pekerjaan yang diwariskan (deteksi form login pada respons HTTP 200 dan body
 error database) dilengkapi dan dikunci dengan uji:
@@ -46,7 +405,7 @@ error database) dilengkapi dan dikunci dengan uji:
 Keputusan: form login adalah **bukti coverage**, bukan kerentanan, dan tidak
 membuktikan sesi kedaluwarsa. Ini menutup prioritas #1 di `progress.md`.
 
-## 2. Harness training/labelling dinaikkan kelasnya
+### 2. Harness training/labelling dinaikkan kelasnya
 
 `internal/lab/corpus.go` sekarang menyimpan ekspektasi per kasus, bukan hanya
 hitungan:
@@ -64,7 +423,7 @@ Ini yang membuat setiap perubahan detektor berikutnya punya kunci regresi, dan
 membuat false negative (mis. "scan bersih" padahal aplikasi error) terlihat
 sebagai kegagalan kasus.
 
-## 3. Budget request berkelas + reservasi verifikasi
+### 3. Budget request berkelas + reservasi verifikasi
 
 Masalah yang tercatat di `progress.md`: external discovery bisa menghabiskan
 seluruh budget sebelum verifier bawaan berjalan.
@@ -85,7 +444,7 @@ seluruh budget sebelum verifier bawaan berjalan.
   `TestCrawlStopsBeforeVerifierBudget` (total request tetap ≤ budget, gap
   tercatat, `verify` tidak nol, jumlah stage = total request).
 
-## 4. Probe disclosure terverifikasi (file & source map)
+### 4. Probe disclosure terverifikasi (file & source map)
 
 `internal/scan/exposure.go` menggantikan probe `.git/HEAD` tunggal dengan tabel:
 
@@ -103,7 +462,7 @@ Isi file tidak pernah dikutip ke evidence (file bisa berisi kredensial); untuk
 source map hanya jumlah entri `sources` yang dilaporkan, plus saran menilai
 apakah itu kode aplikasi atau library vendored.
 
-## 5. Detektor kredensial di JavaScript (observasi)
+### 5. Detektor kredensial di JavaScript (observasi)
 
 `internal/scan/secrets.go`: AWS key id, Google API credential, Stripe live
 credential, Slack token, blok private key. Status **observation**, bukan
@@ -121,7 +480,7 @@ Judul dan catatan detektor kini dirancang agar tidak memicu scrubber; ada uji
 khusus (`TestSecretObservationIsMaskedAndScrubSafe`) yang gagal bila judul
 berubah jadi `[REDACTED]`.
 
-## 6. Gap yang ditemukan lewat scan lab nyata — lalu diperbaiki
+### 6. Gap yang ditemukan lewat scan lab nyata — lalu diperbaiki
 
 Validasi lawan Docker lab (bukan hanya fixture) menemukan tiga cacat nyata:
 
@@ -143,9 +502,9 @@ Validasi lawan Docker lab (bukan hanya fixture) menemukan tiga cacat nyata:
 Selain itu severity source map diturunkan ke `low` setelah melihat kasus nyata
 (AdminLTE/Bootstrap: 76 KB dan 312 KB map library vendored, bukan kode aplikasi).
 
-## Bukti terukur
+### Bukti terukur
 
-### Benchmark
+#### Benchmark
 
 ```
 Cases: 48 passed / 0 failed
@@ -159,7 +518,7 @@ Artefak: `anubis-data/artifacts/lab-benchmark-20261031T152255.415335941.json`.
 Komposisi 48 kasus: Git HEAD 10, redirect 9, refleksi HTML 9, coverage/access 5,
 file-exposure 12, secret JS 3.
 
-### Scan lab (builtin-only, bounded)
+#### Scan lab (builtin-only, bounded)
 
 | Aplikasi | Scan ID | Requests (crawl/verify) | Hasil |
 | --- | --- | --- | --- |
@@ -179,18 +538,18 @@ Verifikasi manual TP source map VulnNodeApp:
 /.git/config                         404 883B
 ```
 
-### Batasan yang dinyatakan, bukan disembunyikan
+#### Batasan yang dinyatakan, bukan disembunyikan
 
 - Refleksi HTML tetap **kandidat**, bukan XSS terverifikasi; belum ada eksekusi
   browser.
 - Kredensial JS tetap observasi; validitas dan izin tidak diuji.
 - Source map `low` karena bisa berupa library vendored; nilai nyata harus
   ditinjau manusia.
-- Sesi terautentikasi (DVWA `admin`) tidak diuji pada sesi ini karena header
+- Sesi terautentikasi (DVWA `admin`) tidak diuji pada sesi itu karena header
   sesi adalah milik operator dan tidak boleh disimpan di repo.
 - Semua metrik corpus sintetis; FN dunia nyata belum terukur.
 
-## Berkas yang berubah
+### Berkas yang berubah (sesi 2026-10-31)
 
 Baru: `internal/scan/access.go`, `access_test.go`, `budget_test.go`,
 `exposure.go`, `secrets.go`, `secrets_test.go`, `docs/hermes.md`.
@@ -202,7 +561,7 @@ Diubah: `internal/scan/scan.go` (gate, stage, seed gap, probe per origin),
 17 kasus baru), `internal/lab/lab_test.go`, `internal/cli/scan.go` (matriks
 coverage + alasan gagal), `README.md`, `docs/{progress,labs,architecture,checkpoints,handoff}.md`.
 
-## Reproduksi cepat
+### Reproduksi cepat
 
 ```sh
 export GOPATH=/tmp/anubis-go GOMODCACHE=/home/aberama/go/pkg/mod GOCACHE=/tmp/anubis-go-cache
@@ -213,7 +572,7 @@ make build && make test && make check
   http://127.0.0.1:38103/VulnerableApp/
 ```
 
-## Langkah berikutnya (belum dikerjakan)
+### Langkah berikutnya (sesi 2026-10-31, belum dikerjakan saat itu)
 
 1. Verifikasi XSS di browser (context + eksekusi) sebelum label verified.
 2. POST/PUT/DELETE terbatas dengan konfirmasi operator; sekarang GET-only.
@@ -223,3 +582,6 @@ make build && make test && make check
 6. Resume scan sejati (queue/checkpoint), bukan hanya partial persistence.
 7. Perluas corpus: `.env` dengan kutip/komentar, source map `file`-only, probe
    `/.git/objects`? (hindari noise) dan WebGoat/VulnerableApp SPA discovery.
+
+Catatan: butir 5 (verifier SQLi berbasis kontrol) dan butir 7 (perluasan corpus)
+dikerjakan pada sesi 2026-11-01 di atas.

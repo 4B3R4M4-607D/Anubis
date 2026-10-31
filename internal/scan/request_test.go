@@ -76,7 +76,7 @@ func TestPostRequestReflectionAndPoC(t *testing.T) {
 			}
 		}
 	}
-	if !found || posts != 2 {
+	if !found || posts < 2 {
 		t.Fatal("POST reflection not tested", posts)
 	}
 }

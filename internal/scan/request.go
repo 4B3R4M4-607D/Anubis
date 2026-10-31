@@ -113,6 +113,13 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 				e.fetchIssue("parameter", spec.URL, err)
 				break
 			}
+			// SQL comparison uses the unmodified form values so the request under
+			// test stays the one the application actually served.
+			headers := http.Header{}
+			for k, vs := range spec.Headers {
+				headers[k] = append([]string(nil), vs...)
+			}
+			e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: spec.Method, URL: spec.URL, Headers: headers, TokenSource: spec.TokenSourceURL, TokenField: spec.TokenField, Values: values, Key: key, Baseline: r, BaselineKnown: true})
 			if response.Status != 200 || !strings.Contains(response.Header.Get("Content-Type"), "text/html") || !strings.Contains(string(response.Body), marker) || strings.Contains(string(r.Body), marker) {
 				continue
 			}

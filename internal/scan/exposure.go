@@ -27,6 +27,41 @@ type fileProbe struct {
 
 var envKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+// Git reflog lines are "<old> <new> <ident> <epoch> <tz>\t<message>". Requiring the
+// two object ids pins a real reflog and rejects prose or a random hex string.
+var gitReflog = regexp.MustCompile(`(?m)^[0-9a-f]{40} [0-9a-f]{40} .+ <[^<>\s]+@[^<>\s]+> [0-9]{9,12} [+-][0-9]{4}\t`)
+
+func gitReflogSignature(body []byte) bool {
+	if len(body) == 0 || len(body) > 512<<10 {
+		return false
+	}
+	// A reflog legitimately contains "<email>", so angle brackets alone cannot be
+	// a decoy test; an HTML document is.
+	lower := bytes.ToLower(body)
+	if bytes.Contains(lower, []byte("<html")) || bytes.Contains(lower, []byte("<!doctype")) || bytes.Contains(lower, []byte("<body")) {
+		return false
+	}
+	return gitReflog.Match(body)
+}
+
+// An htpasswd entry is "user:<crypt hash>". Plain prose with a colon does not match.
+var htpasswdHash = regexp.MustCompile(`(?m)^[A-Za-z0-9._@-]{1,64}:(\$apr1\$[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{22}|\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}|\{SHA\}[A-Za-z0-9+/=]{20,}|\$[156]\$[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{22})`)
+
+func htpasswdSignature(body []byte) bool {
+	if len(body) == 0 || len(body) > 256<<10 || bytes.ContainsAny(body, "<>") {
+		return false
+	}
+	return htpasswdHash.Match(body)
+}
+
+// A private key block is unambiguous. Only the key type is ever reported; the
+// material itself must never be reproduced in evidence.
+var privateKeyBlock = regexp.MustCompile(`-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----`)
+
+func privateKeySignature(body []byte) bool {
+	return len(body) > 0 && len(body) <= 256<<10 && privateKeyBlock.Match(body) && bytes.Contains(body, []byte("-----END"))
+}
+
 // A dotenv body is KEY=value lines. HTML error pages, JSON blobs and prose are
 // rejected, so a plain 200 cannot be reported as a configuration disclosure.
 func dotenvSignature(body []byte) bool {
@@ -128,6 +163,11 @@ func fileProbes() []fileProbe {
 		{path: "/.git/config", title: "Git config disclosure", severity: "medium", evidence: "Repeated GET returned a Git repository config; a random nonexistent path returned different content. Repository metadata may disclose remotes, branches and paths. Contents are not reproduced here.", match: gitConfigSignature},
 		{path: "/.env", title: "Environment file disclosure", severity: "high", evidence: "Repeated GET returned a dotenv-formatted body of KEY=value assignments; a random nonexistent path returned different content. Review the file manually for live secrets; values are intentionally not reproduced.", match: dotenvSignature},
 		{path: "/.DS_Store", title: "macOS .DS_Store disclosure", severity: "low", evidence: "Repeated GET returned a Finder .DS_Store header; a random nonexistent path returned different content. Directory metadata may reveal file names.", match: dsStoreSignature},
+		{path: "/.git/logs/HEAD", title: "Git reflog disclosure", severity: "medium", evidence: "Repeated GET returned Git reflog entries (object ids plus committer identity); a random nonexistent path returned different content. Reflogs expose developer identities, hostnames and the history of a repository that may not be intended to be public.", match: gitReflogSignature},
+		{path: "/.htpasswd", title: "Apache htpasswd-format hash file disclosure", severity: "high", evidence: "Repeated GET returned htpasswd-formatted user:hash entries; a random nonexistent path returned different content. Password hashes are present but are not reproduced here. Whether they are crackable depends on the hash scheme, which requires manual review.", match: htpasswdSignature},
+		{path: "/id_rsa", title: "Private key disclosure (id_rsa)", severity: "high", evidence: "Repeated GET returned a PEM private key block; a random nonexistent path returned different content. The key material is not reproduced here. Treat the key as compromised pending operator review.", match: privateKeySignature},
+		{path: "/.env.local", title: "Environment file disclosure (.env.local)", severity: "high", evidence: "Repeated GET returned a dotenv-formatted body of KEY=value assignments; a random nonexistent path returned different content. Review the file manually for live secrets; values are intentionally not reproduced.", match: dotenvSignature},
+		{path: "/.env.production", title: "Environment file disclosure (.env.production)", severity: "high", evidence: "Repeated GET returned a dotenv-formatted body of KEY=value assignments; a random nonexistent path returned different content. Review the file manually for live secrets; values are intentionally not reproduced.", match: dotenvSignature},
 	}
 }
 

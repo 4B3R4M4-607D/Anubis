@@ -4,14 +4,15 @@ The labs are deterministic HTTP applications, not model training data. Their
 purpose is to expose detector blind spots and turn each fix into a regression
 case. A negative control is as important as a vulnerable application.
 
-## Current 48 scenarios
+## Current 63 scenarios
 
 | Family | Cases | Positive and negative variants |
 | --- | ---: | --- |
 | Git HEAD exposure | 10 | Symbolic, detached SHA-1/SHA-256, CRLF; patched 404, forbidden, soft-404, HTML decoy, invalid reference, disappearing exposure |
 | HTTP redirect | 9 | 302/307/308; local allowlist, relative-only, body-only, HTTP 200 Location, fixed external destination, inconsistent confirmation |
 | HTML reflection | 9 | Raw HTML, strict CSP, changing nonce, attribute/comment context; entity escaping, text/plain, JSON, forbidden response |
-| File / source disclosure | 12 | `.env`, `.git/config`, `.DS_Store`, source map; controls for 404, HTML decoy, text decoy, soft-404 and root-redirect entrypoints |
+| File / source disclosure | 17 | `.env`/`.env.local`, `.git/config`, `.git/logs/HEAD`, `.DS_Store`, `.htpasswd`, PEM private key, source map; controls for 404, HTML decoy, text decoy, soft-404 and root-redirect entrypoints |
+| SQL injection | 10 | MySQL signature (HTTP 200 and HTTP 500), distinct-error control; escaped input, documentation decoy, disappearing signature, WAF 403; numeric boolean differential plus constant and nonce-per-request controls |
 | Static JS credentials | 3 | AWS key id, private key block; clean control with `sk_test_` prefix and short decoys |
 | Coverage / access gates | 5 | HTTP 200 login form, DB-failure body, and controls (GET login form, registration form, generic DB timeout) |
 

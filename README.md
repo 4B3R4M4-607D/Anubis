@@ -126,16 +126,28 @@ and writes/submits the final report. No screenshot or report submission is autom
 
 ## What the built-in checks verify
 
-Verified (signature + soft-404 control + repeated identical response): Git
-`.git/HEAD` and `.git/config` disclosure, `.env` disclosure, `.DS_Store`
-disclosure, parameter-controlled external redirects, and JavaScript source-map
-disclosure. Disclosed bodies are never quoted into evidence because a leaked file
-may itself contain credentials; source maps report only a source count.
+Verified (signature + control + repeated identical response): Git `.git/HEAD`,
+`.git/config` and `.git/logs/HEAD` disclosure, `.env`/`.env.local`/
+`.env.production` disclosure, `.DS_Store` disclosure, `.htpasswd` hash files,
+PEM private keys at `/id_rsa`, parameter-controlled external redirects, and
+error-based SQL injection. Disclosed bodies are never quoted into evidence
+because a leaked file may itself contain credentials; source maps report only a
+source count and the driver message of a SQL error is never reproduced.
+
+Error-based SQL injection is verified only when a single-quote suffix produces a
+concrete driver signature (MySQL/MariaDB, PostgreSQL, MSSQL, Oracle, SQLite,
+Sequelize, PDO, Hibernate, Django) that the original value and a type-preserving
+control did not produce, repeated identically on a second request. A block page
+(4xx) is never accepted as evidence, and a body that already reports a database
+error is not used as a baseline. Boolean differential detection (`AND 1=1` versus
+`AND 1=2` with a stable repeat and a baseline-matching truthy arm) stays
+`potential`: application logic produces the same shape.
 
 Potential: unescaped HTML reflection (execution unverified, so never reported as
-XSS). Observations: cookie/header hygiene, static JavaScript sinks, and static
-JavaScript credential patterns (AWS key id, Google API credential, Stripe live
-credential, Slack token, private key block) with only a masked prefix in evidence.
+XSS), boolean-based SQL injection differentials. Observations: cookie/header
+hygiene, static JavaScript sinks, and static JavaScript credential patterns (AWS
+key id, Google API credential, Stripe live credential, Slack token, private key
+block) with only a masked prefix in evidence.
 
 Coverage gates: an HTTP 200 page containing a login form, a body reporting a
 database connection failure, HTTP 401/403, or a non-2xx seed URL records an

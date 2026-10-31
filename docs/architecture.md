@@ -54,21 +54,33 @@ actions; tools that ignore proxy settings are outside its containment guarantees
 ## Discovery and verdicts
 
 The crawler parses HTML links, forms, inline JavaScript and bounded static literal
-JavaScript API/module references. It inventories unsupported inputs as surfaces
-and records why they were skipped. Dynamic SPA expressions and browser execution
-are not generally resolved. Eligibility never means that an input was tested.
+JavaScript API/module references. A discovered form includes the value of the submit
+control a browser would send when that button is clicked, because applications that
+gate their handler on `isset($_GET['Submit'])` never execute otherwise. It
+inventories unsupported inputs as surfaces and records why they were skipped.
+Dynamic SPA expressions and browser execution are not generally resolved.
+Eligibility never means that an input was tested.
 
-Built-in Git HEAD/config, `.env`, `.DS_Store` and source-map verifiers use a
-positive signature, a soft-404 control path in the same directory, and a repeated
-identical response. Probe paths are derived from the directory that served the
-first HTML page of each origin (plus the origin root when the operator's path
-scope allows it), so path-scoped applications are still probed but never outside
-scope. Disclosed bodies are never quoted into evidence; source maps report only a
-source count. Unescaped HTML reflection stays potential. Cookie/header/static-sink
-and JavaScript-credential observations are informational. Tool matches and static
-taint matches remain potential until independent verification. Authenticated
-evidence describes that request context; it does not establish anonymous exposure
-or authorization bypass.
+Built-in Git HEAD/config/reflog, `.env`/`.env.local`/`.env.production`, `.DS_Store`,
+`.htpasswd`, private-key and source-map verifiers use a positive signature, a
+soft-404 control path in the same directory, and a repeated identical response.
+Probe paths are derived from the directory that served the first HTML page of each
+origin (plus the origin root when the operator's path scope allows it), so
+path-scoped applications are still probed but never outside scope. Disclosed bodies
+are never quoted into evidence; source maps report only a source count. Unescaped
+HTML reflection stays potential. Cookie/header/static-sink and
+JavaScript-credential observations are informational. Tool matches and static taint
+matches remain potential until independent verification. Authenticated evidence
+describes that request context; it does not establish anonymous exposure or
+authorization bypass.
+
+SQL injection has its own evidence bar. Error-based detection is `verified` only
+when a quote suffix produces a concrete driver signature that a type-preserving
+control did not produce and a repeat request reproduces, on a matching status or a
+5xx (the classic PHP/Java failure mode); 4xx block pages and baselines that already
+report a database error are rejected. Boolean differential detection stays
+`potential`. Both run through the same scoped fetcher, keep the request's token
+preflight, and stop early to leave budget for the remaining verifiers.
 
 HTTP 200 is not evidence of assessment: pages containing a login form record an
 `access` gap, bodies reporting a database failure record an `availability` gap,

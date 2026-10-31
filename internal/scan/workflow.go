@@ -76,6 +76,18 @@ func renderWorkflowRequest(spec RequestSpec, vars map[string]string) (RequestSpe
 			}
 		}
 	}
+	// Re-validate after interpolation. A variable that carries CR/LF, a hop-by-hop
+	// name or an overridden routing header would otherwise be handed to the
+	// transport even though the pre-substitution parse accepted the template.
+	lines = lines[:0]
+	for key, vs := range spec.Headers {
+		for _, v := range vs {
+			lines = append(lines, key+":"+v)
+		}
+	}
+	if spec.Headers, err = ParseHeaders(lines); err != nil {
+		return spec, fmt.Errorf("workflow header interpolation rejected: %w", err)
+	}
 	if strings.Contains(spec.Body, "{{") {
 		if !strings.HasPrefix(spec.Headers.Get("Content-Type"), "application/x-www-form-urlencoded") {
 			return spec, fmt.Errorf("workflow body interpolation requires urlencoded content")
@@ -116,6 +128,12 @@ func extractWorkflowValue(body []byte, selector string) (string, error) {
 		})
 		if count != 1 {
 			return "", fmt.Errorf("input extraction absent or ambiguous")
+		}
+		// An empty extracted value is not a usable token. Treating it as one would
+		// send a step with a silently blank nonce and then report a confusing
+		// assertion failure instead of an extraction failure.
+		if value == "" {
+			return "", fmt.Errorf("input extraction returned an empty value")
 		}
 		return value, nil
 	}
@@ -193,6 +211,14 @@ func (e *Engine) runWorkflows(ctx context.Context) {
 							break
 						}
 						vars[key] = value
+						// Register the extracted value as a runtime secret immediately.
+						// A nonce that is extracted but not used by a later step would
+						// otherwise reach evidence and endpoint records verbatim.
+						if secrets := headerSecrets(http.Header{"X-Workflow-Value": []string{value}}); len(secrets) > 0 {
+							e.http.mu.Lock()
+							e.http.dynamicSecrets = append(e.http.dynamicSecrets, secrets...)
+							e.http.mu.Unlock()
+						}
 					}
 				}
 			}

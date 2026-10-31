@@ -1,10 +1,10 @@
 # Current progress
 
-Updated 2026-11-01. Status: experimental alpha; release validation incomplete.
-Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
+Updated 2026-11-01 (second update of the day). Status: experimental alpha; release
+validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
-[provenance/workflow/recovery](provenance-workflow-resume.md) and
-[training continuation](training-continuation.md). Historical logs describe their
+[hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
+and [training continuation](training-continuation.md). Historical logs describe their
 own source versions and must not override this board.
 
 ## Implemented
@@ -15,14 +15,21 @@ own source versions and must not override this board.
   retries and total request budget with verifier reserve and per-stage/tool counts.
 - Manual headers and Netscape cookies, runtime secret redaction, scoped HTTP/HTTPS
   tool gateway. Login and session-cookie renewal remain operator responsibilities.
-- HTML/forms/static JS discovery, opt-in robots/sitemaps, explicit GET/POST request
-  files and exact POST form-action authorization. Sensitive forms stay manual.
+- HTML/forms/static JS discovery including clicked submit controls, opt-in
+  robots/sitemaps, explicit GET/POST request files and exact POST form-action
+  authorization. Sensitive forms stay manual.
 - Fresh form nonce preflight for selected requests; typed sequential workflows
-  with assertions, bounded extraction and encoded interpolation. Failed workflows
-  stop; POST is not automatically retried.
-- Managed Katana/Nuclei/Dalfox/Semgrep/sqlmap/Interactsh toolchain paths. Semgrep
-  launcher repaired; managed Semgrep 1.183.0 executes. Detection-only GET sqlmap
-  is opt-in. Tool presence and template versions vary by data home: inspect doctor.
+  with assertions, bounded extraction (`input:` and `json:` dotted paths), encoded
+  interpolation and post-interpolation header/scope revalidation. Failed workflows
+  stop; POST is not automatically retried; extracted values become runtime secrets.
+- Built-in detection: verified Git (`HEAD`, `config`, `logs/HEAD`), dotenv
+  (`.env`, `.env.local`, `.env.production`), `.DS_Store`, `.htpasswd`, PEM private
+  key and source-map disclosure; verified parameter-controlled open redirect;
+  verified error-based SQL injection; potential unescaped HTML reflection and
+  boolean SQL differential; static JS credential/sink observations.
+- Managed Katana/Nuclei/Dalfox/Semgrep/sqlmap/Interactsh toolchain paths. Detection-only
+  GET sqlmap is opt-in. Tool presence and template versions vary by data home: inspect
+  doctor.
 - Evidence IDs and method/context-aware correlation without automatic promotion;
   fair origin queue, adapter quotas, repeated-issue summaries.
 - Sanitized per-batch GET frontier checkpoints and builtin-only continuation into
@@ -32,38 +39,46 @@ own source versions and must not override this board.
   observations; access/login/database failure coverage gates. Source maps are
   observations, not verified vulnerabilities.
 - Outbound OAST listener with explicit provider selection and private payload/event
-  artifacts. Real callback correlation has not been validated.
+  artifacts. Real callback correlation has still not been validated.
 
 ## Current verification
 
-Build, vet and race tests pass. Labelled corpus: 48/48; verified TP/FP/FN/TN
-11/0/0/23, reflection 5/0/0/4, coverage gates 2/0/0/3. These are corpus metrics,
-not real-world accuracy estimates.
+Build, vet and race tests pass. Labelled corpus: 63/63 cases; verified TP/FP/FN/TN
+17/0/0/32, reflection 5/0/0/4, coverage gates 2/0/0/3. These are corpus metrics, not
+real-world accuracy estimates.
 
-Seven-service curriculum exercised six applications plus the WebWolf companion,
-including manually acquired fixture sessions and leakage checks. All runs remain
-partial. DVWA low reflection positive and impossible escaped negative controls
-were exercised; impossible also passed a two-step nonce workflow. Managed sqlmap
-and Dalfox produced additional potential evidence. Dalfox exhausted its allowance:
-process completion does not mean complete coverage. Browser execution is manual.
+Six applications plus the WebWolf companion are running. Curriculum rerun
+2026-11-01 (built-in engine only): Juice Shop 63 requests/30 endpoints (1 verified
+SQLi), VulnerableApp 69/60 (0 verified, method-profile gap), DVWA low 117/54
+(1 verified SQLi, 1 verified open redirect, 1 potential reflection), DVWA impossible
+114/56 (0 findings, negative control), VulnNodeApp 252/24 (2 verified SQLi,
+1 potential), bWAPP 101/60 (4 potential reflections). WebGoat/WebWolf were not run
+this round because the operator-owned account was not re-supplied. Per-module
+expected-versus-observed detail: [lab coverage matrix](lab-coverage-matrix.md).
 
-Private evidence paths, scan IDs and limits:
-[latest checkpoint measurements](provenance-workflow-resume.md#measured-validation).
-GET continuation and a dedicated kill/restart fixture passed. Existing managed
-SQLite migration preserved 7 scans and 77 endpoints. No lab reset or external
-bug-bounty assessment was needed for this checkpoint.
+Real-target integration check (InstaDeep, one explicitly scoped wildcard, GET-only,
+1 rps, 45 requests): 39 out-of-scope URLs blocked without a request leaving scope,
+7 in-scope endpoints fetched, 0 verified/potential findings, 4 vendored-JS
+observations. The apex host was only reached because `*.instadeep.com` is the
+operator's include; confirm the 9-entry scope list before reporting. Scan IDs and
+constraints are in [hermes.md](hermes.md#6-uji-integrasi-target-nyata-instadeep-yeswehack).
+
+GET continuation and a dedicated kill/restart fixture passed. No lab reset, no
+external toolchain update and no `down -v` were needed for this checkpoint.
 
 ## Next work and acceptance gates
 
-1. Broaden labelled workflow/extractor/form controls and module-by-module lab
-   coverage. Validate security effects separately from HTTP workflow assertions.
+1. Confirm the full InstaDeep scope list, then rerun the integration check with an
+   explicit `--targets-file` rather than a wildcard, and keep 1 rps.
 2. Exercise real outbound OAST events with an operator-selected provider and add
-   request correlation before claiming SSRF verification.
+   request correlation before claiming SSRF or blind-injection verification.
 3. Prove browser proxy containment and execution controls before enabling automatic
    browser XSS verification. Potential findings stay potential in the meantime.
-4. Measure fresh-host installation, libc/Python compatibility and resource use for
+4. Add JSON/multipart body support and a generic path-traversal oracle; VulnerableApp
+   and VulnNodeApp file-retrieval lessons stay unassessed without them.
+5. Measure fresh-host installation, libc/Python compatibility and resource use for
    release packaging. Managed install success here is not portability evidence.
-5. Design complete stage-artifact fingerprints if tool-stage resume is needed.
+6. Design complete stage-artifact fingerprints if tool-stage resume is needed.
    Current resume is GET frontier continuation, not a full scan restart engine.
 
 No automatic login, session-cookie renewal, multi-role BAC/business logic,
