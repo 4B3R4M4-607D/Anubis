@@ -157,3 +157,10 @@ stage resume. Marked the original recommendations in
 [reference-review.md](reference-review.md) as a historical snapshot to prevent
 duplicating work already present in Anubis. Local plan links and `git diff --check`
 passed. No engine tests were run for this documentation change.
+
+Re-review pass on 2026-11-01 checked the reference files again and added concrete
+notes on stratified verifier sampling, stage signatures, coverage manifests and
+multi-session safeguards. Active roadmap now starts with candidate fairness and
+coverage accounting. No reference tools were executed. Other engine files were
+already modified in the shared worktree; this docs checkpoint stages only these
+documentation files and leaves those changes untouched.

@@ -85,3 +85,74 @@ GET frontier recovery dan cache discovery terbatas. Lihat
 belum ada contradiction resolution, provenance HTTP lengkap, session renewal atau
 resume artifact tool dengan fingerprint lengkap. Tidak ada source referensi yang
 disalin/dijalankan. Akses terblokir/unsupported tetap bukan false negative detector.
+
+
+## Re-review 2026-11-01
+
+Scope: source lokal yang tersedia pada tanggal ini. THORN tidak memiliki metadata
+Git di path yang diperiksa; BLACK-RECON HEAD `a59780c` (`JS Engine Analysis`)
+dan working tree-nya memiliki perubahan lain. Re-review ini memeriksa ulang
+`thorn.py` bagian `_stratified_cap`, `stage_signature`, `record_coverage`,
+`_dedup_params`, `_baseline`, runner `sh`; serta BLACK-RECON
+`core/evidence.py`, `core/cache.py`, `core/workflow_replay.py` dan
+`core/auth_session.py`. File inti Blackrecon tersebut bertimestamp 2026-06-02;
+perubahan working tree lain tidak diasumsikan sebagai fitur tervalidasi.
+Tidak ada tool yang dijalankan dan tidak ada source referensi yang diubah.
+
+Temuan review:
+
+- **THORN stratified cap** memberi slot round-robin antar hostname ketika hasil
+  discovery dipangkas. Ini mengurangi bias urutan, tetapi bucket memakai hostname,
+  bukan origin (scheme/port), dan urutan antarhost diacak dengan seed. Adopsi yang
+  cocok: sampling kandidat deterministik per origin **dan keluarga input** dengan
+  catatan planned/attempted/skipped. Fair queue Anubis saat ini merotasi origin
+  untuk crawl, tetapi belum menyatakan bahwa quota verifier memberi porsi adil
+  untuk tiap parameter/family. Periksa kode kerja terbaru sebelum implementasi
+  karena SQLi candidate cap masih sedang dikembangkan di working tree.
+- **THORN stage signature** hanya hash target mentah, nama stage, dependency files,
+  wordlists, dan source tree untuk stage tertentu. Tidak mencakup policy, tool/
+  template version, session generation atau semua konfigurasi. Konsep invalidasi
+  stage berguna, tetapi sidik-jari itu belum cukup aman untuk resume authenticated
+  Anubis. Resume GET saat ini memang membuat run baru dan tidak reuse tool stage;
+  pertahankan batas tersebut sampai fingerprint lengkap tersedia.
+- **THORN coverage manifest** adalah pola yang berguna: tulis berapa banyak item
+  yang diuji dibanding total dan alasan cap. Anubis sudah mencatat gap/budget,
+  namun roadmap sebaiknya menyamakan coverage accounting untuk setiap tahap
+  candidate generation, filtering, verifier dan tool adapter.
+- **THORN param dedup** mereduksi URL berdasar himpunan nama parameter dan
+  mengutamakan superset. Implementasi mengelompokkan `(hostname, path)` tanpa
+  scheme/port/method/session; query parameter tambahan juga dapat mengubah
+  semantik endpoint. Ambil hanya ide untuk mengurangi kandidat duplikat, dengan
+  key Anubis yang mempertahankan origin, method, bentuk body, session context dan
+  selector. Jangan buang kandidat non-ekuivalen hanya karena namanya subset.
+- **THORN baseline/similarity** dapat menghemat kontrol soft-404. Kontrol berbasis
+  host/path dan kemiripan body merupakan petunjuk discovery saja; jangan dipakai
+  untuk menegaskan confirmation vulnerability. Cache baseline harus tetap
+  ber-context dan verifier confirmation harus mengirim request baru.
+- **BLACK-RECON EvidencePool** merupakan koleksi atom/hint dan pencarian menurut
+  tipe/tag/severity, tetapi `add_evidence` sendiri hanya append. Manfaat yang
+  dapat diambil adalah query/filter evidence untuk analyst; integritas provenance,
+  redaksi dan korelasi tetap harus ditegakkan pada boundary Anubis. Evidence IDs
+  dan correlation groups Anubis sudah mencakup sebagian alur ini.
+- **BLACK-RECON workflow** menunjukkan bentuk data untuk urutan langkah,
+  extraction dan diff. Interpolasi mengganti string langsung dan request berjalan
+  melalui `requests`; Anubis perlu mempertahankan encoding per lokasi, scope,
+  request budget, secret scrubber, dan aturan POST no-retry yang sudah diterapkan.
+  Ide perbandingan workflow valid-vs-tampered dapat dipertimbangkan hanya dengan
+  fixture reversible, assertion efek yang eksplisit, dan dua konteks sesi yang
+  operator sediakan.
+- **BLACK-RECON auth pool** mendukung banyak label sesi dan callback login, tetapi
+  `build_session` mematikan TLS verification (`verify=False`) dan mengatur cookie
+  sederhana tanpa domain/path. Session pool berlabel menarik untuk masa depan,
+  namun harus mempertahankan TLS verification, origin scoping, credential
+  redaction, dan pemisahan akun yang eksplisit. Auto-login tidak masuk prioritas.
+- **BLACK-RECON cache** tetap memiliki risiko utama yang tercatat sebelumnya:
+  key response cache yang ditinjau mencakup method/URL/query, bukan body atau
+  auth context. Anubis cache discovery JS/CSS yang sempit per run lebih aman;
+  jangan mengubahnya jadi response cache global.
+
+Urutan plan setelah re-review: (1) lengkapi accounting dan fairness kandidat per
+origin/input-family; (2) perluas kontrol workflow dan secret canary; (3) validasi
+OAST callback nyata; (4) ukur portability; (5) baru pertimbangkan multi-session
+pool atau resume stage. Browser tetap off sampai containment dibuktikan. Ini
+adalah review arsitektur source, bukan validasi kualitas keseluruhan kedua proyek.
