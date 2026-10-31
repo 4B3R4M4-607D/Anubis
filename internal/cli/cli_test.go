@@ -130,3 +130,37 @@ func TestScanRejectsInvalidTarget(t *testing.T) {
 		t.Fatal("invalid target accepted")
 	}
 }
+
+func TestNucleiTemplateSelectorRejectsPaths(t *testing.T) {
+	for _, id := range []string{"../all", "*", "Uppercase", "id with spaces", ""} {
+		if nucleiTemplateIDPattern.MatchString(id) {
+			t.Fatalf("unsafe Nuclei template selector accepted: %q", id)
+		}
+	}
+	if !nucleiTemplateIDPattern.MatchString("owasp-juice-shop-detect") {
+		t.Fatal("ordinary pinned template ID rejected")
+	}
+}
+
+func TestVerifierToolPlanHonorsNucleiSkip(t *testing.T) {
+	got := verifierToolPlan(true, true, true, true)
+	if strings.Join(got, ",") != "sqlmap" {
+		t.Fatalf("skipped verifiers retained in tool budget plan: %v", got)
+	}
+	got = verifierToolPlan(false, false, false, true)
+	if strings.Join(got, ",") != "katana,nuclei,dalfox,sqlmap" {
+		t.Fatalf("default phase order changed: %v", got)
+	}
+}
+
+func TestPostCrawlToolPlanOnlyAllocatesRunnablePhases(t *testing.T) {
+	if got := postCrawlToolPlan(0, 0, true, false); strings.Join(got, ",") != "sqlmap" {
+		t.Fatalf("unrunnable Nuclei/Dalfox phases retained: %v", got)
+	}
+	if got := postCrawlToolPlan(0, 2, true, false); strings.Join(got, ",") != "dalfox,sqlmap" {
+		t.Fatalf("explicit Dalfox candidates should not reserve Nuclei: %v", got)
+	}
+	if got := postCrawlToolPlan(4, 1, false, true); strings.Join(got, ",") != "dalfox" {
+		t.Fatalf("skipped Nuclei retained in downstream allocation: %v", got)
+	}
+}

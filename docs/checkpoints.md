@@ -1,5 +1,55 @@
 # Development checkpoints
 
+## Exact Nuclei template selection and lab controls — 2026-11-01
+
+Added repeatable `--nuclei-template-id ID` (maximum ten). Anubis accepts only
+simple lowercase IDs, rejects wildcards and paths, and supplies the exact IDs to
+Nuclei's `-id` selector while keeping the pinned template snapshot, HTTP-only
+protocol, no-OAST flag, gateway, rate and budget. `--skip-nuclei` remains
+incompatible with explicit template IDs. Added adapter-argument and CLI selector
+tests.
+
+Training pair using official `owasp-juice-shop-detect`: Juice Shop positive scan
+`38e31cf45b02fccd018765be` made one Nuclei request and produced one info-severity
+technology fingerprint as `potential`; DVWA negative `c37d1f76100a67d3ff14a48c`
+made one Nuclei request and produced no Nuclei finding. This calibrates only
+template routing/matching for this technology fingerprint; it is not a vulnerability
+detector accuracy claim. Earlier full-corpus Nuclei scans were partial and mostly
+spent quota on denied methods. Downstream tool phase budgeting now excludes tools
+without runnable targets/candidates; unit tests cover the explicit-Dalfox/no-Nuclei
+case.
+
+Validation: `make build check` (race suite) passed before lab runs; targeted positive
+and negative runs completed within one Nuclei request each. Source checkpoint can
+be found with `git log --oneline --grep='add exact Nuclei template selector'`.
+
+## Managed Nuclei templates and budget opt-out — 2026-11-01
+
+Installed all nine registered binaries in `anubis-data` without sudo. Nuclei
+v3.11.1 updated its official template corpus; the original 4 MiB per-file
+validation limit rejected `http/technologies/wordpress/plugins/wordpress-plugin-detect.yaml`
+(10,079,081 bytes). Increased the per-file cap to 16 MiB while retaining the
+512 MiB total and 50,000-file snapshot bounds. Errors now identify the rejected
+relative path and observed size. The installed snapshot contains 14,126 files,
+73 MB, SHA-256 `ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`.
+
+Trained the template stage against the local DVWA login page:
+`81e6445ca73baeb91f9e1c28`, 21 total requests (1 crawl, 20 tool), 2 header
+observations, no potential/verified findings; partial after the bounded Nuclei
+phase ended. Fifteen attempted POST requests were refused by the gateway before
+reaching DVWA. This is a method-policy success but a template-coverage gap; no
+Nuclei positive/patched pair is calibrated yet. Added `--skip-nuclei`; skipped
+tools are removed from fair phase allocation so a selected verifier gets the
+remaining allowance.
+
+Validation: template updater/import, actionable oversize-file regression,
+`make build check` (vet + race), and labelled benchmark 63/63. The displayed
+benchmark is confined to its labelled in-memory corpus and does not validate
+Nuclei accuracy. Tool inventory and training details are in [Hermes](hermes.md),
+[progress](progress.md) and [handoff](handoff.md).
+
+Source checkpoint: `git log --oneline --grep='expose bounded Nuclei skip option'`.
+
 ## Managed Dalfox v3 and explicit XSS verifier targets — 2026-11-01
 
 Dalfox v3.2.4 installed successfully without sudo after fixing two manager/adapter

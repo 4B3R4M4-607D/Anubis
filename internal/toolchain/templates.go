@@ -20,6 +20,8 @@ type TemplateLock struct {
 	Files  int    `json:"files"`
 }
 
+const maxNucleiTemplateSize = 16 << 20
+
 func (m Manager) UpdateTemplates(ctx context.Context) (TemplateLock, error) {
 	_, binary, e := m.Snapshot("nuclei")
 	if e != nil {
@@ -69,8 +71,8 @@ func templateDigest(dir string) (TemplateLock, error) {
 		if e != nil {
 			return e
 		}
-		if !info.Mode().IsRegular() || info.Size() > 4<<20 {
-			return fmt.Errorf("template file invalid or too large")
+		if !info.Mode().IsRegular() || info.Size() > maxNucleiTemplateSize {
+			return fmt.Errorf("template file %q invalid or exceeds 16 MiB limit (%d bytes)", filepath.ToSlash(rel), info.Size())
 		}
 		total += info.Size()
 		count++

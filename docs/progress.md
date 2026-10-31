@@ -42,7 +42,18 @@ own source versions and must not override this board.
   `--dalfox-target` can independently generate XSS candidates even if built-in
   reflection did not. Findings remain potential and carry a curl PoC from the tool's
   in-scope payload URL. Dalfox v3 installation and bWAPP positive/patched controls
-  passed; Nuclei is missing in the current data-home.
+  passed. Nuclei v3.11.1 is installed in this data-home with a 14,126-file,
+  73 MB hash-locked template snapshot; the adapter selects HTTP templates only.
+  A DVWA login-path run reached its
+  bounded Nuclei allowance and was partial; 15 attempted POSTs were blocked by
+  the gateway. A second bounded Juice Shop run reached 100 Nuclei requests plus
+  9 built-in checks; 27 POST, 2 HEAD, and one out-of-scope CONNECT were blocked
+  before upstream. `--skip-nuclei` is available to reserve tool budget for a
+  targeted verifier, and the downstream phase plan now omits tools with no
+  runnable candidates. The exact `owasp-juice-shop-detect` ID matched Juice Shop
+  in one Nuclei request and did not match DVWA in one request. This validates only
+  technology-template routing/matching; vulnerability template positive/patched
+  coverage remains untrained.
 - Evidence IDs and method/context-aware correlation without automatic promotion;
   fair origin queue, adapter quotas, repeated-issue summaries.
 - Sanitized per-batch GET frontier checkpoints and builtin-only continuation into

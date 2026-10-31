@@ -113,11 +113,22 @@ Do not reset databases, run `down -v`, prune images, or change other host servic
   Checkpoint records reference paths/IDs; those artifacts need a separate private
   transfer if a new developer needs them. Git alone does not include toolchains,
   Docker images, databases, session headers or private program material.
-- Managed tools are per data-home. In `anubis-data`, sqlmap 1.10.11 and Dalfox
-  v3.2.4 were installed and checksum-verified; other scanner binaries such as
-  Nuclei remain missing there. `anubis-data/managed-lab` has a different inventory.
-  Run `doctor` in the selected home before scans; tool/template snapshots belong to
-  each scan's artifact directory.
+- Managed tools are per data-home. In `anubis-data`, all nine registered binaries
+  are detected: Subfinder, dnsx, httpx, Katana, Nuclei, Dalfox, Semgrep, sqlmap and
+  Interactsh client. Nuclei v3.11.1 has a 14,126-file / 73 MB hash-locked template
+  snapshot. `anubis-data/managed-lab` has a separate inventory. Run `doctor` in the
+  selected home before scans; scan artifacts record the exact tool/template locks.
+- Nuclei training scan `81e6445ca73baeb91f9e1c28` on DVWA's login path was partial
+  after the per-tool budget; 15 POST attempts were stopped by the method policy.
+  Use `--skip-nuclei` when reserving budget for an explicit verifier. Add a Nuclei
+  positive/patched lab pair before treating template-backed coverage as calibrated.
+  A second scan, Juice Shop `01254e7503f6c955f0ab89e1`, spent 100 bounded Nuclei
+  requests and 9 built-in requests; 27 POST, 2 HEAD and one out-of-scope CONNECT
+  were blocked. A later narrow selection of `owasp-juice-shop-detect` matched the
+  Juice Shop title in one request and did not match DVWA's login page in one
+  request (`38e31cf45b02fccd018765be` / `c37d1f76100a67d3ff14a48c`). This only
+  calibrates technology fingerprint routing, not vulnerability templates. Add a
+  positive/patched vulnerability-template pair before asserting Nuclei efficacy.
 - Raw API tools must honor the gateway; it is not an OS egress sandbox. Avoid
   treating the registry as permission to run arbitrary binaries/templates.
 - Scan interruption persists partial results and stale-running recovery exists.

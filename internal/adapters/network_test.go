@@ -22,6 +22,19 @@ func TestNucleiParseIsNotVerification(t *testing.T) {
 	}
 }
 
+func TestNucleiArgumentsCanRestrictPinnedTemplateIDs(t *testing.T) {
+	args := nucleiArguments("targets.txt", "snapshot", "http://127.0.0.1:1234", 2, 3, []string{"owasp-juice-shop-detect", "git-head"})
+	joined := strings.Join(args, " ")
+	for _, required := range []string{"-id owasp-juice-shop-detect,git-head", "-pt http", "-ni", "-rl 3", "-timeout 10", "-retries 0"} {
+		if !strings.Contains(joined, required) {
+			t.Fatalf("Nuclei args missing %q: %s", required, joined)
+		}
+	}
+	if strings.Contains(joined, "-code") || strings.Contains(joined, "-headless") {
+		t.Fatalf("restricted HTTP scan enabled unsupported protocols: %s", joined)
+	}
+}
+
 func TestDalfoxCandidateAndMalformedOutput(t *testing.T) {
 	p, _ := scope.New([]string{"https://lab.example"}, nil)
 	findings, e := parseDalfox(`{"type":"V","param":"q","poc":"controlled fixture"}`, "test", "https://lab.example/?q=1", p)

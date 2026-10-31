@@ -817,3 +817,44 @@ report atau SQLite. Benchmark 63/63.
 
 Validasi final setelah fixture cancellation: `make build check` lengkap dan race suite
 lulus; benchmark 63/63. Belum ada scan target eksternal.
+
+### Lanjutan: Nuclei template store dan kontrol kuota — 2026-11-01
+
+Semua sembilan binary terdaftar kini terdeteksi pada `anubis-data` tanpa sudo:
+Subfinder, dnsx, httpx, Katana, Nuclei, Dalfox, Semgrep, sqlmap dan Interactsh
+client. Nuclei v3.11.1 memperbarui corpus template resmi; validasi lama menolak
+satu template 10,079,081 byte karena cap 4 MiB. Cap satu-file dinaikkan ke 16 MiB;
+batas total snapshot 512 MiB dan jumlah file 50,000 tetap. Error sekarang menyebut
+nama relatif file dan ukuran. Snapshot content-addressed berisi 14,126 file,
+73 MB, SHA-256 `ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`.
+
+Scan DVWA `81e6445ca73baeb91f9e1c28` menjalankan Nuclei pada target login yang
+secara sengaja sempit: 21 requests total (1 crawl, 20 tool), 2 observasi header,
+tidak ada kandidat. Lima belas POST yang diminta template ditolak gateway dan
+tidak mencapai app. Nuclei berhenti setelah kuota fase tool habis; hasil partial,
+bukan negatif. Temuan latihan: `--skip-nuclei` sekarang menghapus fase Nuclei dari
+alokasi kuota sehingga allowance bisa dipakai verifier eksplisit berikutnya.
+Snapshot dan installation tests lulus; belum ada template Nuclei positif/patched
+pair untuk menyatakan detector terkalibrasi.
+
+Validasi source: oversize-template diagnostic test, `make build check` dengan
+race suite, dan benchmark 63/63 (corpus sintetis saja). Lihat [checkpoint](checkpoints.md),
+[matriks lab](lab-coverage-matrix.md) dan [progress](progress.md). Berikutnya:
+scan kedua pada Juice Shop `01254e7503f6c955f0ab89e1` memakai seluruh kuota Nuclei
+100 request lalu menyisakan 9 built-in request. Dua puluh tujuh POST, dua HEAD dan
+satu CONNECT di luar scope ditolak sebelum upstream; tanpa kandidat Nuclei. Hasil
+partial. Downstream tool plan kini disusun ulang dari target/candidate yang benar-
+benar dapat dijalankan, sehingga tool tanpa target dan tool yang di-skip tidak
+mengunci kuota fase berikutnya.
+
+Lalu selector ID terbatas ditambahkan sebagai `--nuclei-template-id` (maksimum 10,
+tanpa path/wildcard), diteruskan ke flag `-id` Nuclei. Scan Juice Shop dengan
+`owasp-juice-shop-detect` memakai satu request dan memberi satu temuan teknologi
+info/potential (`38e31cf45b02fccd018765be`). Kontrol negatif DVWA `/login.php`
+dengan ID yang sama memakai satu request dan tidak menghasilkan temuan
+(`c37d1f76100a67d3ff14a48c`). Ini menguji template routing/matching untuk satu
+fingerprint, bukan kerentanan. Uji argumen adapter dan validasi selector lulus.
+
+Berikutnya: pilih template kerentanan HTTP yang aman dan punya positive/patched
+fixture pair di salah satu lab; ukur apakah allowlist tag/method perlu dipersempit
+agar metode terlarang tidak menghabiskan kuota awal.

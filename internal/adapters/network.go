@@ -103,7 +103,7 @@ func (o NetworkOptions) Katana(ctx context.Context, seeds []string) ([]string, e
 	return urls, nil
 }
 
-func (o NetworkOptions) Nuclei(ctx context.Context, targets []string) ([]model.Finding, error) {
+func (o NetworkOptions) Nuclei(ctx context.Context, targets, templateIDs []string) ([]model.Finding, error) {
 	dir, err := os.MkdirTemp(o.Scratch, ".nuclei-input-")
 	if err != nil {
 		return nil, err
@@ -120,11 +120,19 @@ func (o NetworkOptions) Nuclei(ctx context.Context, targets []string) ([]model.F
 	if o.TemplateDir != "" {
 		templates = o.TemplateDir
 	}
-	r, version, err := o.execute(ctx, "nuclei", []string{"-l", list, "-t", templates, "-pt", "http", "-etags", "dos,fuzz,bruteforce,intrusive", "-ni", "-duc", "-jsonl", "-silent", "-nc", "-omit-raw", "-proxy", o.Proxy, "-pi", "-c", strconv.Itoa(o.Threads), "-rl", strconv.Itoa(o.Rate), "-timeout", "10", "-retries", "0"})
+	r, version, err := o.execute(ctx, "nuclei", nucleiArguments(list, templates, o.Proxy, o.Threads, o.Rate, templateIDs))
 	if err != nil {
 		return nil, err
 	}
 	return parseNuclei(r.Stdout, version, o.Policy)
+}
+
+func nucleiArguments(list, templates, proxy string, threads, rate int, templateIDs []string) []string {
+	args := []string{"-l", list, "-t", templates}
+	if len(templateIDs) > 0 {
+		args = append(args, "-id", strings.Join(templateIDs, ","))
+	}
+	return append(args, "-pt", "http", "-etags", "dos,fuzz,bruteforce,intrusive", "-ni", "-duc", "-jsonl", "-silent", "-nc", "-omit-raw", "-proxy", proxy, "-pi", "-c", strconv.Itoa(threads), "-rl", strconv.Itoa(rate), "-timeout", "10", "-retries", "0")
 }
 
 func parseNuclei(data, version string, p scope.Policy) ([]model.Finding, error) {

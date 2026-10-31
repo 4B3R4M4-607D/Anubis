@@ -246,8 +246,27 @@ login session, and does not by itself verify CSRF exploitability. Ordinary crawl
 and external tools do not inherit this request-file-specific nonce policy.
 
 `--skip-katana` skips external crawling for targeted verification runs. Dalfox
-now receives built-in reflection candidates rather than every query URL. Tool
-traffic has a quota inside the total request budget to leave room for crawling.
+now receives built-in reflection candidates rather than every query URL. Nuclei
+uses the managed, hash-locked HTTP template snapshot; `--skip-nuclei` skips that
+template stage when the operator wants to reserve the shared budget for another
+verifier. Tool traffic has a quota inside the total request budget to leave room
+for crawling and built-in checks. The gateway blocks unsupported methods and
+out-of-scope requests, but a scan can still be partial when a large template set
+uses its bounded tool quota.
+
+For repeatable, narrow template checks, `--nuclei-template-id ID` can be repeated
+up to ten times. IDs use a restricted identifier syntax; Anubis does not accept
+arbitrary template paths or wildcards through this flag. For example, the pinned
+`owasp-juice-shop-detect` template makes one GET request to the local Juice Shop:
+
+```sh
+./bin/anubis --home ./anubis-data scan --no-update --skip-katana --skip-dalfox \
+  --nuclei-template-id owasp-juice-shop-detect --allow-private \
+  http://127.0.0.1:38101/
+```
+
+This is a technology-detection control, not a vulnerability finding. Template
+matches remain `potential` and require operator reproduction.
 
 Netscape cookie snapshots can be imported with `--cookies-file private/cookies.txt`
 or the input-only alias `--cookie-jar`. Cookies obey domain/path/Secure/expiry
@@ -306,7 +325,7 @@ The registry now also supports managed `sqlmap` and `interactsh-client` installs
 ```sh
 ./bin/anubis --home ./anubis-data tools install sqlmap interactsh-client
 # Detection-only SQLi verifier: explicitly select target and parameter.
-./bin/anubis --home ./anubis-data scan --no-update --skip-katana --skip-dalfox \
+./bin/anubis --home ./anubis-data scan --no-update --skip-katana --skip-dalfox --skip-nuclei \
   --sqlmap-target 'https://app.example.com/search?id=1' --sqlmap-parameter id \
   https://app.example.com/
 ```
@@ -314,7 +333,8 @@ The registry now also supports managed `sqlmap` and `interactsh-client` installs
 sqlmap runs level/risk 1, boolean/error techniques, one thread, no enumeration,
 dump or takeover flags. It uses the shared HTTP gateway/session. Tool evidence
 remains potential and includes the emitted payload; independently reproduce it.
-`--skip-dalfox` reserves tool budget when running a targeted SQLi experiment.
+`--skip-dalfox` and `--skip-nuclei` reserve tool budget when running a targeted
+SQLi experiment.
 Sqlmap and Semgrep use private Python venvs; Python/venv must be available.
 
 Dalfox is installed and version-checked through the managed toolchain. Its adapter

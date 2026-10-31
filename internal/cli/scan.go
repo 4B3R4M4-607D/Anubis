@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -24,6 +25,8 @@ import (
 	"anubis/internal/webui"
 )
 
+var nucleiTemplateIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,127}$`)
+
 func scanCommand(ctx context.Context, args []string, paths config.Paths, db *store.Store, out, errOut io.Writer) error {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(errOut)
@@ -34,6 +37,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	var postForms values
 	fs.Var(&postForms, "post-form", "authorize one exact POST form action URL; repeatable; credential forms remain manual")
 	skipDalfox := fs.Bool("skip-dalfox", false, "reserve tool budget for other targeted verifiers")
+	skipNuclei := fs.Bool("skip-nuclei", false, "skip template scanning; reserve budget for targeted verifiers")
+	var nucleiTemplateIDs values
+	fs.Var(&nucleiTemplateIDs, "nuclei-template-id", "limit managed Nuclei to this reviewed template ID; repeat up to 10")
 	skipKatana := fs.Bool("skip-katana", false, "skip external crawl; preserve budget for candidate verifiers")
 	var dalfoxTargets values
 	fs.Var(&dalfoxTargets, "dalfox-target", "explicit scoped GET URL with query parameters for Dalfox; repeat up to 10")
@@ -69,8 +75,16 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *builtinOnly && (len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0) {
+	if *builtinOnly && (len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0) {
 		return fmt.Errorf("external verifiers require tools; remove --builtin-only")
+	}
+	if len(nucleiTemplateIDs) > 10 || len(nucleiTemplateIDs) > 0 && *skipNuclei {
+		return fmt.Errorf("Nuclei template IDs require Nuclei and are limited to 10")
+	}
+	for _, id := range nucleiTemplateIDs {
+		if !nucleiTemplateIDPattern.MatchString(id) {
+			return fmt.Errorf("invalid Nuclei template ID %q", id)
+		}
 	}
 	if len(sqlmapTargets) > 3 || (len(sqlmapTargets) > 0 && *sqlmapParam == "") {
 		return fmt.Errorf("sqlmap requires a parameter and at most 3 targets")
@@ -80,7 +94,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	includes = append(includes, fs.Args()...)
 	if *resumeID != "" {
-		if len(includes) > 0 || len(excludes) > 0 || *input != "" || *oos != "" || *requestFile != "" || *workflowFile != "" || len(postForms) > 0 || len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 {
+		if len(includes) > 0 || len(excludes) > 0 || *input != "" || *oos != "" || *requestFile != "" || *workflowFile != "" || len(postForms) > 0 || len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0 {
 			return fmt.Errorf("resume restores original scope and cannot replay explicit requests, workflows or external verifiers")
 		}
 		var err error
@@ -301,18 +315,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if templateDir != "" {
 		versions["nuclei-templates"] = "sha256:" + templateLock.SHA256
 	}
-	plan := []string{}
-	if !*skipKatana {
-		plan = append(plan, "katana")
-	}
-	plan = append(plan, "nuclei")
-	if !*skipDalfox {
-		plan = append(plan, "dalfox")
-	}
-	if len(sqlmapTargets) > 0 {
-		plan = append(plan, "sqlmap")
-	}
-	e.SetToolPlan(plan)
+	e.SetToolPlan(verifierToolPlan(*skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0))
 	var gateway *scan.Gateway
 	var network adapters.NetworkOptions
 	seeds := []string{}
@@ -379,40 +382,38 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				seenTargets[ep.URL] = true
 			}
 		}
-		if len(targets) > 0 || len(dalfoxTargets) > 0 {
-			for _, tool := range []string{"nuclei", "dalfox"} {
-				if tool == "nuclei" && len(targets) == 0 {
-					continue
+		dalfoxCandidates := []string{}
+		seenDalfox := map[string]bool{}
+		if !*skipDalfox {
+			for _, target := range dalfoxTargets {
+				dalfoxCandidates = append(dalfoxCandidates, target)
+				seenDalfox[target] = true
+			}
+			for _, candidate := range result.Findings {
+				if candidate.Status == "potential" && strings.Contains(candidate.Title, "reflection") && !seenDalfox[candidate.URL] {
+					dalfoxCandidates = append(dalfoxCandidates, candidate.URL)
+					seenDalfox[candidate.URL] = true
 				}
-				if tool == "dalfox" && *skipDalfox {
-					continue
-				}
+			}
+		}
+		if len(dalfoxCandidates) > 10 {
+			dalfoxCandidates = dalfoxCandidates[:10]
+			issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 10"})
+		}
+		toolPlan := postCrawlToolPlan(len(targets), len(dalfoxCandidates), len(sqlmapTargets) > 0, *skipNuclei)
+		e.SetToolPlan(toolPlan)
+		for _, tool := range toolPlan {
+			if tool == "nuclei" || tool == "dalfox" {
 				var findings []model.Finding
 				var runErr error
 				toolCtx, finishTool := gateway.ToolContext(ctx)
 				switch tool {
 				case "nuclei":
 					e.SetToolPhase("nuclei")
-					findings, runErr = network.Nuclei(toolCtx, targets)
+					findings, runErr = network.Nuclei(toolCtx, targets, nucleiTemplateIDs)
 				case "dalfox":
 					e.SetToolPhase("dalfox")
-					candidates := []string{}
-					seen := map[string]bool{}
-					for _, target := range dalfoxTargets {
-						candidates = append(candidates, target)
-						seen[target] = true
-					}
-					for _, candidate := range result.Findings {
-						if candidate.Status == "potential" && strings.Contains(candidate.Title, "reflection") && !seen[candidate.URL] {
-							candidates = append(candidates, candidate.URL)
-							seen[candidate.URL] = true
-						}
-					}
-					if len(candidates) > 10 {
-						candidates = candidates[:10]
-						issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 10"})
-					}
-					findings, runErr = network.Dalfox(toolCtx, candidates)
+					findings, runErr = network.Dalfox(toolCtx, dalfoxCandidates)
 				}
 				finishTool()
 				result.Findings = append(result.Findings, findings...)
@@ -469,6 +470,37 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	e.SanitizeResult(&result)
 	return persistResult(db, paths, result, out)
+}
+
+func verifierToolPlan(skipKatana, skipNuclei, skipDalfox, runSQLMap bool) []string {
+	plan := []string{}
+	if !skipKatana {
+		plan = append(plan, "katana")
+	}
+	if !skipNuclei {
+		plan = append(plan, "nuclei")
+	}
+	if !skipDalfox {
+		plan = append(plan, "dalfox")
+	}
+	if runSQLMap {
+		plan = append(plan, "sqlmap")
+	}
+	return plan
+}
+
+func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei bool) []string {
+	plan := []string{}
+	if targets > 0 && !skipNuclei {
+		plan = append(plan, "nuclei")
+	}
+	if dalfoxCandidates > 0 {
+		plan = append(plan, "dalfox")
+	}
+	if runSQLMap {
+		plan = append(plan, "sqlmap")
+	}
+	return plan
 }
 
 func persistResult(db *store.Store, paths config.Paths, r model.Result, out io.Writer) error {

@@ -40,10 +40,12 @@ The budget has classes. `crawl` (page fetch and discovered seeds) and `tool`
 (gateway traffic from Katana/Nuclei/Dalfox) may not spend the reserved verifier
 tail, which is `max/4` clamped to 4..50 requests once the budget reaches 16;
 `verify` (built-in checks, disclosure probes, source maps) may spend the whole
-budget. When crawl reaches the reserve it stops queueing pages, records one
-`budget` gap and lets verification of already-fetched pages run. Per-scan
-`requests_by_stage` makes the split auditable; `verify=0` means the deterministic
-checks never ran.
+budget. Tool traffic also has a one-third total cap, split fairly across the
+remaining Katana, Nuclei, Dalfox and explicit sqlmap phases; skipped tools are
+removed from that plan and unused allowance flows forward. When crawl reaches
+the reserve it stops queueing pages, records one `budget` gap and lets
+verification of already-fetched pages run. Per-scan `requests_by_stage` makes
+the split auditable; `verify=0` means deterministic checks never ran.
 
 Header values are cloned into runtime state and applied only to explicit target
 URL origins. The external-tool gateway uses that same fetcher, so credentials do
@@ -55,6 +57,17 @@ gateway denies a request because that phase/request budget is spent, it cancels
 the active subprocess so the tool cannot keep generating requests that will only
 be rejected. Tool traffic counters include sent requests; gateway issues account
 for the budget stop.
+
+Nuclei uses only HTTP templates from Anubis's hash-locked managed snapshot,
+disables OAST and excludes the `dos`, `fuzz`, `bruteforce` and `intrusive` tags.
+An operator may narrow a run to at most ten exact, syntax-validated template IDs
+with `--nuclei-template-id`; paths and wildcards are not accepted. This allows a
+small deterministic lab check without spending request budget on the full set.
+The gateway additionally allows GET or an exact operator-authorized POST action;
+unsupported methods and out-of-scope paths are blocked and recorded. `--skip-nuclei`
+removes Nuclei from both execution and fair tool-budget allocation. A large
+template set may still consume its bounded phase and leave the scan partial; that
+is a coverage gap, not a clean result.
 
 Dalfox can verify Anubis reflection candidates or scan an operator-supplied,
 scoped GET URL through `--dalfox-target` (up to ten). This explicit route means

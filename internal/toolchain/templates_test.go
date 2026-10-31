@@ -3,6 +3,7 @@ package toolchain
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -53,5 +54,16 @@ func TestTemplateSymlinksRejected(t *testing.T) {
 	}
 	if _, err := (Manager{Dir: t.TempDir()}).ImportTemplates(src); err == nil {
 		t.Fatal("symlink template accepted")
+	}
+}
+
+func TestTemplateOversizeErrorNamesFileAndLimit(t *testing.T) {
+	src := t.TempDir()
+	if err := os.WriteFile(filepath.Join(src, "large.yaml"), make([]byte, maxNucleiTemplateSize+1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := (Manager{Dir: t.TempDir()}).ImportTemplates(src)
+	if err == nil || !strings.Contains(err.Error(), "large.yaml") || !strings.Contains(err.Error(), "16 MiB limit") {
+		t.Fatalf("oversize error lacks actionable context: %v", err)
 	}
 }
