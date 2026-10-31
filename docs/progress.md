@@ -1,5 +1,10 @@
 # Current progress
 
+Reference review after implementation checkpoint `c322a2d`:
+[reference-review.md](reference-review.md) evaluates THORN and BLACK-RECON source
+concepts for evidence provenance, scheduling, workflow and resume. Reference
+projects were read only; no code was copied or executed.
+
 Selected request token refresh is now implemented with `token_source_url` and
 `token_field` on RequestSpec. Fresh preflight is repeated for each GET/POST
 baseline/probe, under the same origin/scope/session/budget. A one-use-token fixture

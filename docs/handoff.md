@@ -1,5 +1,10 @@
 # Developer handoff
 
+After implementation checkpoint `c322a2d`, local THORN/BLACK-RECON references
+were reviewed read-only. [reference-review.md](reference-review.md) records
+source locations, useful concepts, compatibility risks and adoption priorities.
+Do not mistake that review for an implementation/import of those projects.
+
 Latest continuation: [training-continuation.md](training-continuation.md) records
 the authenticated seven-service curriculum and exact POST-action support. The
 Semgrep module launcher bug is fixed and managed 1.183.0 executes successfully.
