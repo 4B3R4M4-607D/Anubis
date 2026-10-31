@@ -13,7 +13,7 @@ Finder records. The layout follows the documented reverse-engineered field struc
 Validation: `make build check`; 67/67 corpus (verified TP/FP/FN/TN 15/0/0/38),
 result `anubis-data/artifacts/lab-benchmark-20261031T222958.583495209.json`; and
 full seven-app curriculum; latest summary
-`anubis-data/training/20261101T052732-curriculum/summary.json` (ignored). All seeds
+`anubis-data/training/20261101T053030-curriculum/summary.json` (ignored). All seeds
 were reached. VulnNodeApp's pinned LFI canary still reproduced after 4/12 selected
 entries, with 8 untried. No external targets were contacted.
 

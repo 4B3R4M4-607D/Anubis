@@ -6,15 +6,16 @@ The previous signature accepted any response beginning with the eight-byte
 `Bud1` magic. It now checks bounded header/allocator offsets and size, allocator
 block-table bounds, a `DSDB` directory entry, and a plausible DSDB master block
 before reporting retrieval. This is not a full Finder record decoder. The fixture
-positive builds these fields; a 96-byte magic-prefixed malformed control is
-rejected. The implementation follows the reverse-engineered layout parsed in
+positive builds these fields; magic-only, out-of-bounds allocator, missing-DSDB,
+invalid-page-size and text decoys are rejected. The implementation follows the
+reverse-engineered layout parsed in
 [Debian Hachoir](https://sources.debian.org/src/hachoir/3.1.0%2Bdfsg-5/hachoir/parser/misc/dsstore.py/).
 
 `make build check` passed, then the corpus passed 67/67 with verified TP/FP/FN/TN
 15/0/0/38, reflection 5/0/0/4, coverage 2/0/0/3. The full seven-app curriculum
 reached all seeds with the updated binary; VulnNodeApp reproduced one pinned LFI
 canary after 4/12 selected entries (8 untried). Summary:
-`anubis-data/training/20261101T052732-curriculum/summary.json`. No external target
+`anubis-data/training/20261101T053030-curriculum/summary.json`. No external target
 was contacted.
 
 ## Follow-up — separate dotenv retrieval from vulnerability impact (2026-11-01)

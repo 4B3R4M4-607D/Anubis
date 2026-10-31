@@ -33,13 +33,13 @@ The pinned LFI lesson again reproduced one canary match on VulnNodeApp after 4 o
 accuracy claims.
 
 After adding `.DS_Store` structural checks, the full seven-app curriculum ran again
-with the updated binary: `anubis-data/training/20261101T052732-curriculum/summary.json`.
+with the updated binary: `anubis-data/training/20261101T053030-curriculum/summary.json`.
 All seven seeds were reached, all results stayed partial, and VulnNodeApp again
 reproduced its bounded LFI canary (4 tried, 8 untried). Scan IDs: Juice Shop
-`0e7704e13f67dfc45a787c09`, DVWA `c9241fbbbaf98e5ba52b10b3`, VulnerableApp
-`5ba35be148a5615e05619356`, WebGoat `52bcbe31651c20e5c3827437`, WebWolf
-`c705e1ec7bf1b51eeaf869a2`, bWAPP `112ccc9e75caf4037158c04d`, VulnNodeApp
-`97358004017f82e1383c849a`.
+`65cad72be7e0dcee59557752`, DVWA `f3c79da76f5e0f10fbb3f36c`, VulnerableApp
+`41d7324a1553bdc75860dd34`, WebGoat `6c07a31b0621dbd264038bca`, WebWolf
+`7e82873a0890c3a6f0504912`, bWAPP `8fdef4d3b6ba8195cee5bf3f`, VulnNodeApp
+`22fd8b76976c04899afd03b6`.
 
 The first parameter-name lesson used SecLists `burp-parameter-names.txt`, filtered
 to three `Search` names at each root except Juice Shop's known search API, where
