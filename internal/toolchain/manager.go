@@ -168,6 +168,17 @@ func (m Manager) Install(ctx context.Context, name string) (Lock, error) {
 			checks = a
 		}
 	}
+	// Prefer a checksum tied to this exact archive. Some releases publish an
+	// aggregate checksum asset that omits platform binaries while providing
+	// per-asset .sha256 sidecars.
+	if archive.URL != "" {
+		for _, a := range rel.Assets {
+			if strings.EqualFold(a.Name, archive.Name+".sha256") {
+				checks = a
+				break
+			}
+		}
+	}
 	if archive.URL == "" || checks.URL == "" {
 		return Lock{}, fmt.Errorf("official archive/checksum pair unavailable for %s/%s", runtime.GOOS, runtime.GOARCH)
 	}

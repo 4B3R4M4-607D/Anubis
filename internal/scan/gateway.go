@@ -162,7 +162,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if (r.Method != "GET" && !(r.Method == "POST" && allowedPOST)) || !safeRoute(u) {
-		g.issue(raw, "method/side-effect policy denied")
+		g.issue(raw, "method/side-effect policy denied: "+r.Method)
 		http.Error(w, "method/side-effect policy denied", 403)
 		return
 	}

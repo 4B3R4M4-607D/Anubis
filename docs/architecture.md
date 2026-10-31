@@ -56,6 +56,14 @@ the active subprocess so the tool cannot keep generating requests that will only
 be rejected. Tool traffic counters include sent requests; gateway issues account
 for the budget stop.
 
+Dalfox can verify Anubis reflection candidates or scan an operator-supplied,
+scoped GET URL through `--dalfox-target` (up to ten). This explicit route means
+Dalfox can be used as an independent candidate generator when the built-in
+reflection detector did not nominate a URL. Dalfox v2/v3 use different CLI
+arguments; the adapter selects by managed version and accepts their structured
+JSONL findings only as `potential`, with a curl PoC derived from the emitted
+same-origin URL. The browser is not launched by Anubis.
+
 ## Discovery and verdicts
 
 ### Wordlist and payload provenance

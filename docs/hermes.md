@@ -75,6 +75,42 @@ structured match before its budget; no independent tool confirmation is claimed.
 The scan also records the expected missing managed Nuclei installation in this data
 home, so it is not a complete toolchain run.
 
+### Dalfox v3 integration and independent target path
+
+The first managed install exposed two lifecycle incompatibilities: the latest
+release uses a per-archive `.sha256` sidecar while its aggregate checksum omits
+platform archives, and Dalfox v3 uses `--version`. The manager now prefers a
+same-asset checksum sidecar, and the version probe was updated. Dalfox v3 also
+renamed `--worker` to `--workers` and removed legacy `--skip-headless` /
+`--skip-bav`; Anubis now selects CLI arguments by managed major version, adds
+`--rate-limit`, `--retries 0`, and a bounded injection-stage timeout for v3.
+
+Dalfox JSONL starts with a `meta` record and uses `payload`, `data`, and
+`message_str` in each finding. The parser now skips metadata, preserves the
+in-scope same-origin payload URL for the curl PoC, rejects out-of-scope tool URLs,
+and keeps all tool output `potential`. An explicit `--dalfox-target` option accepts
+up to ten operator-selected, scoped GET URLs with query parameters, so Dalfox can
+generate candidates even when Anubis's built-in reflection detector did not nominate
+the route.
+
+bWAPP XSS at low: scan `f0e9847ba379801bce18363e` produced 2 built-in and 4
+Dalfox/v3.2.4 potential records on `firstname` / `lastname` (2 tool matches per
+input; 62 tool requests, 2 rps). The report PoCs contain Dalfox's emitted `<svg>`
+URL and masked session cookie. All six remain potential pending operator
+reproduction. High-level direct `--dalfox-target` negative control:
+`6c5ade04a20d48852f5a552c`, 89 tool requests and no tool or built-in XSS findings.
+The ordinary high scan without explicit Dalfox (`e734d1dc7610b5673586f188`) did not
+invoke Dalfox because the built-in profile supplied no reflection candidate; this
+motivated the explicit independent-target option. No browser was started. These
+scans remain partial; the data-home still lacks Nuclei, which is reported as a
+toolchain issue. The fixture session security level was restored to low.
+
+New regression coverage includes `TestDalfoxV3MetaAndReproducibleURL`,
+`TestDalfoxVersionSpecificBoundedArguments`, and the release-sidecar installer
+test. Next verify the low control through explicit `--dalfox-target`, reduce
+unnecessary gateway denials, and keep checking out-of-scope targets before any
+tool is launched.
+
 ---
 
 Laporan sesi pengembangan engine Anubis. Dokumen lain tetap berbahasa Inggris dan

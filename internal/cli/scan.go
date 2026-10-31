@@ -35,6 +35,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	fs.Var(&postForms, "post-form", "authorize one exact POST form action URL; repeatable; credential forms remain manual")
 	skipDalfox := fs.Bool("skip-dalfox", false, "reserve tool budget for other targeted verifiers")
 	skipKatana := fs.Bool("skip-katana", false, "skip external crawl; preserve budget for candidate verifiers")
+	var dalfoxTargets values
+	fs.Var(&dalfoxTargets, "dalfox-target", "explicit scoped GET URL with query parameters for Dalfox; repeat up to 10")
 	var sqlmapTargets values
 	fs.Var(&sqlmapTargets, "sqlmap-target", "explicit scoped GET URL for detection-only sqlmap; repeat up to 3")
 	sqlmapParam := fs.String("sqlmap-parameter", "", "explicit query parameter for sqlmap")
@@ -67,15 +69,18 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *builtinOnly && len(sqlmapTargets) > 0 {
-		return fmt.Errorf("sqlmap requires external tools; remove --builtin-only")
+	if *builtinOnly && (len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0) {
+		return fmt.Errorf("external verifiers require tools; remove --builtin-only")
 	}
 	if len(sqlmapTargets) > 3 || (len(sqlmapTargets) > 0 && *sqlmapParam == "") {
 		return fmt.Errorf("sqlmap requires a parameter and at most 3 targets")
 	}
+	if len(dalfoxTargets) > 10 || len(dalfoxTargets) > 0 && *skipDalfox {
+		return fmt.Errorf("Dalfox requires at most 10 explicit targets and cannot be combined with --skip-dalfox")
+	}
 	includes = append(includes, fs.Args()...)
 	if *resumeID != "" {
-		if len(includes) > 0 || len(excludes) > 0 || *input != "" || *oos != "" || *requestFile != "" || *workflowFile != "" || len(postForms) > 0 || len(sqlmapTargets) > 0 {
+		if len(includes) > 0 || len(excludes) > 0 || *input != "" || *oos != "" || *requestFile != "" || *workflowFile != "" || len(postForms) > 0 || len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 {
 			return fmt.Errorf("resume restores original scope and cannot replay explicit requests, workflows or external verifiers")
 		}
 		var err error
@@ -219,6 +224,15 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if err != nil {
 		return err
 	}
+	for _, raw := range dalfoxTargets {
+		u, parseErr := url.Parse(raw)
+		if parseErr != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.Fragment != "" || !u.IsAbs() || u.RawQuery == "" {
+			return fmt.Errorf("Dalfox target must be an absolute http(s) URL with query parameters and no userinfo/fragment")
+		}
+		if ok, reason := e.Policy().Allows(raw); !ok {
+			return fmt.Errorf("Dalfox target outside scope: %s", reason)
+		}
+	}
 	cleanIncludes, cleanExcludes := []string{}, []string{}
 	for _, raw := range includes {
 		cleanIncludes = append(cleanIncludes, e.Scrub(redact.URL(raw)))
@@ -358,13 +372,18 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	result := e.Run(ctx)
 	if gateway != nil && ctx.Err() == nil {
 		targets := []string{}
+		seenTargets := map[string]bool{}
 		for _, ep := range result.Endpoints {
-			if ep.StatusCode >= 200 && ep.StatusCode < 400 {
+			if ep.StatusCode >= 200 && ep.StatusCode < 400 && !seenTargets[ep.URL] {
 				targets = append(targets, ep.URL)
+				seenTargets[ep.URL] = true
 			}
 		}
-		if len(targets) > 0 {
+		if len(targets) > 0 || len(dalfoxTargets) > 0 {
 			for _, tool := range []string{"nuclei", "dalfox"} {
+				if tool == "nuclei" && len(targets) == 0 {
+					continue
+				}
 				if tool == "dalfox" && *skipDalfox {
 					continue
 				}
@@ -379,6 +398,10 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 					e.SetToolPhase("dalfox")
 					candidates := []string{}
 					seen := map[string]bool{}
+					for _, target := range dalfoxTargets {
+						candidates = append(candidates, target)
+						seen[target] = true
+					}
 					for _, candidate := range result.Findings {
 						if candidate.Status == "potential" && strings.Contains(candidate.Title, "reflection") && !seen[candidate.URL] {
 							candidates = append(candidates, candidate.URL)

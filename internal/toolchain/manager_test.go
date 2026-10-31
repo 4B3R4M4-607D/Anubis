@@ -80,6 +80,60 @@ func TestOfficialInstallChecksumSnapshotAndRollback(t *testing.T) {
 	}
 }
 
+func TestOfficialInstallPerArchiveChecksumSidecar(t *testing.T) {
+	if os.Getenv("ANUBIS_MANAGER_FIXTURE") == "1" {
+		return
+	}
+	var archive bytes.Buffer
+	z := zip.NewWriter(&archive)
+	w, err := z.Create("dalfox")
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary, err := os.ReadFile("/bin/echo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = w.Write(binary); err != nil {
+		t.Fatal(err)
+	}
+	if err = z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	archiveName := "dalfox_linux_amd64.zip"
+	sum := sha256.Sum256(archive.Bytes())
+	meta, err := json.Marshal(release{Tag: "v3.2.4", Assets: []Asset{
+		{Name: archiveName, URL: "https://github.com/fixture/" + archiveName},
+		{Name: archiveName + ".sha256", URL: "https://github.com/fixture/" + archiveName + ".sha256"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		var data []byte
+		switch {
+		case strings.Contains(r.URL.Path, "releases/latest"):
+			data = meta
+		case strings.HasSuffix(r.URL.Path, ".sha256"):
+			data = []byte(hex.EncodeToString(sum[:]) + "  " + archiveName + "\n")
+		default:
+			data = archive.Bytes()
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(data)), Header: http.Header{}}, nil
+	})}
+	m := Manager{Dir: t.TempDir(), Client: client}
+	lock, err := m.Install(context.Background(), "dalfox")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lock.Version != "v3.2.4" || lock.SHA256 == "" {
+		t.Fatalf("unexpected installed lock: %+v", lock)
+	}
+	if _, _, err = m.Snapshot("dalfox"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRejectUnsafeArchive(t *testing.T) {
 	for _, name := range []string{"../nuclei", "/nuclei", "..\\nuclei"} {
 		var b bytes.Buffer

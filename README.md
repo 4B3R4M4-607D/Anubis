@@ -317,6 +317,21 @@ remains potential and includes the emitted payload; independently reproduce it.
 `--skip-dalfox` reserves tool budget when running a targeted SQLi experiment.
 Sqlmap and Semgrep use private Python venvs; Python/venv must be available.
 
+Dalfox is installed and version-checked through the managed toolchain. Its adapter
+uses version-specific CLI flags and parses the tool's JSONL metadata/finding records;
+matches stay `potential`. By default it verifies reflection candidates discovered by
+Anubis. To independently ask Dalfox to inspect a scoped GET URL (including when the
+built-in detector found no reflection), supply an explicit target:
+
+```sh
+./bin/anubis --home ./anubis-data scan --no-update --skip-katana \
+  --dalfox-target 'https://app.example.com/search?q=known-value' \
+  https://app.example.com/
+```
+
+Each explicit URL must be in scope and include query parameters; at most ten can be
+given. The normal rate, tool budget, gateway and session handling still apply.
+
 OAST collection is explicit and outbound-only:
 
 ```sh

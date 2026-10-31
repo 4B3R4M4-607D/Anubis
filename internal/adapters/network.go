@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -163,12 +164,17 @@ func (o NetworkOptions) Dalfox(ctx context.Context, targets []string) ([]model.F
 		if ok, _ := o.Policy.Allows(target); !ok {
 			continue
 		}
-		r, version, err := o.execute(ctx, "dalfox", []string{"url", target, "--format", "jsonl", "--silence", "--no-color", "--proxy", o.Proxy, "--worker", strconv.Itoa(o.Threads), "--delay", strconv.Itoa(max(1, 1000/o.Rate)), "--skip-headless", "--skip-mining-all", "--skip-bav", "--timeout", "10"})
+		lock, _, err := o.Manager.Snapshot("dalfox")
+		if err != nil {
+			return result, err
+		}
+		args := dalfoxArguments(lock.Version, target, o.Proxy, o.Threads, o.Rate)
+		r, version, err := o.execute(ctx, "dalfox", args)
 		// Dalfox v3 uses exit 1 for findings; v2 uses exit 0.
 		if err != nil && r.ExitCode != 1 {
 			return result, err
 		}
-		parsed, e := parseDalfox(r.Stdout, version, target)
+		parsed, e := parseDalfox(r.Stdout, version, target, o.Policy)
 		if e != nil {
 			return result, e
 		}
@@ -180,7 +186,29 @@ func (o NetworkOptions) Dalfox(ctx context.Context, targets []string) ([]model.F
 	return result, nil
 }
 
-func parseDalfox(data, version, target string) ([]model.Finding, error) {
+func dalfoxArguments(version, target, proxy string, threads, rate int) []string {
+	args := []string{"url", target, "--format", "jsonl", "--silence", "--no-color", "--proxy", proxy}
+	if strings.HasPrefix(strings.TrimPrefix(version, "v"), "3.") {
+		return append(args, "--workers", strconv.Itoa(threads), "--rate-limit", strconv.Itoa(rate), "--skip-mining", "--timeout", "10", "--retries", "0", "--scan-timeout", "30")
+	}
+	return append(args, "--worker", strconv.Itoa(threads), "--delay", strconv.Itoa(max(1, 1000/rate)), "--skip-headless", "--skip-mining-all", "--skip-bav", "--timeout", "10")
+}
+
+func dalfoxPoCURL(target, data string, policy scope.Policy) string {
+	proofURL := target
+	if data != "" {
+		candidate, err := url.Parse(data)
+		base, baseErr := url.Parse(target)
+		if err == nil && baseErr == nil && candidate.Scheme == base.Scheme && strings.EqualFold(candidate.Host, base.Host) {
+			if ok, _ := policy.Allows(candidate.String()); ok {
+				proofURL = candidate.String()
+			}
+		}
+	}
+	return "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(proofURL))
+}
+
+func parseDalfox(data, version, target string, policy scope.Policy) ([]model.Finding, error) {
 	result := []model.Finding{}
 	s := bufio.NewScanner(strings.NewReader(data))
 	s.Buffer(make([]byte, 4096), 2<<20)
@@ -190,19 +218,42 @@ func parseDalfox(data, version, target string) ([]model.Finding, error) {
 			continue
 		}
 		var row struct {
-			Type    string `json:"type"`
-			POC     string `json:"poc"`
-			Param   string `json:"param"`
-			Message string `json:"message"`
+			Meta      json.RawMessage `json:"meta"`
+			Type      string          `json:"type"`
+			POC       string          `json:"poc"`
+			Payload   string          `json:"payload"`
+			Data      string          `json:"data"`
+			Param     string          `json:"param"`
+			Message   string          `json:"message"`
+			MessageV3 string          `json:"message_str"`
 		}
 		if err := json.Unmarshal([]byte(line), &row); err != nil {
 			return result, fmt.Errorf("dalfox OUTPUT_SCHEMA_MISMATCH: %w", err)
 		}
-		if row.Type == "" {
+		if len(row.Meta) > 0 {
+			continue
+		}
+		if row.Type == "" || row.Param == "" {
 			return result, fmt.Errorf("dalfox finding missing type")
 		}
+		if row.POC == "" {
+			row.POC = row.Payload
+		}
+		if row.Message == "" {
+			row.Message = row.MessageV3
+		}
+		findingURL := target
+		if row.Data != "" {
+			dataURL, err := url.Parse(row.Data)
+			baseURL, baseErr := url.Parse(target)
+			if err == nil && baseErr == nil && dataURL.Scheme == baseURL.Scheme && strings.EqualFold(dataURL.Host, baseURL.Host) {
+				if ok, _ := policy.Allows(dataURL.String()); ok {
+					findingURL = dataURL.String()
+				}
+			}
+		}
 		sum := sha256.Sum256([]byte(target + row.Param + row.Type))
-		result = append(result, model.Finding{ID: hex.EncodeToString(sum[:16]), Status: "potential", Severity: "medium", Title: "Dalfox XSS candidate", URL: redact.URL(target), Parameter: row.Param, Tool: "dalfox/" + version, Evidence: redact.Text("Dalfox type " + row.Type + ": " + row.Message + ". Tool classification is not independent verification. PoC hint: " + row.POC), PoC: "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(target))})
+		result = append(result, model.Finding{ID: hex.EncodeToString(sum[:16]), Status: "potential", Severity: "medium", Title: "Dalfox XSS candidate", URL: redact.URL(findingURL), Parameter: row.Param, Tool: "dalfox/" + version, Evidence: redact.Text("Dalfox type " + row.Type + ": " + row.Message + ". Tool classification is not independent verification. PoC hint: " + row.POC), PoC: dalfoxPoCURL(target, findingURL, policy)})
 	}
 	return result, s.Err()
 }

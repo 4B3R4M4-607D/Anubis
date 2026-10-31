@@ -7,9 +7,11 @@ Dokumen ini melengkapi TODO dengan konteks lingkungan dan batas desain.
 
 Current continuation (2026-11-01):
 [hermes.md](hermes.md) is the latest session log: list-driven, hash-pinned SecLists
-LFI canary verifier, coverage accounting, patched/budget controls, and a full
-seven-app curriculum. The earlier SQL injection verifier, disclosure probes,
-workflow/form hardening and InstaDeep integration history remain in that log.
+LFI canary verifier; method-aware API coverage; managed Dalfox v3 with an explicit
+scoped target mode; gateway-enforced subprocess cancellation; targeted bWAPP
+positive/patched controls; and the full seven-app curriculum. The earlier SQL
+injection verifier, disclosure probes, workflow/form hardening and historical
+InstaDeep integration remain in that log.
 [lab-coverage-matrix.md](lab-coverage-matrix.md) records per-module expected versus
 observed behaviour, scan IDs and gaps; it supersedes the older aggregate tables for
 current detector claims.
@@ -25,7 +27,7 @@ the latest [checkpoint](checkpoints.md). The README is the operator entrypoint.
 Keep those documents synchronized when behavior changes. A completed development
 checkpoint is not a resumable scan.
 
-Latest tested feature: install one pinned SecLists LFI list with
+Latest tested SecLists feature: install one pinned LFI list with
 `wordlists install lfi-path-test`, then explicitly select it in a private request
 file using endpoint, parameter, `candidate_contains`, `max_candidates` (1..25), and
 an operator-provided marker. Read [README](../README.md) and the architecture section
@@ -33,8 +35,9 @@ for the JSON contract. It never runs against crawler-discovered parameters. On t
 local VulnNodeApp fixture the marker repeated after four of twelve selected
 candidates; evidence stores only a potential finding and list/hash/candidate counts.
 The scan must remain partial when coverage issues exist. Wordlist jobs now use
-round-robin scheduling. Next: find and exercise one JSON/API lesson in VulnerableApp,
-then continue the open [roadmap gates](progress.md).
+round-robin scheduling. Latest verifier changes and remaining gaps are listed in
+[progress](progress.md) and the [developer TODO](developer-todo.md). In particular,
+Dalfox output stays potential pending pentester reproduction; no browser was run.
 Do not run the external InstaDeep check until the full current program scope has been
 explicitly verified; the prior wildcard measurement is historical only.
 
@@ -110,10 +113,11 @@ Do not reset databases, run `down -v`, prune images, or change other host servic
   Checkpoint records reference paths/IDs; those artifacts need a separate private
   transfer if a new developer needs them. Git alone does not include toolchains,
   Docker images, databases, session headers or private program material.
-- The managed test home is `anubis-data/managed-lab`. Katana/Nuclei/Dalfox were
-  imported from local binaries. Semgrep 1.183.0, sqlmap 1.10.11 and Interactsh
-  client 1.4.1 have managed installations. Inspect doctor and artifacts for the
-  actual tools/template snapshot in each data home.
+- Managed tools are per data-home. In `anubis-data`, sqlmap 1.10.11 and Dalfox
+  v3.2.4 were installed and checksum-verified; other scanner binaries such as
+  Nuclei remain missing there. `anubis-data/managed-lab` has a different inventory.
+  Run `doctor` in the selected home before scans; tool/template snapshots belong to
+  each scan's artifact directory.
 - Raw API tools must honor the gateway; it is not an OS egress sandbox. Avoid
   treating the registry as permission to run arbitrary binaries/templates.
 - Scan interruption persists partial results and stale-running recovery exists.

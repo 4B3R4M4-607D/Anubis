@@ -1,5 +1,33 @@
 # Development checkpoints
 
+## Managed Dalfox v3 and explicit XSS verifier targets — 2026-11-01
+
+Dalfox v3.2.4 installed successfully without sudo after fixing two manager/adapter
+compatibility issues: select the official per-archive `.sha256` sidecar when the
+release's aggregate checksum omits platform binaries; use `--version` for the v3
+version probe. The adapter selects v2/v3 argument families, uses v3 `--workers`,
+`--rate-limit`, `--skip-mining`, `--retries 0`, and bounded `--scan-timeout`, then
+parses v3's JSONL metadata + finding records. The emitted same-origin scoped payload
+URL is retained as the operator curl PoC; all Dalfox records remain potential.
+
+Added `--dalfox-target` (up to 10 scoped GET URLs with query parameters), allowing
+operator-selected independent candidate generation even when Anubis built-ins did
+not detect a reflection. bWAPP low scan `f0e9847ba379801bce18363e` produced 2
+built-in and 4 Dalfox potential findings; high explicit-target control
+`6c5ade04a20d48852f5a552c` produced no XSS findings. Scope validation rejected an
+outside URL before launching the tool. Gateway denial messages now include the
+denied HTTP method.
+
+Validation: manager-sidecar, Dalfox v2/v3 argument, v3 output/PoC and gateway tests;
+`make build check` (vet + race tests); synthetic benchmark 63/63 with unchanged
+metrics (verified 17/0/0/32, reflection 5/0/0/4, coverage 2/0/0/3). Full seven-app
+built-in curriculum from `20261101T021642-curriculum` remains current; these changes
+were separately exercised on bWAPP. Browser execution was not used, and the high
+control did not yield a Dalfox or built-in candidate. Nuclei remains uninstalled in
+this data-home and is recorded as a toolchain gap.
+
+Source checkpoint can be found with `git log --oneline --grep='add Dalfox v3 verifier targets'`.
+
 ## Method-aware API handling and external-tool budget enforcement — 2026-11-01
 
 Source change: a successful explicit non-GET request to the exact seed route now

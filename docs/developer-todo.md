@@ -117,6 +117,14 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:
   (a) header injection lewat interpolasi, (b) probe SQL kehilangan token preflight,
   (c) form GET yang butuh nilai tombol submit. Ketiganya punya uji regresi.
+- [x] Managed Dalfox v3 install melalui checksum sidecar, version probe dan flag
+  adapter v3 telah diverifikasi. JSONL `meta` + finding records diparse; emitted
+  payload URL tetap scoped dan PoC curl dibangun dari URL itu, status tetap potential.
+- [x] Sediakan `--dalfox-target` untuk verifikasi eksplisit tanpa ketergantungan
+  pada kandidat built-in; target harus memiliki query dan lolos scope. bWAPP low
+  menghasilkan Dalfox candidates; high patched control tidak menghasilkan temuan.
+- [ ] Kurangi request Dalfox yang ditolak policy dengan meninjau method/path probes;
+  pastikan semua penolakan tetap dicatat dan bukan dikirim upstream.
 - [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai
   potential.
 - [~] Catat tool/version/template snapshot, request spend dan limit. Sesi ini hanya

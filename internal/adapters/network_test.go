@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"strings"
 	"testing"
 
 	"anubis/internal/scope"
@@ -22,11 +23,66 @@ func TestNucleiParseIsNotVerification(t *testing.T) {
 }
 
 func TestDalfoxCandidateAndMalformedOutput(t *testing.T) {
-	findings, e := parseDalfox(`{"type":"V","param":"q","poc":"controlled fixture"}`, "test", "https://lab.example/?q=1")
+	p, _ := scope.New([]string{"https://lab.example"}, nil)
+	findings, e := parseDalfox(`{"type":"V","param":"q","poc":"controlled fixture"}`, "test", "https://lab.example/?q=1", p)
 	if e != nil || len(findings) != 1 || findings[0].Status != "potential" {
 		t.Fatal(findings, e)
 	}
-	if _, e = parseDalfox("not json", "test", "https://lab.example"); e == nil {
+	if _, e = parseDalfox("not json", "test", "https://lab.example", p); e == nil {
 		t.Fatal("bad output accepted")
+	}
+}
+
+func TestDalfoxV3MetaAndReproducibleURL(t *testing.T) {
+	p, _ := scope.New([]string{"http://lab.example"}, nil)
+	data := `{"meta":{"dalfox_version":"3.2.4","findings_count":1}}` + "\n" +
+		`{"type":"V","param":"q","payload":"<svg onload=alert(1)>","data":"http://lab.example/search?q=%3Csvg%20onload%3Dalert%281%29%3E","message_str":"DOM verification successful"}`
+	findings, err := parseDalfox(data, "v3.2.4", "http://lab.example/search?q=baseline", p)
+	if err != nil || len(findings) != 1 {
+		t.Fatal(findings, err)
+	}
+	f := findings[0]
+	if f.Status != "potential" || f.Parameter != "q" || !strings.Contains(f.URL, "%3Csvg") || !strings.Contains(f.PoC, "%3Csvg") || !strings.Contains(f.Evidence, "DOM verification successful") {
+		t.Fatalf("v3 structured evidence/PoC not preserved: %+v", f)
+	}
+}
+
+func TestDalfoxToolOutputCannotRedirectPoCOutOfScope(t *testing.T) {
+	p, _ := scope.New([]string{"http://lab.example"}, nil)
+	data := `{"type":"V","param":"q","payload":"probe","data":"https://outside.example/?q=probe","message_str":"matched"}`
+	findings, err := parseDalfox(data, "v3.2.4", "http://lab.example/search?q=x", p)
+	if err != nil || len(findings) != 1 {
+		t.Fatal(findings, err)
+	}
+	if strings.Contains(findings[0].URL, "outside.example") || strings.Contains(findings[0].PoC, "outside.example") {
+		t.Fatalf("out-of-scope tool output reached report/PoC: %+v", findings[0])
+	}
+}
+
+func TestDalfoxVersionSpecificBoundedArguments(t *testing.T) {
+	contains := func(args []string, want string) bool {
+		for _, arg := range args {
+			if arg == want {
+				return true
+			}
+		}
+		return false
+	}
+	v3 := dalfoxArguments("v3.2.4", "http://lab.example/?q=x", "http://127.0.0.1:12345", 1, 2)
+	for _, want := range []string{"--workers", "--rate-limit", "--skip-mining", "--scan-timeout", "30", "--retries", "0"} {
+		if !contains(v3, want) {
+			t.Fatalf("v3 args missing %q: %v", want, v3)
+		}
+	}
+	for _, obsolete := range []string{"--worker", "--skip-headless", "--skip-mining-all", "--skip-bav"} {
+		if contains(v3, obsolete) {
+			t.Fatalf("v3 args contain obsolete option %q: %v", obsolete, v3)
+		}
+	}
+	v2 := dalfoxArguments("2.13.0", "http://lab.example/?q=x", "http://127.0.0.1:12345", 1, 2)
+	for _, want := range []string{"--worker", "--delay", "500", "--skip-headless", "--skip-mining-all", "--skip-bav"} {
+		if !contains(v2, want) {
+			t.Fatalf("v2 args missing %q: %v", want, v2)
+		}
 	}
 }

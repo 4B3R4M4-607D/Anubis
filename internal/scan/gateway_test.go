@@ -33,6 +33,15 @@ func TestGatewayScopeMethodAndSideEffects(t *testing.T) {
 	if calls != 1 {
 		t.Fatal("blocked requests escaped", calls)
 	}
+	denialRecorded := false
+	for _, issue := range g.Issues() {
+		if strings.Contains(issue.Reason, "method/side-effect policy denied: POST") {
+			denialRecorded = true
+		}
+	}
+	if !denialRecorded {
+		t.Fatal("denied HTTP method was not reported with method detail", g.Issues())
+	}
 }
 
 func TestGatewayBudgetStopsActiveToolContext(t *testing.T) {

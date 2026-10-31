@@ -38,6 +38,11 @@ own source versions and must not override this board.
 - Managed Katana/Nuclei/Dalfox/Semgrep/sqlmap/Interactsh toolchain paths. Detection-only
   GET sqlmap is opt-in. Tool presence and template versions vary by data home: inspect
   doctor.
+- Dalfox adapter handles managed v2/v3 CLI/output versions; explicit scoped
+  `--dalfox-target` can independently generate XSS candidates even if built-in
+  reflection did not. Findings remain potential and carry a curl PoC from the tool's
+  in-scope payload URL. Dalfox v3 installation and bWAPP positive/patched controls
+  passed; Nuclei is missing in the current data-home.
 - Evidence IDs and method/context-aware correlation without automatic promotion;
   fair origin queue, adapter quotas, repeated-issue summaries.
 - Sanitized per-batch GET frontier checkpoints and builtin-only continuation into
@@ -156,3 +161,10 @@ do not count it as corroborating evidence. Scan IDs and partial-coverage reasons
 Validation after the change: gateway/CLI tests passed; build/check and the full
 seven-app curriculum are recorded in the latest [Hermes entry](hermes.md). Targeted
 artifacts remain ignored in `anubis-data/artifacts/`.
+
+Dalfox v3.2.4 was then installed through the managed checksum sidecar. Its JSONL
+output parser and CLI options now support v3; `--dalfox-target` adds an explicit
+scoped path independent of built-in candidate generation. bWAPP low returned 4
+additional Dalfox potential records; high explicit control returned none.
+`make build check` and the 63-case corpus passed again. Details and tool request accounting
+are in [Hermes](hermes.md) and [matrix](lab-coverage-matrix.md).
