@@ -1,5 +1,9 @@
 # Anubis
 
+Latest engineering review and proposed milestones after Hermes:
+[Review and next plan](docs/review-next-plan.md). Proposed flags there are not
+implemented until their milestones and acceptance tests are complete.
+
 Local, deterministic security assessment orchestration for authorized web targets.
 
 **Current status: experimental alpha.** Scoped HTTP scanning, labelled regression

@@ -1,5 +1,10 @@
 # Current progress
 
+Post-Hermes review: [review-next-plan.md](review-next-plan.md) records code-level
+issues and the next milestones for Netscape cookies, form/POST request handling,
+robots/sitemap, tool-backed evidence, optional browser, OAST and tool dependencies.
+These are planned changes; existing CLI behavior is unchanged by the review.
+
 Updated: 2026-10-31 (session 2). Status: **experimental alpha; V0 incomplete**.
 This is the current task board; [implementation status](implementation-status.md)
 contains milestone history. [Handoff](handoff.md) explains how to resume work.
