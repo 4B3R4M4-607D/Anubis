@@ -164,115 +164,154 @@ func setRequestValue(spec RequestSpec, key, value string) (RequestSpec, bool) {
 	return spec, false
 }
 
+type wordlistTraversalJob struct {
+	contextID  string
+	spec       RequestSpec
+	baseline   response
+	candidates []string
+	index      int
+	coverage   int
+}
+
 func (e *Engine) verifyPathTraversal(ctx context.Context, contextID string, spec RequestSpec, baseline response) {
 	p := spec.PathTraversal
 	if p == nil {
 		return
 	}
-	candidates := []string{p.Payload}
-	coverageIndex := -1
 	if p.Wordlist != "" {
-		var source WordlistCandidateSource = e.options.WordlistSource
-		if source == nil {
-			source = wordlists.Manager{Dir: e.options.WordlistsDir}
-		}
-		selected, inputCount, deduplicated, filtered, limited, digest, err := source.Candidates(p.Wordlist, p.CandidateContains, p.MaxCandidates)
-		run := model.WordlistRun{ID: p.Wordlist, SHA256: digest, InputEntries: inputCount, Deduplicated: deduplicated, Filtered: filtered, Selected: len(selected), Limited: limited}
-		if err != nil {
-			run.StopReason = "wordlist-unavailable-or-invalid"
-			e.result.WordlistRuns = append(e.result.WordlistRuns, run)
-			e.issue("coverage", spec.URL, "pinned path traversal wordlist unavailable or invalid")
-			return
-		}
-		coverageIndex = len(e.result.WordlistRuns)
-		e.result.WordlistRuns = append(e.result.WordlistRuns, run)
-		defer func() {
-			run := &e.result.WordlistRuns[coverageIndex]
-			run.Untried = run.Selected - run.Tried
-		}()
-		candidates = selected
-		if len(candidates) == 0 {
-			e.result.WordlistRuns[coverageIndex].StopReason = "candidate-filter-empty"
-			e.issue("coverage", spec.URL, "pinned path traversal wordlist has no candidates matching the explicit filter")
-			return
-		}
-		if limited > 0 {
-			e.result.WordlistRuns[coverageIndex].StopReason = "candidate-limit-reached"
-		} else {
-			e.result.WordlistRuns[coverageIndex].StopReason = "candidate-list-exhausted"
-		}
+		e.queueWordlistTraversal(contextID, spec, baseline)
+		return
 	}
+	e.verifyPathTraversalCandidate(ctx, contextID, spec, baseline, p.Payload, -1)
+}
 
-	if p.Wordlist == "" && len(candidates) == 0 {
-		e.issue("request", spec.URL, "path traversal parameter is not a supported scalar field")
+func (e *Engine) queueWordlistTraversal(contextID string, spec RequestSpec, baseline response) {
+	p := spec.PathTraversal
+	var source WordlistCandidateSource = e.options.WordlistSource
+	if source == nil {
+		source = wordlists.Manager{Dir: e.options.WordlistsDir}
+	}
+	selected, inputCount, deduplicated, filtered, limited, digest, err := source.Candidates(p.Wordlist, p.CandidateContains, p.MaxCandidates)
+	run := model.WordlistRun{ID: p.Wordlist, SHA256: digest, InputEntries: inputCount, Deduplicated: deduplicated, Filtered: filtered, Selected: len(selected), Limited: limited}
+	if err != nil {
+		run.StopReason = "wordlist-unavailable-or-invalid"
+		e.result.WordlistRuns = append(e.result.WordlistRuns, run)
+		e.issue("coverage", spec.URL, "pinned path traversal wordlist unavailable or invalid")
 		return
 	}
-	for _, candidate := range candidates {
-		probe, ok := setRequestValue(spec, p.Parameter, candidate)
-		if !ok {
-			e.issue("request", spec.URL, "path traversal parameter is not a supported scalar field")
-			if coverageIndex >= 0 {
-				e.result.WordlistRuns[coverageIndex].StopReason = "parameter-unsupported"
-			}
-			return
-		}
-		probe.PathTraversal = nil
-		first, err := e.http.request(ctx, probe, stageVerify)
-		if coverageIndex >= 0 && !errors.Is(err, errBudgetExhausted) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-			e.result.WordlistRuns[coverageIndex].Tried++
-		}
-		if err != nil {
-			e.fetchIssue("path-traversal", spec.URL, err)
-			if coverageIndex >= 0 {
-				run := &e.result.WordlistRuns[coverageIndex]
-				run.BudgetLimited = errors.Is(err, errBudgetExhausted)
-				run.StopReason = "request-failed"
-				if run.BudgetLimited {
-					run.StopReason = "request-budget-exhausted"
-				} else if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-					run.StopReason = "scan-cancelled"
-				}
-			}
-			return
-		}
-		if !strings.Contains(string(first.Body), p.Marker) || strings.Contains(string(baseline.Body), p.Marker) {
-			continue
-		}
-		second, err := e.http.request(ctx, probe, stageVerify)
-		if err != nil {
-			e.fetchIssue("path-traversal", spec.URL, err)
-			if coverageIndex >= 0 {
-				run := &e.result.WordlistRuns[coverageIndex]
-				run.BudgetLimited = errors.Is(err, errBudgetExhausted)
-				run.StopReason = "request-failed"
-				if run.BudgetLimited {
-					run.StopReason = "request-budget-exhausted"
-				} else if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-					run.StopReason = "scan-cancelled"
-				}
-			}
-			return
-		}
-		if second.Status != first.Status || !strings.Contains(string(second.Body), p.Marker) {
-			continue
-		}
-		if coverageIndex >= 0 {
-			e.result.WordlistRuns[coverageIndex].Matches++
-			e.result.WordlistRuns[coverageIndex].StopReason = "marker-reproduced"
-		}
-		// Do not copy canary contents into evidence; only state that the marker repeated.
-		e.addContext(contextID, "potential", "medium", "Path traversal canary retrieved", redact.URL(probe.URL), p.Parameter, "Operator-provided marker was absent from baseline and appeared in two identical scoped requests. Confirm file sensitivity and impact manually.")
-		for i := range e.result.Findings {
-			f := &e.result.Findings[i]
-			if f.ContextID == contextID && f.Title == "Path traversal canary retrieved" {
-				f.Method = probe.Method
-				f.PoC = "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(probe.URL))
-				if probe.Method == "POST" {
-					f.PoC = "curl --globoff --max-time 20 -i -X POST -H " + redact.Shell("Content-Type: "+probe.Headers.Get("Content-Type")) + " --data-raw " + redact.Shell(e.Scrub(probe.Body)) + " -- " + redact.Shell(redact.URL(probe.URL))
-				}
-			}
-		}
+	coverage := len(e.result.WordlistRuns)
+	e.result.WordlistRuns = append(e.result.WordlistRuns, run)
+	if len(selected) == 0 {
+		e.result.WordlistRuns[coverage].StopReason = "candidate-filter-empty"
+		e.issue("coverage", spec.URL, "pinned path traversal wordlist has no candidates matching the explicit filter")
 		return
+	}
+	if limited > 0 {
+		e.result.WordlistRuns[coverage].StopReason = "candidate-limit-reached"
+	} else {
+		e.result.WordlistRuns[coverage].StopReason = "candidate-list-exhausted"
+	}
+	e.pendingWordlists = append(e.pendingWordlists, &wordlistTraversalJob{contextID: contextID, spec: spec, baseline: baseline, candidates: selected, coverage: coverage})
+}
+
+// runPendingWordlists takes one candidate per job per round so one request-file
+// entry cannot consume the verifier allowance before later entries are considered.
+func (e *Engine) runPendingWordlists(ctx context.Context) {
+	jobs := e.pendingWordlists
+	e.pendingWordlists = nil
+	for len(jobs) > 0 {
+		next := make([]*wordlistTraversalJob, 0, len(jobs))
+		for _, job := range jobs {
+			run := &e.result.WordlistRuns[job.coverage]
+			if ctx.Err() != nil {
+				run.StopReason = "scan-cancelled"
+				run.Untried = run.Selected - run.Tried
+				continue
+			}
+			candidate := job.candidates[job.index]
+			if e.verifyPathTraversalCandidate(ctx, job.contextID, job.spec, job.baseline, candidate, job.coverage) {
+				job.index++
+				if job.index < len(job.candidates) {
+					next = append(next, job)
+					continue
+				}
+			}
+			run.Untried = run.Selected - run.Tried
+			if run.Matches == 0 && (run.StopReason == "candidate-limit-reached" || run.StopReason == "candidate-list-exhausted") {
+				if run.Limited > 0 {
+					run.StopReason = "candidate-limit-reached"
+				} else {
+					run.StopReason = "candidate-list-exhausted"
+				}
+			}
+		}
+		jobs = next
+	}
+}
+
+// verifyPathTraversalCandidate returns true when another candidate may be tried.
+func (e *Engine) verifyPathTraversalCandidate(ctx context.Context, contextID string, spec RequestSpec, baseline response, candidate string, coverage int) bool {
+	p := spec.PathTraversal
+	probe, ok := setRequestValue(spec, p.Parameter, candidate)
+	if !ok {
+		e.issue("request", spec.URL, "path traversal parameter is not a supported scalar field")
+		if coverage >= 0 {
+			e.result.WordlistRuns[coverage].StopReason = "parameter-unsupported"
+		}
+		return false
+	}
+	probe.PathTraversal = nil
+	first, err := e.http.request(ctx, probe, stageVerify)
+	if coverage >= 0 && !errors.Is(err, errBudgetExhausted) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		e.result.WordlistRuns[coverage].Tried++
+	}
+	if err != nil {
+		e.fetchIssue("path-traversal", spec.URL, err)
+		if coverage >= 0 {
+			e.setWordlistStop(coverage, err)
+		}
+		return false
+	}
+	if !strings.Contains(string(first.Body), p.Marker) || strings.Contains(string(baseline.Body), p.Marker) {
+		return true
+	}
+	second, err := e.http.request(ctx, probe, stageVerify)
+	if err != nil {
+		e.fetchIssue("path-traversal", spec.URL, err)
+		if coverage >= 0 {
+			e.setWordlistStop(coverage, err)
+		}
+		return false
+	}
+	if second.Status != first.Status || !strings.Contains(string(second.Body), p.Marker) {
+		return true
+	}
+	if coverage >= 0 {
+		e.result.WordlistRuns[coverage].Matches++
+		e.result.WordlistRuns[coverage].StopReason = "marker-reproduced"
+	}
+	e.addContext(contextID, "potential", "medium", "Path traversal canary retrieved", redact.URL(probe.URL), p.Parameter, "Operator-provided marker was absent from baseline and appeared in two identical scoped requests. Confirm file sensitivity and impact manually.")
+	for i := range e.result.Findings {
+		f := &e.result.Findings[i]
+		if f.ContextID == contextID && f.Title == "Path traversal canary retrieved" {
+			f.Method = probe.Method
+			f.PoC = "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(probe.URL))
+			if probe.Method == "POST" {
+				f.PoC = "curl --globoff --max-time 20 -i -X POST -H " + redact.Shell("Content-Type: "+probe.Headers.Get("Content-Type")) + " --data-raw " + redact.Shell(e.Scrub(probe.Body)) + " -- " + redact.Shell(redact.URL(probe.URL))
+			}
+		}
+	}
+	return false
+}
+
+func (e *Engine) setWordlistStop(index int, err error) {
+	run := &e.result.WordlistRuns[index]
+	run.BudgetLimited = errors.Is(err, errBudgetExhausted)
+	run.StopReason = "request-failed"
+	if run.BudgetLimited {
+		run.StopReason = "request-budget-exhausted"
+	} else if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		run.StopReason = "scan-cancelled"
 	}
 }
 
@@ -406,4 +445,5 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			f.PoC = base + " --request POST -H " + redact.Shell("Content-Type: "+contentType) + " --data-raw " + redact.Shell(e.Scrub(test.Body)) + " -- " + redact.Shell(e.Scrub(redact.URL(spec.URL)))
 		}
 	}
+	e.runPendingWordlists(ctx)
 }

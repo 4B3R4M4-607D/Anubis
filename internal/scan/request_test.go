@@ -185,10 +185,17 @@ func TestPathTraversalWordlistRequestRequiresExplicitBoundedSelector(t *testing.
 	}
 }
 
-type fixtureWordlist struct{ candidates []string }
+type fixtureWordlist struct {
+	candidates []string
+	byFilter   map[string][]string
+}
 
 func (f fixtureWordlist) Candidates(id, contains string, limit int) ([]string, int, int, int, int, string, error) {
-	selected := append([]string(nil), f.candidates...)
+	values := f.candidates
+	if f.byFilter != nil {
+		values = f.byFilter[contains]
+	}
+	selected := append([]string(nil), values...)
 	return selected, len(selected), 0, 0, 0, "fixture-sha256", nil
 }
 
@@ -307,5 +314,40 @@ func TestWordlistTraversalCancellationReportsUntriedCandidate(t *testing.T) {
 	w := r.WordlistRuns[0]
 	if candidateCalls != 1 || w.Tried != 1 || w.Untried != 1 || w.BudgetLimited || w.StopReason != "scan-cancelled" {
 		t.Fatalf("cancellation accounting incorrect: calls=%d run=%+v", candidateCalls, w)
+	}
+}
+
+func TestWordlistTraversalSchedulesMultipleEntriesRoundRobin(t *testing.T) {
+	var sent []string
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 30,
+		WordlistSource: fixtureWordlist{byFilter: map[string][]string{"alpha": {"alpha-one", "alpha-two"}, "bravo": {"bravo-one", "bravo-two"}}},
+		Requests: []RequestSpec{
+			{URL: "http://lab.example/read?filename=public-alpha", Method: "GET", PathTraversal: &PathTraversalSpec{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "alpha", MaxCandidates: 2, Marker: "fixture-marker-alpha"}},
+			{URL: "http://lab.example/read?filename=public-bravo", Method: "GET", PathTraversal: &PathTraversalSpec{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "bravo", MaxCandidates: 2, Marker: "fixture-marker-bravo"}},
+		},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path == "/read" {
+				candidate := r.URL.Query().Get("filename")
+				if strings.HasPrefix(candidate, "alpha-") || strings.HasPrefix(candidate, "bravo-") {
+					sent = append(sent, candidate)
+				}
+			}
+			return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ordinary"))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	want := []string{"alpha-one", "bravo-one", "alpha-two", "bravo-two"}
+	if strings.Join(sent, ",") != strings.Join(want, ",") {
+		t.Fatalf("wordlist jobs were not fair round-robin: got %q want %q", sent, want)
+	}
+	if len(r.WordlistRuns) != 2 {
+		t.Fatalf("expected two list records, got %+v", r.WordlistRuns)
+	}
+	for _, run := range r.WordlistRuns {
+		if run.Tried != 2 || run.Untried != 0 || run.StopReason != "candidate-list-exhausted" {
+			t.Fatalf("unexpected fair-run accounting: %+v", run)
+		}
 	}
 }

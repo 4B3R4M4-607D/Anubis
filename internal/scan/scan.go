@@ -46,25 +46,26 @@ type Options struct {
 }
 
 type Engine struct {
-	options         Options
-	policy          scope.Policy
-	http            *fetcher
-	result          model.Result
-	seenFindings    map[string]bool
-	JavaScript      map[string][]byte
-	jsBytes         int
-	scriptBases     map[string]map[string]bool
-	seenSurfaces    map[string]bool
-	exposed         map[string]bool
-	pendingFailed   []page
-	frontierWarned  bool
-	requestSequence int
-	surfaceLimited  bool
-	secrets         []string
-	sqlProbes       int
-	sqlLimitNoted   bool
-	sqlBudgetNoted  bool
-	sqlSeen         map[string]bool
+	options          Options
+	policy           scope.Policy
+	http             *fetcher
+	result           model.Result
+	seenFindings     map[string]bool
+	JavaScript       map[string][]byte
+	jsBytes          int
+	scriptBases      map[string]map[string]bool
+	seenSurfaces     map[string]bool
+	exposed          map[string]bool
+	pendingFailed    []page
+	frontierWarned   bool
+	requestSequence  int
+	pendingWordlists []*wordlistTraversalJob
+	surfaceLimited   bool
+	secrets          []string
+	sqlProbes        int
+	sqlLimitNoted    bool
+	sqlBudgetNoted   bool
+	sqlSeen          map[string]bool
 }
 type page struct {
 	url, source string
