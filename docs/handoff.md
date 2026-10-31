@@ -50,6 +50,9 @@ one `candidate_exact` or `candidate_contains` filter, and `max_candidates` (1..2
 The baseline and candidates repeat for stability; stable parameter differences are
 sent to built-in GET checks but remain leads unless a verifier establishes a result.
 See [README](../README.md) and [architecture](architecture.md) for the contracts.
+The bounded seven-lab lesson can be replayed with
+`python3 scripts/train-parameter-discovery.py`; it uses local fixture services and
+keeps each run under `anubis-data/training/` (ignored by Git).
 
 For LFI canary verification, install the pinned list with
 `wordlists install lfi-path-test`, then explicitly select it in a private request

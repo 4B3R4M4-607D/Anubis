@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint `e711232`; perubahan parameter
-discovery divalidasi di tujuh lab dan menunggu checkpoint commit.
+Terakhir diperbarui: 2026-11-01. Base checkpoint `b4f2cb2`; parameter discovery
+sudah diimplementasikan dan divalidasi di tujuh lab. Lanjutkan TODO endpoint-specific.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
