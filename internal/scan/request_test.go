@@ -82,6 +82,29 @@ func TestPostRequestReflectionAndPoC(t *testing.T) {
 	}
 }
 
+func TestSuccessfulExplicitPostExplainsSeed405(t *testing.T) {
+	const endpoint = "http://lab.example/api/login"
+	e, err := New(Options{Include: []string{endpoint}, Requests: []RequestSpec{{URL: endpoint, Method: http.MethodPost, Headers: http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}, Body: "username=training-user&password=dummy"}}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 20, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		status, body := http.StatusOK, `{"ok":true}`
+		if r.Method == http.MethodGet {
+			status, body = http.StatusMethodNotAllowed, ""
+		}
+		return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	for _, issue := range r.Issues {
+		if issue.Stage == "coverage" && strings.Contains(issue.Reason, "seed URL returned HTTP 405") {
+			t.Fatal("successful explicit POST should explain the GET 405", issue)
+		}
+	}
+	if len(r.Endpoints) < 2 || r.Endpoints[0].Method != http.MethodPost || r.Endpoints[0].StatusCode != http.StatusOK {
+		t.Fatalf("explicit POST evidence missing: %+v", r.Endpoints)
+	}
+}
+
 func TestDisclosureMalformedControls(t *testing.T) {
 	for _, s := range []string{`{"mappings":null,"sources":123}`, `{"version":3,"mappings":"","sources":123}`, `{"version":2,"mappings":"","sources":[]}`} {
 		if sourceMapSignature([]byte(s)) {

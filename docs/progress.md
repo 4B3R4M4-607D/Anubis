@@ -15,6 +15,9 @@ own source versions and must not override this board.
   retries and total request budget with verifier reserve and per-stage/tool counts.
 - Manual headers and Netscape cookies, runtime secret redaction, scoped HTTP/HTTPS
   tool gateway. Login and session-cookie renewal remain operator responsibilities.
+- Explicit POST-only JSON API routes can be supplied with `--request-file`. A
+  successful explicit non-GET request suppresses the misleading seed-GET 405
+  coverage issue for that exact path; the 405 endpoint is still recorded.
 - HTML/forms/static JS discovery including clicked submit controls, opt-in
   robots/sitemaps, explicit GET/POST request files and exact POST form-action
   authorization. Sensitive forms stay manual.
@@ -54,12 +57,12 @@ All seven applications are running. Latest full curriculum (built-in engine only
 reached all seven: Juice Shop 63/30 (1 verified SQLi), VulnerableApp 69/60 (4
 observations; method-profile gap), DVWA low 117/54 (2 verified, 1 potential),
 DVWA impossible 114/56 (0 findings; fresh-token workflow 2/2 passed), VulnNodeApp
-256/25 (2 verified, 3 potential including canary path traversal), bWAPP 101/60
+258/25 (2 verified, 2 potential including canary path traversal), bWAPP 101/60
 (4 potential reflections), WebGoat 38/12 (7 observations), and WebWolf 38/11
 (9 observations). All scans are partial. Per-module expected-versus-observed detail
-and scan IDs: [lab coverage matrix](lab-coverage-matrix.md). Raw summaries are under
-ignored `anubis-data/training/20261101T013959-curriculum/` and
-`20261101T014128-curriculum/`.
+and scan IDs: [lab coverage matrix](lab-coverage-matrix.md). Latest raw summary is
+under ignored `anubis-data/training/20261101T021642-curriculum/`; the dedicated
+DVWA impossible control is from `20261101T014128-curriculum/`.
 
 Real-target integration check (InstaDeep, one explicitly scoped wildcard, GET-only,
 1 rps, 45 requests): 39 out-of-scope URLs blocked without a request leaving scope,
@@ -71,7 +74,13 @@ constraints are in [hermes.md](hermes.md#6-uji-integrasi-target-nyata-instadeep-
 GET continuation and a dedicated kill/restart fixture passed. Latest JSON-workflow
 continuation passed `make build check`, 63-case corpus and VulnerableApp rerun
 (69 requests, 60 endpoints, 4 observations, partial; API JSON lessons still not
-reached). Evidence is in `docs/hermes.md`. No lab reset or `down -v` was needed.
+reached). A follow-up local API lesson then exercised VulnerableApp Authentication
+LEVEL_8 POST (HTTP 200 JSON; scan `b523d9ceb8148a534e9ad859`) and LEVEL_9 secure
+generic-error control (two username variants, 0 findings; scan
+`2784465e9d90e538d0ceb271`). The earlier “API not reached” statement refers to
+the seven-app curriculum; these are targeted follow-up scans, not full lesson
+coverage. A regression check for expected GET 405 plus successful explicit POST
+passed. Details are in `docs/hermes.md` and the [lab matrix](lab-coverage-matrix.md).
 
 ## Latest continuation (2026-11-01)
 

@@ -1,5 +1,25 @@
 # Development checkpoints
 
+## Method-aware POST/API coverage lesson — 2026-11-01
+
+Source change: a successful explicit non-GET request to the exact seed route now
+explains a seed GET `405 Method Not Allowed`; Anubis still records both method
+results. Added `TestSuccessfulExplicitPostExplainsSeed405` and passed
+`go test ./internal/scan`.
+
+VulnerableApp LEVEL_8 POST transport control: scan
+`b523d9ceb8148a534e9ad859`, 4 requests, 2 endpoints, POST 200 JSON / GET 405,
+no findings. LEVEL_9 secure username-enumeration control: scan
+`2784465e9d90e538d0ceb271`, 6 requests, 3 endpoints, 0 findings; the tested
+existing and nonexistent usernames returned the same generic error. This does not
+claim username-enumeration detection. No account state was changed; only dummy
+credentials were used.
+
+Plan/TODO/matrix/Hermes updated. `make build check`, 63-case benchmark and the
+seven-app curriculum passed. Current tree still needs a local source commit.
+SecLists design remains documented in
+[architecture](architecture.md#wordlist-and-payload-provenance).
+
 ## Pinned SecLists LFI verifier and full lab rerun — 2026-11-01
 
 Commits: `7f04a75` (wordlist manager), `f50bce1` (seven-app matrix),

@@ -341,9 +341,11 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				if o.r.Status >= 500 {
 					e.issue("availability", o.p.url, fmt.Sprintf("HTTP %d: backend/application unavailable; no vulnerability conclusion", o.r.Status))
 				}
-				if o.p.source == "seed" {
+				if o.p.source == "seed" && !(o.r.Status == http.StatusMethodNotAllowed && e.explicitMethodSucceeded(o.p.url)) {
 					// A wrong entrypoint looks exactly like a clean target: no pages,
 					// no findings. Record it instead of implying the app was assessed.
+					// A successful explicit POST/other method to this exact path is a
+					// method-aware exception: GET 405 is expected, not a failed entrypoint.
 					e.issue("coverage", o.p.url, fmt.Sprintf("seed URL returned HTTP %d; verify the entrypoint and path before trusting an empty result", o.r.Status))
 				}
 				continue
@@ -478,6 +480,15 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	sort.Slice(e.result.Findings, func(i, j int) bool { return e.result.Findings[i].ID < e.result.Findings[j].ID })
 	e.SanitizeResult(&e.result)
 	return e.result
+}
+
+func (e *Engine) explicitMethodSucceeded(raw string) bool {
+	for _, endpoint := range e.result.Endpoints {
+		if endpoint.Source == "request-file" && endpoint.Method != "" && endpoint.Method != http.MethodGet && endpoint.URL == raw && endpoint.StatusCode >= 200 && endpoint.StatusCode < 300 {
+			return true
+		}
+	}
+	return false
 }
 
 func resolve(base, ref string) (string, error) {

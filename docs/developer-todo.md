@@ -49,7 +49,7 @@ Port lab 38101–38107.
   PoC JSON content type/body, dan workflow JSON interpolation sudah diterapkan.
   Unit/engine test mencakup preservation shape dan encoding; race suite serta scan
   lab VulnerableApp telah diulang. Nested object/array fields dan multipart belum
-  didukung. API lesson JSON masih belum ditemukan/dijalankan.
+  didukung.
 
 ## 2A. Wordlist manager SecLists — SCAN INTEGRATION AWAL SELESAI; PERLUASAN TODO
 
@@ -99,9 +99,14 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] Curriculum dijalankan untuk tujuh aplikasi: Juice Shop, VulnerableApp, DVWA
   low/impossible, VulnNodeApp, bWAPP, WebGoat dan WebWolf. Seed WebGoat/WebWolf
   tercapai dengan fixture account; semua hasil dan coverage gap dicatat di matriks.
-- [~] Pilih modul berikutnya berdasarkan gap matriks: bWAPP SQLi/XSS module (page
-  budget), VulnerableApp (method profile JSON/POST), dan Juice Shop write endpoints.
-  Ketiganya butuh perubahan engine, bukan sekadar menambah budget.
+- [~] API/method lesson VulnerableApp: Authentication LEVEL_8 POST eksplisit
+  melalui request-file mendapat HTTP 200 JSON; GET 405 yang expected tidak lagi
+  membuat coverage gate seed jika POST eksplisit berhasil. LEVEL_9 secure control
+  diuji dengan dua username dan generic error yang sama; tidak ada temuan. Ini
+  validasi request/method, bukan validasi detector username-enumeration.
+- [ ] Lanjutkan coverage: bWAPP SQLi/XSS module (page budget), VulnNodeApp JSON
+  endpoint, dan Juice Shop write endpoints. Pertimbangkan parsing katalog API/JSON
+  links tanpa mengirim write request otomatis.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:
   (a) header injection lewat interpolasi, (b) probe SQL kehilangan token preflight,
   (c) form GET yang butuh nilai tombol submit. Ketiganya punya uji regresi.

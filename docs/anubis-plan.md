@@ -210,10 +210,13 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
 
 ### Milestone aktif
 
-1. **Latihan API/method-aware di lab.** JSON scalar request probing sudah ada,
-   tetapi VulnerableApp route berbasis POST/JSON belum dijalankan lewat request-file.
-   Temukan satu lesson API, bangun positive/patched request specs, pertahankan auth/
-   token operator, lalu ukur method coverage dan verifier yang benar-benar aktif.
+1. **Latihan API/method-aware di lab — transport control selesai, detection masih gap.**
+   VulnerableApp Authentication LEVEL_8 POST-only berhasil diuji melalui
+   request-file dan menghasilkan HTTP 200 JSON. LEVEL_9 secure username-enumeration
+   control mengembalikan pesan generik yang sama untuk dua username dan tidak
+   menghasilkan finding. Engine belum mendeteksi username enumeration dan belum
+   otomatis membaca katalog API. Lanjutkan ke lesson JSON/VulnNodeApp, lalu bangun
+   parser katalog/JSON link yang tetap hanya menjadwalkan GET atau request eksplisit.
 2. **Fairness dan coverage kandidat.** Wordlist jobs sekarang round-robin antar-entry;
    lanjutkan fair scheduling dari rotasi crawl
    origin ke sampling verifier yang deterministik per origin, keluarga input dan

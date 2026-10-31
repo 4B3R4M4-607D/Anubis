@@ -1,5 +1,51 @@
 # Hermes development log
 
+## Follow-up — method-aware API transport lesson (2026-11-01)
+
+The seven-app curriculum had exposed a method-profile gap, so I exercised one
+VulnerableApp endpoint that accepts POST only. The app's JSON catalog declares
+Authentication `LEVEL_8` as `POST`; its route answers `405 Allow: POST` to the
+ordinary seed GET. The UI template sends `username` and `password` as
+`application/x-www-form-urlencoded`, then receives JSON.
+
+- Direct dummy-credential request returned HTTP 200 JSON `Invalid credentials`.
+- Anubis `--request-file` scan recorded the POST as HTTP 200 and the GET as 405.
+  Before the fix, that expected GET response created a misleading seed coverage
+  issue even though the exact route succeeded over POST. The engine now suppresses
+  that one issue only when a request-file non-GET to the identical URL returned
+  2xx. Both endpoint records remain in the result. New regression test:
+  `TestSuccessfulExplicitPostExplainsSeed405`.
+- Scan `b523d9ceb8148a534e9ad859`: 4 requests, 2 endpoints, 0 findings, partial
+  only because browser XSS and complete Nuclei template corpus are unavailable.
+- Secure negative control: Authentication `LEVEL_9` returns the same generic
+  `Invalid credentials` response for `anubis-invalid-user` and `admin_weak` with a
+  dummy password. Anubis request-file scan `2784465e9d90e538d0ceb271`: 6 requests,
+  3 endpoints, 0 potential/verified findings. This confirms transport/control
+  behavior only; username-enumeration detection is not implemented.
+- `go test ./internal/scan` passed. No endpoint state was changed and no valid
+  account/password was submitted.
+- Full seven-app curriculum rerun after the source change reached all seven:
+  Juice Shop `3bf461d67ba8a8c6777e1d4e` (63 requests, 1 verified SQLi), DVWA low
+  `83b6bd341e19f8379f7998e9` (117 requests, 2 verified/1 potential), VulnerableApp
+  `f49b8fc57096dea382e2ac83` (69 requests, 4 observations), WebGoat
+  `4dec421b3693410d5ba3b0b3` (38 requests, 7 observations), WebWolf
+  `a909069c60fbc0eb58490f4f` (38 requests, 9 observations), bWAPP
+  `8ad939df8db604ce4f4a87d6` (101 requests, 4 potential reflections), and
+  VulnNodeApp `4b3224feeb69d60f468aa8a5` (258 requests, 2 verified/2 potential).
+  SecLists provenance remained correct; VulnNodeApp tried 4/12 selected candidates,
+  repeated its marker once, and accounted for 8 untried entries. All scans remain
+  partial. Summary: `anubis-data/training/20261101T021642-curriculum/summary.json`.
+- `make build check`, `git diff --check`, and the 63-case corpus passed; benchmark
+  metrics stayed TP/FP/FN/TN 17/0/0/32 (reflection 5/0/0/4; coverage 2/0/0/3).
+
+The API milestone is now **transport coverage demonstrated, vulnerability detection
+still open**. Remaining useful work: parse passive API catalogs/JSON links, keep
+automatic scheduling read-only, and add deliberate request-file lessons for JSON
+and multipart only when safe controls are available. The current request-file path
+already supports top-level scalar JSON reflection and urlencoded POST bodies.
+
+---
+
 Laporan sesi pengembangan engine Anubis. Dokumen lain tetap berbahasa Inggris dan
 sinkron dengan perilaku produk: [handoff](handoff.md), [progress](progress.md),
 [architecture](architecture.md), [checkpoints](checkpoints.md),
