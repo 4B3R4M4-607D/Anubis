@@ -2,6 +2,7 @@ package lab
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -95,8 +96,8 @@ func Cases() []Case {
 		{ID: "availability-db-error", Category: "coverage", Description: "HTTP 200 body reports a database connection failure", ExpectStatus: "partial",
 			ExpectIssues: []ExpectIssue{{Stage: "availability", ReasonContains: "database"}}, Variant: "db-error"},
 		{ID: "availability-db-timeout", Category: "coverage", Description: "Generic database timeout is not asserted as unavailable", ForbidIssueStages: []string{"availability"}, Variant: "db-timeout"},
-		// Verified file/source disclosures. Each positive needs a patched or decoy
-		// control so a signature change cannot turn 200-OK into a finding.
+		// File/source retrieval checks need patched or decoy controls so a
+		// signature change cannot turn a 200-OK response into a finding.
 		{ID: "env-exposed", Category: "file-exposure", Description: "Dotenv-formatted file is readable; secret impact is not established", ExpectedVerified: 0,
 			ExpectFindings: []ExpectFinding{{Status: "observation", Severity: "info", TitleContains: "Environment configuration file exposed", EvidenceContains: "security impact were not established", EvidenceNotContains: "lab-canary-value"}},
 			ForbidInResult: []string{"lab-canary-value"}, Variant: "env"},
@@ -109,9 +110,10 @@ func Cases() []Case {
 		{ID: "gitconfig-exposed", Category: "file-exposure", Description: "Git repository config is public", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Git config disclosure"}}, Variant: "gitconfig"},
 		{ID: "gitconfig-patched-404", Category: "file-exposure", Description: "Git config is not served", Variant: "gitconfig-patched"},
-		{ID: "dsstore-exposed", Category: "file-exposure", Description: "Finder metadata file is public", ExpectedVerified: 1,
+		{ID: "dsstore-exposed", Category: "file-exposure", Description: "Structurally valid Finder metadata file is public", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: ".DS_Store disclosure"}}, Variant: "dsstore"},
 		{ID: "dsstore-text-decoy", Category: "file-exposure", Description: "Text file starts with Bud1 but lacks the binary magic", Variant: "dsstore-decoy"},
+		{ID: "dsstore-malformed-header", Category: "file-exposure", Description: "Magic-prefixed blob has invalid allocator structure", Variant: "dsstore-malformed"},
 		{ID: "sourcemap-exposed", Category: "file-exposure", Description: "JavaScript source map is public; impact unverified", ExpectedVerified: 0,
 			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "source map disclosure"}},
 			ForbidInResult: []string{"lab-source-canary"}, Variant: "sourcemap"},
@@ -156,6 +158,55 @@ func Cases() []Case {
 		{ID: "sqli-boolean-constant", Category: "sqli", Description: "Conjuncts do not change the response", Variant: "constant"},
 		{ID: "sqli-boolean-dynamic", Category: "sqli", Description: "Per-request nonce defeats the differential comparison", Variant: "dynamic"},
 	}
+}
+
+// labDSStoreFixture builds the minimum bounded structure understood by the
+// scanner: Bud1 header, allocator with a DSDB directory entry, and master block.
+func labDSStoreFixture() []byte {
+	const allocatorOffset = uint32(32) // relative to byte 4
+	const blockOffset = uint32(4096)   // relative to byte 4
+	const blockSizeExp = uint32(5)     // 32-byte block
+	packed := (blockOffset/32)<<5 | blockSizeExp
+	allocator := make([]byte, 0, 1200)
+	put32 := func(value uint32) {
+		var b [4]byte
+		binary.BigEndian.PutUint32(b[:], value)
+		allocator = append(allocator, b[:]...)
+	}
+	put32(1) // allocator block count
+	put32(0) // reserved
+	put32(packed)
+	for range 255 { // allocator table is padded to 256 block entries
+		put32(0)
+	}
+	put32(1) // directory count
+	allocator = append(allocator, 4)
+	allocator = append(allocator, []byte("DSDB")...)
+	put32(0)       // DSDB uses block zero
+	for range 32 { // free-list counts
+		put32(0)
+	}
+
+	file := make([]byte, 36)
+	binary.BigEndian.PutUint32(file[0:4], 1)
+	copy(file[4:8], "Bud1")
+	binary.BigEndian.PutUint32(file[8:12], allocatorOffset)
+	binary.BigEndian.PutUint32(file[12:16], uint32(len(allocator)))
+	binary.BigEndian.PutUint32(file[16:20], allocatorOffset)
+	for offset := 20; offset < 36; offset += 4 {
+		binary.BigEndian.PutUint32(file[offset:offset+4], packed)
+	}
+	file = append(file, allocator...)
+	masterStart := 4 + int(blockOffset) + 4
+	if len(file) < masterStart+32 {
+		file = append(file, make([]byte, masterStart+32-len(file))...)
+	}
+	binary.BigEndian.PutUint32(file[masterStart:masterStart+4], 0)   // root block
+	binary.BigEndian.PutUint32(file[masterStart+4:masterStart+8], 0) // tree levels
+	binary.BigEndian.PutUint32(file[masterStart+8:masterStart+12], 0)
+	binary.BigEndian.PutUint32(file[masterStart+12:masterStart+16], 1)
+	binary.BigEndian.PutUint32(file[masterStart+16:masterStart+20], 4096)
+	return file
 }
 
 const (
@@ -224,10 +275,15 @@ func (c Case) serveExposure(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, labGitConf)
 	case r.URL.Path == "/.DS_Store" && c.Variant == "dsstore":
 		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Write([]byte{0, 0, 0, 1, 'B', 'u', 'd', '1', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+		w.Write(labDSStoreFixture())
 	case r.URL.Path == "/.DS_Store" && c.Variant == "dsstore-decoy":
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprint(w, "Bud1 is not a real Finder header\n")
+	case r.URL.Path == "/.DS_Store" && c.Variant == "dsstore-malformed":
+		w.Header().Set("Content-Type", "application/octet-stream")
+		body := make([]byte, 96)
+		copy(body, []byte{0, 0, 0, 1, 'B', 'u', 'd', '1'})
+		w.Write(body)
 	case r.URL.Path == "/.git/logs/HEAD" && c.Variant == "gitlogs-decoy":
 		fmt.Fprint(w, "<html><body>Example: 0000 aaaa refs/heads/main mentions a reflog</body></html>")
 	case r.URL.Path == "/.git/logs/HEAD" && c.Variant == "gitlogs":

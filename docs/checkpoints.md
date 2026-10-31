@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## `.DS_Store` structural signature — 2026-11-01
+
+Replaced the eight-byte `Bud1` prefix check with bounded structural validation of
+the header, allocator bounds, block table, `DSDB` directory record, and DSDB master
+block. The 64-case corpus now has a structurally consistent synthetic positive and
+a 96-byte magic-prefixed malformed negative. This is not a full parser for Finder
+records. The layout follows the documented reverse-engineered field structure in
+[Debian Hachoir's parser](https://sources.debian.org/src/hachoir/3.1.0%2Bdfsg-5/hachoir/parser/misc/dsstore.py/).
+
+Validation: `make build check`, 64/64 corpus (verified TP/FP/FN/TN 15/0/0/35), and
+full seven-app curriculum; latest summary
+`anubis-data/training/20261101T052732-curriculum/summary.json` (ignored). All seeds
+were reached. VulnNodeApp's pinned LFI canary still reproduced after 4/12 selected
+entries, with 8 untried. No external targets were contacted.
+
 ## Dotenv observation classification — 2026-11-01
 
 Changed `.env`, `.env.local` and `.env.production` probes from `verified/high` to

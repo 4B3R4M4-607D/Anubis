@@ -161,6 +161,10 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   mereproduksi file, sementara patched/HTML/soft-404 controls tidak memberi dotenv
   observation. Secret canary tidak bocor. `make build check`, corpus 63/63, dan
   curriculum tujuh app lulus; summary `20261101T052309-curriculum`.
+- [x] `.DS_Store` probe menolak magic-only blob; kini memeriksa header, batas
+  allocator, block table, entri `DSDB`, dan master block sebelum observasi exposure.
+  Fixture positif terstruktur dan kontrol malformed diuji; validasi `make build check`,
+  corpus 64/64, serta tujuh lab lulus. Bukan parser penuh record Finder.
 
 - [x] Matriks aplikasi/modul, session, method, kontrol positif, kontrol patched,
   expected/observed, scan ID, evidence path dan alasan gap:

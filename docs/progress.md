@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (fifteenth update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (sixteenth update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -8,6 +8,16 @@ and [training continuation](training-continuation.md). Historical logs describe 
 own source versions and must not override this board.
 
 ## Implemented
+
+- `.DS_Store` exposure check now validates bounded structural fields (allocator
+  offsets/size, block table, `DSDB` directory entry, and master block) after the
+  `Bud1` magic. A 96-byte magic-prefixed malformed control no longer passes; a
+  structured synthetic positive still does. This is a bounded signature check, not
+  a full decoder for Finder records.
+- `make build check` passed; corpus 64/64, verified TP/FP/FN/TN 15/0/0/35,
+  reflection 5/0/0/4, coverage 2/0/0/3. The seven-app curriculum reached all seeds
+  with the latest binary; VulnNodeApp again tried 4 of 12 pinned LFI candidates,
+  reproduced the canary, and accounted for 8 untried. See the updated matrix.
 
 - Dotenv file retrieval no longer becomes a `verified/high` vulnerability based only
   on two `KEY=value` lines. Repeated retrieval with a distinct not-found control is

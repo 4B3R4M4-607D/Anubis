@@ -4,7 +4,7 @@
 
 The scanner no longer calls a dotenv-formatted response `verified/high` on syntax
 alone. It records confirmed retrieval as an info observation pending manual review
-of whether values are sensitive and live. The 63-case positive, redirect-entry,
+of whether values are sensitive and live. The 64-case positive, redirect-entry,
 patched, HTML-decoy and soft-404 controls passed; canary values remain redacted.
 `make build check` passed, then the full seven-app curriculum reached every seed.
 See the latest [lab matrix](lab-coverage-matrix.md) and

@@ -3,6 +3,7 @@ package scan
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -103,9 +104,83 @@ func gitConfigSignature(body []byte) bool {
 	return false
 }
 
-// .DS_Store begins with the "Bud1" magic; a text or JSON decoy does not.
+// dsStoreSignature validates enough of the buddy allocator and DSDB master block
+// to reject files that merely copy the eight-byte magic. The format is reverse
+// engineered; this is a conservative structural check, not a complete parser.
 func dsStoreSignature(body []byte) bool {
-	return bytes.HasPrefix(body, []byte{0, 0, 0, 1, 'B', 'u', 'd', '1'})
+	if len(body) < 36 || len(body) > maxBody*4 || !bytes.Equal(body[:8], []byte{0, 0, 0, 1, 'B', 'u', 'd', '1'}) {
+		return false
+	}
+	allocatorOffset := int64(binary.BigEndian.Uint32(body[8:12]))
+	allocatorSize := int64(binary.BigEndian.Uint32(body[12:16]))
+	if allocatorOffset != int64(binary.BigEndian.Uint32(body[16:20])) || allocatorSize < 16 {
+		return false
+	}
+	allocatorStart := int64(4) + allocatorOffset // offsets are relative to byte 4
+	if allocatorStart < 36 || allocatorStart > int64(len(body)) || allocatorSize > int64(len(body))-allocatorStart {
+		return false
+	}
+	allocatorEnd := allocatorStart + allocatorSize
+	read32 := func(offset int64) (uint32, bool) {
+		if offset < allocatorStart || offset+4 > allocatorEnd {
+			return 0, false
+		}
+		return binary.BigEndian.Uint32(body[offset : offset+4]), true
+	}
+	nblocks, ok := read32(allocatorStart)
+	if !ok || nblocks == 0 || nblocks > 65536 {
+		return false
+	}
+	unknown, ok := read32(allocatorStart + 4)
+	if !ok || unknown != 0 {
+		return false
+	}
+	blocksStart := allocatorStart + 8
+	blocksBytes := int64(nblocks) * 4
+	if blocksStart+blocksBytes > allocatorEnd {
+		return false
+	}
+	paddingBlocks := (256 - nblocks%256) % 256
+	directoryCountOffset := blocksStart + blocksBytes + int64(paddingBlocks)*4
+	directoryCount, ok := read32(directoryCountOffset)
+	if !ok || directoryCount == 0 || directoryCount > 4096 {
+		return false
+	}
+	cursor := directoryCountOffset + 4
+	var dsdbBlock uint32
+	foundDSDB := false
+	for range int(directoryCount) {
+		if cursor >= allocatorEnd {
+			return false
+		}
+		nameLen := int64(body[cursor])
+		cursor++
+		if nameLen == 0 || cursor+nameLen+4 > allocatorEnd {
+			return false
+		}
+		name := body[cursor : cursor+nameLen]
+		blockIndex := binary.BigEndian.Uint32(body[cursor+nameLen : cursor+nameLen+4])
+		if blockIndex >= nblocks {
+			return false
+		}
+		if bytes.Equal(name, []byte("DSDB")) {
+			dsdbBlock, foundDSDB = blockIndex, true
+		}
+		cursor += nameLen + 4
+	}
+	if !foundDSDB {
+		return false
+	}
+	packedOffset := int64(binary.BigEndian.Uint32(body[blocksStart+int64(dsdbBlock)*4 : blocksStart+int64(dsdbBlock+1)*4]))
+	blockOffset := (packedOffset >> 5) * 32
+	blockSize := int64(1) << (packedOffset & 31)
+	masterStart := int64(4) + blockOffset + 4 // block offsets are relative to byte 4
+	if blockOffset == 0 || masterStart < 36 || masterStart > int64(len(body)) || blockSize < 20 || blockSize > int64(len(body))-masterStart {
+		return false
+	}
+	rootBlock := binary.BigEndian.Uint32(body[masterStart : masterStart+4])
+	pageSize := binary.BigEndian.Uint32(body[masterStart+16 : masterStart+20])
+	return rootBlock < nblocks && pageSize >= 512 && pageSize <= 65536 && pageSize&(pageSize-1) == 0
 }
 
 func gitHeadsSignature(body []byte) bool {

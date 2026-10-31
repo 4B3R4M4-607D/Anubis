@@ -32,6 +32,15 @@ The pinned LFI lesson again reproduced one canary match on VulnNodeApp after 4 o
 12 selected candidates; 8 remained untried. These are coverage measurements, not
 accuracy claims.
 
+After adding `.DS_Store` structural checks, the full seven-app curriculum ran again
+with the updated binary: `anubis-data/training/20261101T052732-curriculum/summary.json`.
+All seven seeds were reached, all results stayed partial, and VulnNodeApp again
+reproduced its bounded LFI canary (4 tried, 8 untried). Scan IDs: Juice Shop
+`0e7704e13f67dfc45a787c09`, DVWA `c9241fbbbaf98e5ba52b10b3`, VulnerableApp
+`5ba35be148a5615e05619356`, WebGoat `52bcbe31651c20e5c3827437`, WebWolf
+`c705e1ec7bf1b51eeaf869a2`, bWAPP `112ccc9e75caf4037158c04d`, VulnNodeApp
+`97358004017f82e1383c849a`.
+
 The first parameter-name lesson used SecLists `burp-parameter-names.txt`, filtered
 to three `Search` names at each root except Juice Shop's known search API, where
 the exact name `q` was selected. Juice Shop produced a stable parameter lead and
@@ -86,6 +95,7 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 | --- | --- | --- | --- |
 | Dotenv positive `env-exposed` and redirect-entry `env-after-redirect` | Repeated, control-distinct configuration retrieval, but no live-secret assessment | Both return `Environment configuration file exposed` as info observation; `lab-canary-value` is absent from results | Signature and impact classification separated; corpus cases pass |
 | Dotenv controls `env-patched-404`, HTML decoy, and soft-404 | No artifact observation | No dotenv observation | Negative controls pass |
+| `.DS_Store` structured fixture vs. magic-only malformed control | Allocator bounds and `DSDB` master block required | Structured synthetic file passes; 96-byte magic-prefixed blob does not | 64-case corpus positive/negative controls pass; this is not a complete file decoder |
 
 | Module / endpoint | Method | Expected control | Observed | Verdict | Scan ID |
 | --- | --- | --- | --- | --- | --- |
