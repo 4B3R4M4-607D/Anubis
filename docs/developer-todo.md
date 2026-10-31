@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Source checkpoint: `9f971d8`; follow-up Juice Shop
-login access-gate control dan dokumentasinya masih di working tree.
+Terakhir diperbarui: 2026-11-01. Base checkpoint `ff9defc`; Nuclei fixture pair
+dan dokumentasi hasilnya sedang di working tree.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -136,6 +136,10 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] Sediakan `--dalfox-target` untuk verifikasi eksplisit tanpa ketergantungan
   pada kandidat built-in; target harus memiliki query dan lolos scope. bWAPP low
   menghasilkan Dalfox candidates; high patched control tidak menghasilkan temuan.
+- [~] Nuclei exact-template `git-config` diuji pada fixture loopback synthetic:
+  positive mengeluarkan satu potential, patched 404 tidak mengeluarkan Nuclei
+  finding, masing-masing satu tool request. Adapter/provenance teruji; app-level
+  template positif/patched pair dan akurasi lebih luas masih perlu.
 - [ ] Kurangi request Dalfox yang ditolak policy dengan meninjau method/path probes;
   pastikan semua penolakan tetap dicatat dan bukan dikirim upstream.
 - [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai

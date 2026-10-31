@@ -22,6 +22,19 @@ profile. Explore one reversible, fixture-controlled request with explicit method
 body and session semantics before adding any automated write-route discovery. The
 InstaDeep scope list remains unverified, so do not resume external assessment.
 
+Nuclei vulnerability-template control pair: exact pinned template ID `git-config`
+was run against a temporary loopback HTTP fixture via Anubis's proxy gateway. The
+positive fixture served a fake, non-secret `[core]` Git config; Nuclei v3.11.1
+used one request and emitted `Git Configuration - Detect` as `potential`. The
+patched run returned 404 and emitted no Nuclei finding. Scan IDs are
+`51e604facc3a6460551cfd3d` and `7d079ed13ab816e0cf8a7fa5`; both used the pinned
+template snapshot `ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`.
+The built-in Git verifier independently confirmed only the positive. Both scans
+were partial, so this validates adapter routing/parsing and this fixture pair only,
+not general Nuclei recall or accuracy. An initial attempt with an isolated home
+without installed tools did not run Nuclei; the valid pair used the configured
+managed home. No external target was contacted.
+
 Targeted Juice Shop auth-route control: direct POST to `/rest/user/login` with
 deliberately invalid dummy credentials returned 401 and the generic login error.
 Anubis scan `7e8569d79ac99d4c5637d88a` used an explicit JSON POST request-file entry

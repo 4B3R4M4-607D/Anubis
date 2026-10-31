@@ -57,9 +57,11 @@ own source versions and must not override this board.
   before upstream. `--skip-nuclei` is available to reserve tool budget for a
   targeted verifier, and the downstream phase plan now omits tools with no
   runnable candidates. The exact `owasp-juice-shop-detect` ID matched Juice Shop
-  in one Nuclei request and did not match DVWA in one request. This validates only
-  technology-template routing/matching; vulnerability template positive/patched
-  coverage remains untrained.
+  in one Nuclei request and did not match DVWA in one request. A selected `git-config`
+  template also matched a synthetic exposed-config fixture and did not match its
+  patched 404 control (one request each); Nuclei findings remain potential. This
+  validates the adapter on one fixture pair, not vulnerability-template accuracy
+  across the deployed apps.
 - Evidence IDs and method/context-aware correlation without automatic promotion;
   fair origin queue, adapter quotas, repeated-issue summaries.
 - Sanitized per-batch GET frontier checkpoints and builtin-only continuation into

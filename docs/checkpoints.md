@@ -1,5 +1,19 @@
 # Development checkpoints
 
+## Nuclei `git-config` positive/patched fixture pair — 2026-11-01
+
+Managed Nuclei v3.11.1 ran the exact pinned template ID `git-config` through the
+Anubis gateway against a temporary loopback fixture. Positive scan
+`51e604facc3a6460551cfd3d` used one Nuclei request and produced
+`Git Configuration - Detect` as potential; the built-in verifier independently
+reported a verified Git config disclosure. Patched scan
+`7d079ed13ab816e0cf8a7fa5` returned 404 and produced no Nuclei finding. Both scans
+used template snapshot SHA-256
+`ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`; both remain
+partial. This calibrates one template/fixture pair, not broad accuracy. No external
+target was contacted. Full details are in [Hermes](hermes.md) and the [lab
+matrix](lab-coverage-matrix.md).
+
 ## Build/race verification and seven-app curriculum rerun — 2026-11-01
 
 The current POST schema guard and JSON POST SQLi replay changes passed

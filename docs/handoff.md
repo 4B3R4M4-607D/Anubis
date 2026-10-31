@@ -11,7 +11,9 @@ LFI canary verifier; method-aware API coverage; managed Dalfox v3 with an explic
 scoped target mode; gateway-enforced subprocess cancellation; targeted bWAPP
 positive/patched controls; managed Nuclei exact-template selection; bounded JSON
 POST SQLi replay; duplicate explicit/form POST suppression; and the latest seven-app
-curriculum. The earlier SQL
+curriculum. A pinned Nuclei `git-config` template was also checked against a
+synthetic loopback positive/patched fixture (potential on positive, no match on
+404 control); this is adapter evidence only. The earlier SQL
 injection verifier, disclosure probes, workflow/form hardening and historical
 InstaDeep integration remain in that log.
 [lab-coverage-matrix.md](lab-coverage-matrix.md) records per-module expected versus
