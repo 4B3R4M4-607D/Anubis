@@ -45,9 +45,11 @@ Port lab 38101–38107.
   secret saat ekstraksi, dan uji end-to-end CLI memastikan nonce tidak muncul di
   stdout/stderr, `result.json`, Markdown, maupun SQLite. (Audit subprocess tidak
   relevan: workflow tidak menjalankan subprocess.)
-- [x] Keputusan JSON/multipart body: **belum ditambahkan**. Interpolasi body tetap
-  hanya urlencoded karena belum ada use case tervalidasi yang membutuhkannya;
-  permintaan API JSON dicatat sebagai gap method-profile.
+- [~] JSON top-level scalar request probing, parsing JSON response reflection,
+  PoC JSON content type/body, dan workflow JSON interpolation sudah diterapkan.
+  Unit/engine test mencakup preservation shape dan encoding; race suite serta scan
+  lab VulnerableApp sedang berjalan. Nested object/array fields dan multipart
+  belum didukung. Catat hasil run serta batas tiap API lesson sebelum selesai.
 
 ## 3. Latihan lab per modul — matriks dibuat, sebagian modul masih gap
 

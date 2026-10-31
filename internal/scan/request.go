@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -11,6 +12,52 @@ import (
 	"anubis/internal/model"
 	"anubis/internal/redact"
 )
+
+func replaceJSONField(body, key, value string) (string, bool) {
+	var doc map[string]json.RawMessage
+	if json.Unmarshal([]byte(body), &doc) != nil || doc == nil {
+		return "", false
+	}
+	raw, ok := doc[key]
+	if !ok || len(raw) == 0 || raw[0] == '{' || raw[0] == '[' || string(raw) == "null" {
+		return "", false
+	}
+	b, err := json.Marshal(value)
+	if err != nil {
+		return "", false
+	}
+	doc[key] = b
+	out, err := json.Marshal(doc)
+	return string(out), err == nil
+}
+
+func jsonContainsString(body []byte, want string) bool {
+	var value any
+	if json.Unmarshal(body, &value) != nil {
+		return false
+	}
+	var visit func(any) bool
+	visit = func(v any) bool {
+		switch x := v.(type) {
+		case string:
+			return x == want
+		case []any:
+			for _, item := range x {
+				if visit(item) {
+					return true
+				}
+			}
+		case map[string]any:
+			for _, item := range x {
+				if visit(item) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return visit(value)
+}
 
 // RequestSpec is a runtime request. Private request files are operator-owned.
 type RequestSpec struct {
@@ -73,10 +120,21 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			e.issue("access", spec.URL, "explicit request denied")
 			continue
 		}
-		if spec.Method == "POST" && !strings.HasPrefix(spec.Headers.Get("Content-Type"), "application/x-www-form-urlencoded") {
+		jsonBody := spec.Method == "POST" && strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/json")
+		if spec.Method == "POST" && !strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/x-www-form-urlencoded") && !jsonBody {
 			continue
 		}
 		values, err := url.ParseQuery(spec.Body)
+		if jsonBody {
+			var object map[string]json.RawMessage
+			if json.Unmarshal([]byte(spec.Body), &object) != nil || object == nil {
+				e.issue("request", spec.URL, "invalid JSON object body")
+				continue
+			}
+			for key := range object {
+				values[key] = []string{"json-scalar"}
+			}
+		}
 		if spec.Method == "GET" {
 			u, _ := url.Parse(spec.URL)
 			values = u.Query()
@@ -99,9 +157,17 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 				probe[k] = append([]string(nil), vs...)
 			}
 			marker := "anubis" + e.ID() + "<b>probe</b>"
-			probe.Set(key, marker)
 			test := spec
-			test.Body = probe.Encode()
+			if jsonBody {
+				var ok bool
+				test.Body, ok = replaceJSONField(spec.Body, key, marker)
+				if !ok {
+					continue
+				}
+			} else {
+				probe.Set(key, marker)
+				test.Body = probe.Encode()
+			}
 			if spec.Method == "GET" {
 				u, _ := url.Parse(spec.URL)
 				u.RawQuery = probe.Encode()
@@ -119,12 +185,19 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			for k, vs := range spec.Headers {
 				headers[k] = append([]string(nil), vs...)
 			}
-			e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: spec.Method, URL: spec.URL, Headers: headers, TokenSource: spec.TokenSourceURL, TokenField: spec.TokenField, Values: values, Key: key, Baseline: r, BaselineKnown: true})
-			if response.Status != 200 || !strings.Contains(response.Header.Get("Content-Type"), "text/html") || !strings.Contains(string(response.Body), marker) || strings.Contains(string(r.Body), marker) {
+			if !jsonBody {
+				e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: spec.Method, URL: spec.URL, Headers: headers, TokenSource: spec.TokenSourceURL, TokenField: spec.TokenField, Values: values, Key: key, Baseline: r, BaselineKnown: true})
+			}
+			reflected := strings.Contains(string(response.Body), marker) || jsonBody && jsonContainsString(response.Body, marker)
+			baselineHas := strings.Contains(string(r.Body), marker) || jsonBody && jsonContainsString(r.Body, marker)
+			if response.Status != 200 || !reflected || baselineHas {
 				continue
 			}
 			before := len(e.result.Findings)
 			title := "Unescaped POST HTML input reflection"
+			if jsonBody {
+				title = "JSON request input reflection"
+			}
 			if spec.Method == "GET" {
 				title = "Unescaped HTML input reflection"
 			}
@@ -147,7 +220,11 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 					base += " -H " + redact.Shell(name+": [REDACTED]")
 				}
 			}
-			f.PoC = base + " --request POST -H 'Content-Type: application/x-www-form-urlencoded' --data-raw " + redact.Shell(e.Scrub(test.Body)) + " -- " + redact.Shell(e.Scrub(redact.URL(spec.URL)))
+			contentType := spec.Headers.Get("Content-Type")
+			if contentType == "" {
+				contentType = "application/x-www-form-urlencoded"
+			}
+			f.PoC = base + " --request POST -H " + redact.Shell("Content-Type: "+contentType) + " --data-raw " + redact.Shell(e.Scrub(test.Body)) + " -- " + redact.Shell(e.Scrub(redact.URL(spec.URL)))
 		}
 	}
 }

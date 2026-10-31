@@ -20,8 +20,11 @@ own source versions and must not override this board.
   authorization. Sensitive forms stay manual.
 - Fresh form nonce preflight for selected requests; typed sequential workflows
   with assertions, bounded extraction (`input:` and `json:` dotted paths), encoded
-  interpolation and post-interpolation header/scope revalidation. Failed workflows
-  stop; POST is not automatically retried; extracted values become runtime secrets.
+  interpolation including JSON string values, and post-interpolation header/scope
+  revalidation. Failed workflows stop; POST is not automatically retried; extracted
+  values become runtime secrets. Explicit request files now probe top-level scalar
+  JSON POST fields and parse JSON reflection as potential; no automatic API-form
+  discovery, nested scalar traversal, multipart or SQLi JSON replay yet.
 - Built-in detection: verified Git (`HEAD`, `config`, `logs/HEAD`), dotenv
   (`.env`, `.env.local`, `.env.production`), `.DS_Store`, `.htpasswd`, PEM private
   key and source-map disclosure; verified parameter-controlled open redirect;
@@ -63,8 +66,10 @@ observations. The apex host was only reached because `*.instadeep.com` is the
 operator's include; confirm the 9-entry scope list before reporting. Scan IDs and
 constraints are in [hermes.md](hermes.md#6-uji-integrasi-target-nyata-instadeep-yeswehack).
 
-GET continuation and a dedicated kill/restart fixture passed. No lab reset, no
-external toolchain update and no `down -v` were needed for this checkpoint.
+GET continuation and a dedicated kill/restart fixture passed. Latest JSON-workflow
+continuation passed `make build check`, 63-case corpus and VulnerableApp rerun
+(69 requests, 60 endpoints, 4 observations, partial; API JSON lessons still not
+reached). Evidence is in `docs/hermes.md`. No lab reset or `down -v` was needed.
 
 ## Next work and acceptance gates
 

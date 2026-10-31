@@ -585,3 +585,26 @@ make build && make test && make check
 
 Catatan: butir 5 (verifier SQLi berbasis kontrol) dan butir 7 (perluasan corpus)
 dikerjakan pada sesi 2026-11-01 di atas.
+
+## Sesi lanjutan: JSON request probes (lanjutan roadmap)
+
+Request-file POST `application/json` sekarang mencoba field top-level scalar satu
+per satu. Field sibling dipertahankan, marker dimasukkan sebagai JSON string,
+object/array/null tidak diprobe, respons JSON ditelusuri untuk string marker, dan
+kandidat tetap `potential`. PoC mempertahankan Content-Type/body JSON. Workflow
+boleh menginterpolasi variable ke string values dalam JSON object/array melalui
+encoding JSON; key JSON dan bentuk route tetap literal. SQLi verifier tidak
+menerima JSON karena replay SQLi yang ada masih urlencoded.
+
+Validasi: `make build check` lulus; uji engine memeriksa body/content-type,
+reflection JSON, PoC dan penolakan object field; benchmark 63/63. Training ulang
+VulnerableApp scan `771172ce3943e73298b46920`: 69 request, 60 endpoint, 4
+observation, partial. Belum ada target API lesson JSON yang dijalankan dengan
+request-file; crawl tetap memiliki 4 coverage gap dan 2 discovery issues. Jadi
+fitur ini belum mengubah coverage nyata aplikasi.
+
+Bukti lokal diabaikan Git: `anubis-data/training/20261101T012235-curriculum/summary.json`.
+Berikutnya: ekstrak satu lesson JSON dari UI/API lab dan jalankan dengan request
+spec eksplisit; setelah itu implementasikan file-inclusion oracle yang hanya
+menilai canary/marker operator pada fixture lab, dengan kontrol baseline dan
+negative. Jangan ubah output kosong menjadi klaim aman.

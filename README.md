@@ -178,6 +178,13 @@ authorizes automatic submission of one exact discovered POST form action, once;
 forms containing credentials/tokens remain manual. This is not general login
 bypass or CSRF verification. Request files can contain secrets: keep them private.
 
+For explicitly selected POST requests with `Content-Type: application/json`,
+Anubis tries each top-level scalar field independently and preserves sibling
+fields. Nested objects, arrays and null fields are skipped. JSON response bodies
+are parsed before a reflected value is recorded as a **potential** input signal;
+this does not establish browser execution or injection impact. Generated curl
+evidence retains the JSON content type and body.
+
 A selected request can refresh a form nonce with `token_source_url` and
 `token_field`. Before each baseline/probe the engine fetches that same-origin,
 in-scope page, extracts exactly one matching input, and inserts its fresh value

@@ -165,6 +165,18 @@ coverage accounting. No reference tools were executed. Other engine files were
 already modified in the shared worktree; this docs checkpoint stages only these
 documentation files and leaves those changes untouched.
 
+## JSON request/workflow continuation
+
+Implemented top-level scalar JSON probes for explicit request-file POSTs,
+JSON-response reflection parsing, JSON curl PoC content type/body, and safe
+workflow interpolation into JSON string values. Nested object/array fields are
+not probed; SQLi replay remains urlencoded-only. Validation: `make build check`,
+63-case corpus, and a VulnerableApp rerun (69 requests/60 endpoints; still partial,
+API lessons not reached). Engine tests cover JSON shape/reflection/PoC; detailed
+result in Hermes and ignored evidence under
+`anubis-data/training/20261101T012235-curriculum/`. Next is explicit API lesson
+training and lab-only canary path-traversal oracle. Not ready for external scan.
+
 After operator feedback, the review scope was widened to inventory both repo
 architectures and Blackrecon's pipeline/engine/resource/browser layers. Updated
 the review with stage capability contracts and the limits around workflow

@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -89,5 +90,54 @@ func TestDisclosureMalformedControls(t *testing.T) {
 	}
 	if gitConfigSignature([]byte(`<html>[core] repositoryformatversion=0</html>`)) {
 		t.Fatal("HTML config decoy accepted")
+	}
+}
+
+func TestJSONScalarProbeAndResponseReflection(t *testing.T) {
+	body, ok := replaceJSONField(`{"query":"safe","limit":10,"nested":{"x":1},"items":[1]}`, "query", `anubis<b>probe</b>`)
+	if !ok || !jsonContainsString([]byte(`{"data":{"echo":"anubis<b>probe</b>"}}`), `anubis<b>probe</b>`) {
+		t.Fatal("JSON scalar probing/reflection failed", body)
+	}
+	if _, ok := replaceJSONField(`{"nested":{"x":1}}`, "nested", "probe"); ok {
+		t.Fatal("object field should not be flattened into scalar probe")
+	}
+	if jsonContainsString([]byte(`{"echo":"different"}`), "probe") {
+		t.Fatal("JSON non-match was reported as reflection")
+	}
+}
+
+func TestJSONRequestSpecReflectionKeepsJSONBody(t *testing.T) {
+	const marker = "<b>probe</b>"
+	var observed int
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 10, Requests: []RequestSpec{{URL: "http://lab.example/api", Method: "POST", Headers: http.Header{"Content-Type": []string{"application/json"}}, Body: `{"query":"original","count":2}`}}, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		b, _ := io.ReadAll(r.Body)
+		var req map[string]any
+		_ = json.Unmarshal(b, &req)
+		if r.Header.Get("Content-Type") != "application/json" || !(req["count"] == float64(2) || req["count"] == marker || strings.HasPrefix(fmt.Sprint(req["count"]), "anubis")) {
+			t.Fatalf("JSON request shape changed: ct=%q body=%s", r.Header.Get("Content-Type"), b)
+		}
+		if req["query"] == "original" {
+			observed++
+		} else if strings.Contains(req["query"].(string), marker) {
+			observed++
+		}
+		resp, _ := json.Marshal(map[string]any{"data": map[string]any{"echo": req["query"]}})
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(string(resp)))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.runRequestSpecs(context.Background(), e.options.Requests)
+	if observed < 2 {
+		t.Fatalf("expected baseline and JSON scalar probe, got %d", observed)
+	}
+	found := false
+	for _, f := range e.result.Findings {
+		if f.Title == "JSON request input reflection" && f.Status == "potential" && f.Method == "POST" && strings.Contains(f.PoC, "application/json") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("JSON reflection candidate/PoC missing: %+v", e.result.Findings)
 	}
 }

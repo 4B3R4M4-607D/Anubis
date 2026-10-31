@@ -89,22 +89,65 @@ func renderWorkflowRequest(spec RequestSpec, vars map[string]string) (RequestSpe
 		return spec, fmt.Errorf("workflow header interpolation rejected: %w", err)
 	}
 	if strings.Contains(spec.Body, "{{") {
-		if !strings.HasPrefix(spec.Headers.Get("Content-Type"), "application/x-www-form-urlencoded") {
-			return spec, fmt.Errorf("workflow body interpolation requires urlencoded content")
-		}
-		q, err := url.ParseQuery(spec.Body)
-		if err != nil {
-			return spec, fmt.Errorf("invalid workflow body")
-		}
-		for key, vs := range q {
-			for i, v := range vs {
-				q[key][i], err = substitute(v, vars)
-				if err != nil {
-					return spec, err
+		ct := strings.ToLower(spec.Headers.Get("Content-Type"))
+		if strings.HasPrefix(ct, "application/x-www-form-urlencoded") {
+			q, err := url.ParseQuery(spec.Body)
+			if err != nil {
+				return spec, fmt.Errorf("invalid workflow body")
+			}
+			for key, vs := range q {
+				for i, v := range vs {
+					q[key][i], err = substitute(v, vars)
+					if err != nil {
+						return spec, err
+					}
 				}
 			}
+			spec.Body = q.Encode()
+		} else if strings.HasPrefix(ct, "application/json") {
+			var doc any
+			if json.Unmarshal([]byte(spec.Body), &doc) != nil {
+				return spec, fmt.Errorf("invalid workflow JSON body")
+			}
+			var render func(any) (any, error)
+			render = func(v any) (any, error) {
+				switch x := v.(type) {
+				case string:
+					return substitute(x, vars)
+				case []any:
+					for i := range x {
+						y, err := render(x[i])
+						if err != nil {
+							return nil, err
+						}
+						x[i] = y
+					}
+					return x, nil
+				case map[string]any:
+					for k := range x {
+						y, err := render(x[k])
+						if err != nil {
+							return nil, err
+						}
+						x[k] = y
+					}
+					return x, nil
+				default:
+					return v, nil
+				}
+			}
+			doc, err = render(doc)
+			if err != nil {
+				return spec, err
+			}
+			b, err := json.Marshal(doc)
+			if err != nil {
+				return spec, fmt.Errorf("invalid workflow JSON body")
+			}
+			spec.Body = string(b)
+		} else {
+			return spec, fmt.Errorf("workflow body interpolation requires urlencoded or JSON content")
 		}
-		spec.Body = q.Encode()
 	}
 	return spec, validateRequest(spec)
 }

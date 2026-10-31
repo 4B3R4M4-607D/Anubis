@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -119,10 +120,12 @@ func TestWorkflowQueryInterpolationEncodes(t *testing.T) {
 	}
 }
 
-func TestWorkflowBodyInterpolationRequiresFormEncoding(t *testing.T) {
+func TestWorkflowBodyInterpolationSupportsFormAndJSON(t *testing.T) {
 	spec := RequestSpec{URL: "http://lab.example/submit", Method: "POST", Headers: http.Header{"Content-Type": []string{"application/json"}}, Body: `{"token":"{{v}}"}`}
-	if _, err := renderWorkflowRequest(spec, map[string]string{"v": "abc"}); err == nil {
-		t.Fatal("JSON body interpolation was accepted without an implementation")
+	renderedJSON, err := renderWorkflowRequest(spec, map[string]string{"v": `a"&b`})
+	var doc map[string]string
+	if err != nil || json.Unmarshal([]byte(renderedJSON.Body), &doc) != nil || doc["token"] != `a"&b` {
+		t.Fatalf("JSON body interpolation was not safely encoded: %q %v", renderedJSON.Body, err)
 	}
 	spec.Headers = http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}
 	spec.Body = "token={{v}}"
