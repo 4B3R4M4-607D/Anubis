@@ -14,6 +14,7 @@ import (
 type discoveredLink struct{ URL, Kind string }
 type discoveredForm struct {
 	URL, Method string
+	Body        string
 	Inputs      []string
 	Sensitive   bool
 }
@@ -205,7 +206,7 @@ func discoverHTML(base string, body []byte) document {
 			if method == "GET" {
 				u.RawQuery = q.Encode()
 			}
-			d.Forms = append(d.Forms, discoveredForm{URL: u.String(), Method: method, Inputs: inputs, Sensitive: sensitive})
+			d.Forms = append(d.Forms, discoveredForm{URL: u.String(), Method: method, Inputs: inputs, Sensitive: sensitive, Body: q.Encode()})
 		}
 	})
 	return d

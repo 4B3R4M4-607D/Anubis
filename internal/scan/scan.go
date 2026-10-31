@@ -21,6 +21,8 @@ import (
 )
 
 type Options struct {
+	PostForms                                      []string
+	Requests                                       []RequestSpec
 	Robots, Sitemap                                bool
 	Cookies                                        *SessionCookies
 	Include, Exclude                               []string
@@ -88,6 +90,24 @@ func New(opts Options) (*Engine, error) {
 	if opts.Cookies != nil {
 		secrets = append(secrets, headerSecrets(http.Header{"Cookie": opts.Cookies.values})...)
 	}
+	for i, spec := range opts.Requests {
+		if err := validateRequest(spec); err != nil {
+			return nil, err
+		}
+		lines := []string{}
+		for k, vs := range spec.Headers {
+			for _, v := range vs {
+				lines = append(lines, k+":"+v)
+			}
+		}
+		headers, _ := ParseHeaders(lines)
+		opts.Requests[i].Headers = headers
+		secrets = append(secrets, headerSecrets(headers)...)
+		values, _ := url.ParseQuery(spec.Body)
+		for _, vs := range values {
+			secrets = append(secrets, headerSecrets(http.Header{"X-Body": vs})...)
+		}
+	}
 	id := make([]byte, 12)
 	if _, e = rand.Read(id); e != nil {
 		return nil, e
@@ -139,6 +159,7 @@ func (e *Engine) add(status, severity, title, raw, param, evidence string) {
 }
 
 func (e *Engine) Run(ctx context.Context) model.Result {
+	e.runRequests(ctx)
 	queue := []page{}
 	seen := map[string]bool{}
 	push := func(raw, source string, depth int) {
@@ -269,6 +290,19 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				continue
 			}
 			e.cookies(o.p.url, o.r)
+			if e.options.Sitemap && (strings.Contains(ct, "xml") || strings.HasSuffix(strings.SplitN(o.p.url, "?", 2)[0], ".xml")) && o.p.depth < e.options.MaxDepth {
+				locations, index, err := sitemapLocations(o.r.Body)
+				if err != nil {
+					e.issue("coverage", o.p.url, "sitemap parse failure or URL limit reached")
+				}
+				if !index {
+					for _, loc := range locations {
+						if raw, err := resolve(o.p.url, loc); err == nil {
+							push(raw, "linked-sitemap", o.p.depth+1)
+						}
+					}
+				}
+			}
 			if strings.Contains(ct, "text/html") {
 				e.passive(o.p.url, o.r)
 				doc := discoverHTML(o.p.url, o.r.Body)
@@ -279,6 +313,15 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 					e.issue("coverage", o.p.url, "HTML discovery limit reached")
 				}
 				for _, form := range doc.Forms {
+					for _, allowed := range e.options.PostForms {
+						if form.Method == "POST" && form.URL == allowed && !form.Sensitive {
+							key := "POST-executed:" + form.URL
+							if !e.seenSurfaces[key] {
+								e.seenSurfaces[key] = true
+								e.runRequestSpecs(ctx, []RequestSpec{{URL: form.URL, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}, Body: form.Body}})
+							}
+						}
+					}
 					reason := ""
 					if form.Sensitive {
 						reason = "credential/token-bearing form not scheduled"
@@ -351,7 +394,10 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	}
 	e.result.Requests, e.result.Retries = e.HTTPStats()
 	e.result.RequestsByStage = e.StageStats()
-	if len(e.options.Headers) > 0 {
+	if len(e.options.Headers) > 0 || e.options.Cookies != nil {
+		if e.options.Cookies != nil {
+			e.result.RequestHeaders = append(e.result.RequestHeaders, "Cookie")
+		}
 		for name := range e.options.Headers {
 			e.result.RequestHeaders = append(e.result.RequestHeaders, name)
 		}

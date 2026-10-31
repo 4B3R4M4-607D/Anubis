@@ -49,7 +49,20 @@ func dotenvSignature(body []byte) bool {
 }
 
 func gitConfigSignature(body []byte) bool {
-	return bytes.Contains(body, []byte("[core]")) && bytes.Contains(body, []byte("repositoryformatversion")) && len(body) < 128<<10
+	if len(body) >= 128<<10 || bytes.ContainsAny(body, "<>") {
+		return false
+	}
+	section := ""
+	for _, line := range strings.Split(string(body), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			section = line
+		}
+		if section == "[core]" && regexp.MustCompile(`^repositoryformatversion\s*=\s*[01]$`).MatchString(line) {
+			return true
+		}
+	}
+	return false
 }
 
 // .DS_Store begins with the "Bud1" magic; a text or JSON decoy does not.
@@ -77,6 +90,11 @@ func sourceMapStats(body []byte) (int, bool) {
 	if json.Unmarshal(body, &doc) != nil {
 		return 0, false
 	}
+	var version int
+	var mappings string
+	if json.Unmarshal(doc["version"], &version) != nil || version != 3 || json.Unmarshal(doc["mappings"], &mappings) != nil || string(doc["mappings"]) == "null" {
+		return 0, false
+	}
 	if _, ok := doc["mappings"]; !ok {
 		return 0, false
 	}
@@ -88,9 +106,10 @@ func sourceMapStats(body []byte) (int, bool) {
 	count := 0
 	if raw, ok := doc["sources"]; ok {
 		var list []string
-		if json.Unmarshal(raw, &list) == nil {
-			count = len(list)
+		if json.Unmarshal(raw, &list) != nil || string(raw) == "null" {
+			return 0, false
 		}
+		count = len(list)
 	}
 	return count, true
 }
@@ -148,7 +167,7 @@ func (e *Engine) probeTarget(ctx context.Context, target string, probe fileProbe
 		e.fetchIssue("exposure", target, err)
 		return
 	}
-	if r.Status != 200 || !probe.match(r.Body) {
+	if r.Truncated || r.Status != 200 || !probe.match(r.Body) {
 		return
 	}
 	control := e.controlURL(target)
@@ -160,7 +179,11 @@ func (e *Engine) probeTarget(ctx context.Context, target string, probe fileProbe
 		e.fetchIssue("verification", target, err)
 		return
 	}
-	if c.Status == 200 && bytes.Equal(c.Body, r.Body) {
+	if c.Truncated || c.Status >= 500 {
+		e.issue("verification", target, "control unavailable or truncated; disclosure inconclusive")
+		return
+	}
+	if bytes.Equal(c.Body, r.Body) {
 		return
 	}
 	confirm, err := e.http.verify(ctx, target)
@@ -168,7 +191,7 @@ func (e *Engine) probeTarget(ctx context.Context, target string, probe fileProbe
 		e.fetchIssue("verification", target, err)
 		return
 	}
-	if confirm.Status != 200 || !bytes.Equal(confirm.Body, r.Body) {
+	if confirm.Truncated || confirm.Status != 200 || !bytes.Equal(confirm.Body, r.Body) {
 		return
 	}
 	evidence := probe.evidence
@@ -180,7 +203,14 @@ func (e *Engine) probeTarget(ctx context.Context, target string, probe fileProbe
 	if len(e.headerNames(target)) > 0 {
 		evidence += " Operator-supplied headers were used; anonymous access has not been established."
 	}
-	e.add("verified", probe.severity, probe.title, target, "", evidence)
+	status := "verified"
+	severity := probe.severity
+	if probe.title == "JavaScript source map disclosure" {
+		status = "observation"
+		severity = "info"
+		evidence += " Retrieval is confirmed, but public source maps may be intentional; vulnerability impact is unverified."
+	}
+	e.add(status, severity, probe.title, target, "", evidence)
 }
 
 // exposures probes the directory that served the first HTML page, plus the origin

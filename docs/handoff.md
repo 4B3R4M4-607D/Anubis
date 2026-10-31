@@ -1,5 +1,12 @@
 # Developer handoff
 
+Latest continuation: [training-continuation.md](training-continuation.md) records
+the authenticated seven-service curriculum and exact POST-action support. The
+Semgrep module launcher bug is fixed and managed 1.183.0 executes successfully.
+Use the current progress/continuation entries over older absence-of-Semgrep notes.
+Source-map retrieval is now an observation; historical scan IDs keep their old
+classification and must not be counted as verified vulnerabilities.
+
 Read this first, then [progress](progress.md), the latest session log
 [hermes](hermes.md), [plan](anubis-plan.md), [architecture](architecture.md), and
 the latest [checkpoint](checkpoints.md). The README is the operator entrypoint.

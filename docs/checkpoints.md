@@ -1,5 +1,13 @@
 # Development checkpoints
 
+## Authenticated curriculum and explicit POST — 2026-10-31
+
+Commit subject: `feat: replay scoped POST requests and train authenticated lab workflows`.
+See [training-continuation.md](training-continuation.md) for seven-service
+curriculum, authenticated controls, managed Dalfox/Semgrep execution, measured
+coverage and remaining limitations. This checkpoint does not complete the entire
+post-Hermes roadmap.
+
 ## Cookie/discovery implementation checkpoint — 2026-10-31
 
 Commit subject: `feat: import Netscape sessions and discover robots and sitemaps`.

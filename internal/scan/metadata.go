@@ -39,7 +39,7 @@ func sitemapLocations(body []byte) ([]string, bool, error) {
 				}
 				locations = append(locations, strings.TrimSpace(value))
 				if len(locations) > 200 {
-					return nil, false, fmt.Errorf("sitemap URL limit exceeded")
+					return locations[:200], root == "sitemapindex", fmt.Errorf("sitemap URL limit exceeded")
 				}
 			}
 		}

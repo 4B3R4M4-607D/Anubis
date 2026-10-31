@@ -56,13 +56,15 @@ def main():
         fd = os.open(header_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w") as stream:
             stream.write("Cookie: " + cookies + "\n")
-        command = [str(root / "bin/anubis"), "--home", str(home), "scan", "--no-update", "--allow-private", "--threads", "2", "--rate", "5", "--max-pages", "12", "--max-requests", "250" if args.managed else "100", "--duration", "90s", "--headers-file", str(header_file), "--seed", seed]
+        command = [str(root / "bin/anubis"), "--home", str(home), "scan", "--no-update", "--allow-private", "--threads", "2", "--rate", "15", "--max-pages", "12", "--max-requests", "900" if args.managed else "100", "--duration", "180s" if args.managed else "90s", "--headers-file", str(header_file), "--seed", seed]
         if not args.managed:
             command.append("--builtin-only")
+        else:
+            command.append("--skip-katana")
         for path in ["/vulnerabilities/csrf", "/vulnerabilities/exec", "/vulnerabilities/brute"]:
             command.extend(["--exclude", base + path])
         command.append(base + "/")
-        completed = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
+        completed = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=210)
         # Check first, then print, so a regression cannot echo the active cookie.
         session_values = [c.value for c in jar if c.name == "PHPSESSID"]
         assert session_values, "PHPSESSID missing"

@@ -66,6 +66,9 @@ func (e *Engine) headerNames(raw string) []string {
 	for name := range e.options.Headers {
 		names = append(names, name)
 	}
+	if e.options.Cookies != nil {
+		names = append(names, "Cookie")
+	}
 	sort.Strings(names)
 	return names
 }
@@ -165,7 +168,7 @@ func (e *Engine) SanitizeResult(r *model.Result) {
 	for i := range r.Findings {
 		p := &r.Findings[i]
 		// Rebuild authenticated tool PoCs before scrubbing the finding URL.
-		if len(e.headerNames(p.URL)) > 0 {
+		if len(e.headerNames(p.URL)) > 0 && !strings.Contains(p.PoC, "--request POST") {
 			p.PoC = e.CurlPoC(p.URL)
 		}
 		p.Title = e.Scrub(p.Title)

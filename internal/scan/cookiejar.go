@@ -2,6 +2,7 @@ package scan
 
 import (
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -48,9 +49,12 @@ func ParseCookies(data []byte) (*SessionCookies, error) {
 			return bad()
 		}
 		suffix, _ := publicsuffix.PublicSuffix(host)
-		if suffix == host && host != "localhost" {
+		if suffix == host && host != "localhost" && net.ParseIP(host) == nil {
 			return bad()
 		}
+		if f[4] == "" {
+			f[4] = "0"
+		} // MozillaCookieJar represents session expiry as an empty field.
 		expires, err := strconv.ParseInt(f[4], 10, 64)
 		if err != nil || expires < 0 {
 			return bad()

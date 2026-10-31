@@ -11,7 +11,7 @@ import (
 )
 
 func TestImportedCookieScopeEvidenceAndPoC(t *testing.T) {
-	jar, err := ParseCookies([]byte("example.com\tFALSE\t/private\tFALSE\t0\tsid\tlong-cookie-canary\n"))
+	jar, err := ParseCookies([]byte("example.com\tFALSE\t/private\tFALSE\t\tsid\tlong-cookie-canary\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,5 +103,16 @@ func TestSitemapBoundaries(t *testing.T) {
 		if _, _, err := sitemapLocations([]byte(body)); err == nil {
 			t.Fatal("invalid XML accepted")
 		}
+	}
+}
+
+func TestNetscapeLoopbackCookie(t *testing.T) {
+	jar, err := ParseCookies([]byte("127.0.0.1\tFALSE\t/\tFALSE\t\tsid\tloopback-fixture\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse("http://127.0.0.1:38102/")
+	if len(jar.Cookies(u)) != 1 {
+		t.Fatal("loopback cookie omitted")
 	}
 }

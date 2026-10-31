@@ -153,6 +153,11 @@ func (f *fetcher) tool(ctx context.Context, raw string) (response, error) {
 }
 
 func (f *fetcher) do(ctx context.Context, raw, stage string) (response, error) {
+	return f.request(ctx, RequestSpec{URL: raw, Method: "GET"}, stage)
+}
+
+func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (response, error) {
+	raw := spec.URL
 	if ok, reason := f.policy.Allows(raw); !ok {
 		return response{}, fmt.Errorf("scope blocked: %s", reason)
 	}
@@ -174,6 +179,10 @@ func (f *fetcher) do(ctx context.Context, raw, stage string) (response, error) {
 			limit := f.maxRequests
 			if stage != stageVerify {
 				limit -= f.reserved
+			}
+			if stage == stageTool && f.stages[stageTool] >= max(1, f.maxRequests/3) {
+				f.mu.Unlock()
+				return response{}, errReservedBudget
 			}
 			if f.requests >= limit {
 				exhausted := f.requests >= f.maxRequests
@@ -201,9 +210,12 @@ func (f *fetcher) do(ctx context.Context, raw, stage string) (response, error) {
 			f.mu.Unlock()
 			break
 		}
-		req, e := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+		req, e := http.NewRequestWithContext(ctx, spec.Method, raw, strings.NewReader(spec.Body))
 		if e != nil {
 			return response{}, e
+		}
+		for k, vs := range spec.Headers {
+			req.Header[k] = append([]string(nil), vs...)
 		}
 		req.Header.Set("User-Agent", "Anubis/0.2 (+authorized-assessment)")
 		if f.headerOrigins[origin(raw)] && f.cookies != nil {
@@ -222,7 +234,7 @@ func (f *fetcher) do(ctx context.Context, raw, stage string) (response, error) {
 			if ctx.Err() != nil {
 				return response{}, ctx.Err()
 			}
-			if attempt == 2 {
+			if spec.Method != "GET" || attempt == 2 {
 				return response{}, e
 			}
 			if e = pause(ctx, time.Duration(1<<attempt)*time.Second); e != nil {
@@ -240,7 +252,7 @@ func (f *fetcher) do(ctx context.Context, raw, stage string) (response, error) {
 			body = body[:maxBody]
 		}
 		if r.StatusCode == 429 || r.StatusCode == 503 {
-			if attempt == 2 {
+			if spec.Method != "GET" || attempt == 2 {
 				return response{}, fmt.Errorf("HTTP %d after bounded retries", r.StatusCode)
 			}
 			delay := time.Duration(1<<attempt) * time.Second

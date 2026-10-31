@@ -69,7 +69,7 @@ func (m Manager) installSemgrep(ctx context.Context) (Lock, error) {
 	if e != nil {
 		return Lock{}, fmt.Errorf("Semgrep install: %v: %s", e, r.Stderr)
 	}
-	launcher := []byte("#!/bin/sh\nexec " + redact.Shell(venvPython) + " -m semgrep \"$@\"\n")
+	launcher := []byte("#!/bin/sh\nexec " + redact.Shell(venvPython) + " " + redact.Shell(filepath.Join(dir, "venv", "bin", "semgrep")) + " \"$@\"\n")
 	file := filepath.Join(dir, "semgrep")
 	if e = os.WriteFile(file, launcher, 0700); e != nil {
 		return Lock{}, e

@@ -146,6 +146,27 @@ built-in checks run. The summary prints `Requests by stage: crawl=… verify=…
 
 ## Authenticated requests
 
+Explicit form requests can be supplied using `--request-file private/requests.json`:
+
+```json
+[
+  {"url":"http://127.0.0.1:38107/blind-sqli","method":"POST",
+   "headers":{"Content-Type":["application/x-www-form-urlencoded"]},
+   "body":"username=labuser"}
+]
+```
+
+These requests require normal target scope and route policy. POST requests are
+not automatically retried after network/rate errors. Urlencoded fields receive
+bounded HTML-reflection probes; results remain potential. `--post-form URL`
+authorizes automatic submission of one exact discovered POST form action, once;
+forms containing credentials/tokens remain manual. This is not general login
+bypass or CSRF verification. Request files can contain secrets: keep them private.
+
+`--skip-katana` skips external crawling for targeted verification runs. Dalfox
+now receives built-in reflection candidates rather than every query URL. Tool
+traffic has a quota inside the total request budget to leave room for crawling.
+
 Netscape cookie snapshots can be imported with `--cookies-file private/cookies.txt`
 or the input-only alias `--cookie-jar`. Cookies obey domain/path/Secure/expiry
 and the explicit target-origin boundary. Import does not write the source file,

@@ -30,6 +30,10 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	var includes, excludes values
 	robots := fs.Bool("robots", false, "discover scoped robots.txt paths")
 	sitemap := fs.Bool("sitemap", false, "discover scoped sitemap.xml entries")
+	requestFile := fs.String("request-file", "", "private JSON array of explicitly authorized GET/POST requests")
+	var postForms values
+	fs.Var(&postForms, "post-form", "authorize one exact POST form action URL; repeatable; credential forms remain manual")
+	skipKatana := fs.Bool("skip-katana", false, "skip external crawl; preserve budget for candidate verifiers")
 	var initialSeeds values
 	cookiesFile := fs.String("cookies-file", "", "import Netscape cookie file; runtime only")
 	fs.StringVar(cookiesFile, "cookie-jar", "", "alias for --cookies-file (input only)")
@@ -55,6 +59,19 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		return err
 	}
 	includes = append(includes, fs.Args()...)
+	var specs []scan.RequestSpec
+	if *requestFile != "" {
+		data, err := os.ReadFile(*requestFile)
+		if err != nil {
+			return err
+		}
+		if err = json.Unmarshal(data, &specs); err != nil {
+			return fmt.Errorf("invalid request JSON")
+		}
+		if len(specs) > 50 {
+			return fmt.Errorf("request file exceeds 50 requests")
+		}
+	}
 	var cookies *scan.SessionCookies
 	if *cookiesFile != "" {
 		data, err := os.ReadFile(*cookiesFile)
@@ -116,7 +133,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	ctx, cancel := context.WithTimeout(ctx, *duration)
 	defer cancel()
-	opts := scan.Options{Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	opts := scan.Options{PostForms: postForms, Requests: specs, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err
@@ -226,7 +243,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		} else {
 			defer gateway.Close()
 			network = adapters.NetworkOptions{Manager: m, Proxy: gateway.URL, CAFile: gateway.CAFile, Scratch: filepath.Join(paths.Artifacts, e.ID()), Threads: *threads, Rate: *rate, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub}
-			if _, _, err = m.Snapshot("katana"); err == nil {
+			if _, _, err = m.Snapshot("katana"); err == nil && !*skipKatana {
 				discovered, crawlErr := network.Katana(ctx, seeds)
 				e.AddSeeds(discovered)
 				if crawlErr != nil {
@@ -234,7 +251,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 					fmt.Fprintln(errOut, message)
 					issues = append(issues, model.Issue{Stage: "katana", Reason: message})
 				}
-			} else {
+			} else if !*skipKatana {
 				issues = append(issues, model.Issue{Stage: "katana", Reason: "managed Katana unavailable"})
 			}
 		}
@@ -255,7 +272,19 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				case "nuclei":
 					findings, runErr = network.Nuclei(ctx, targets)
 				case "dalfox":
-					findings, runErr = network.Dalfox(ctx, targets)
+					candidates := []string{}
+					seen := map[string]bool{}
+					for _, candidate := range result.Findings {
+						if candidate.Status == "potential" && strings.Contains(candidate.Title, "reflection") && !seen[candidate.URL] {
+							candidates = append(candidates, candidate.URL)
+							seen[candidate.URL] = true
+						}
+					}
+					if len(candidates) > 10 {
+						candidates = candidates[:10]
+						issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 10"})
+					}
+					findings, runErr = network.Dalfox(ctx, candidates)
 				}
 				result.Findings = append(result.Findings, findings...)
 				if runErr != nil {

@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Local Docker curriculum. Fixture login is outside the scanner; no DB reset.
+Artifacts stay in ignored anubis-data. This is coverage measurement, not accuracy.
+"""
+import http.cookiejar
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+
+ROOT = Path(__file__).resolve().parent.parent
+
+def main():
+    home = ROOT / 'anubis-data' / 'training' / time.strftime('%Y%m%dT%H%M%S-curriculum')
+    home.mkdir(parents=True, mode=0o700)
+    cases = [
+        ('juice-shop',38101,'/',None,'/rest/products/search?q=anubis'),
+        ('dvwa',38102,'/','dvwa','/vulnerabilities/xss_r/?name=anubis'),
+        ('vulnerableapp',38103,'/VulnerableApp/',None,'/VulnerableApp/sitemap.xml'),
+        ('webgoat',38104,'/WebGoat/','webgoat','/WebGoat/start.mvc'),
+        ('webwolf',38105,'/WebWolf/','webwolf','/WebWolf/home'),
+        ('bwapp',38106,'/','bwapp','/xss_get.php?firstname=anubis&lastname=probe&form=submit'),
+        ('vulnnodeapp',38107,'/','node','/error-based-sqli?id=1')]
+    summary=[]
+    for name,port,path,login,seed in cases:
+        if os.environ.get('ANUBIS_TRAIN_ONLY') and name!=os.environ['ANUBIS_TRAIN_ONLY']: continue
+        base=f'http://127.0.0.1:{port}'
+        jar=http.cookiejar.MozillaCookieJar()
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPCookieProcessor(jar))
+        with tempfile.TemporaryDirectory(prefix='anubis-training-session-') as temporary:
+            temp=Path(temporary)
+            if login:
+                if login=='dvwa':
+                    with opener.open(base+'/login.php',timeout=10) as r: body=r.read().decode()
+                    token=re.search(r"name=['\"]user_token['\"]\s+value=['\"]([^'\"]+)",body).group(1)
+                    form={'username':'admin','password':os.environ.get('DVWA_LAB_PASSWORD','password'),'Login':'Login','user_token':token};route='/login.php'
+                elif login in ('webgoat','webwolf'):
+                    ctx='WebGoat' if login=='webgoat' else 'WebWolf'
+                    form={'username':'admin-webgoat','password':os.environ.get('WEBGOAT_LAB_PASSWORD','password')};route='/'+ctx+'/login'
+                elif login=='bwapp':
+                    form={'login':'bee','password':'bug','security_level':'0','form':'submit'};route='/login.php'
+                else:
+                    form={'username':'fixture@example.invalid','password':'labpass'};route='/?default=English'
+                with opener.open(base+route,data=urllib.parse.urlencode(form).encode(),timeout=10) as r:
+                    body=r.read().decode()
+                    if login=='node': assert 'Anubis Local Fixture' in body, 'Node login failed'
+                    elif login=='bwapp': assert '/portal.php' in r.url, 'bWAPP login failed'
+                    elif login in ('webgoat','webwolf'):assert '/login' not in r.url, 'WebGoat/Wolf login failed'
+                    else: assert '/login.php' not in r.url, 'DVWA login failed'
+                if login=='dvwa':
+                    marker='anubis-control<b>probe</b>'
+                    for level in ['low','high','impossible']:
+                        cookie_header='; '.join(c.name+'='+c.value for c in jar if c.name!='security')+'; security='+level
+                        values={'name':marker}
+                        if level=='impossible':
+                            with opener.open(urllib.request.Request(base+'/vulnerabilities/xss_r/',headers={'Cookie':cookie_header}),timeout=10) as response:html=response.read().decode()
+                            token=re.search(r"name=['\"]user_token['\"]\s+value=['\"]([^'\"]+)",html).group(1)
+                            values['user_token']=token
+                        url=base+'/vulnerabilities/xss_r/?'+urllib.parse.urlencode(values)
+                        with opener.open(urllib.request.Request(url,headers={'Cookie':cookie_header}),timeout=10) as response:html=response.read().decode()
+                        if level=='impossible':assert marker not in html and 'anubis-control&lt;b&gt;probe&lt;/b&gt;' in html,'fresh-token escaped control failed'
+                        else:assert marker in html,'raw reflection control failed'
+                cookie=temp/'cookies.txt';jar.save(str(cookie),ignore_discard=True);os.chmod(cookie,0o600)
+                if login=='dvwa':
+                    with cookie.open('a') as f:f.write('127.0.0.1\tFALSE\t/\tFALSE\t0\tsecurity\t'+os.environ.get('ANUBIS_DVWA_SECURITY','low')+'\n')
+            command=[str(ROOT/'bin/anubis'),'--home',str(home/name),'scan','--builtin-only','--no-update','--allow-private','--robots','--sitemap','--threads','2','--rate','10','--max-pages','60','--depth','3','--max-requests','500','--duration','90s']
+            if login:command+=['--cookies-file',str(cookie)]
+            if seed:command+=['--seed',base+seed]
+            if login=='node':
+                requests=temp/'requests.json'
+                requests.write_text(json.dumps([{'url':base+'/blind-sqli','method':'POST','headers':{'Content-Type':['application/x-www-form-urlencoded']},'body':'username=labuser'}]))
+                command+=['--request-file',str(requests)]
+            if login=='dvwa':
+                for endpoint in ['/vulnerabilities/csrf','/vulnerabilities/exec','/vulnerabilities/brute']:
+                    command+=['--exclude',base+endpoint]
+            command+=[base+path]
+            run=subprocess.run(command,cwd=ROOT,capture_output=True,text=True,timeout=110)
+            secrets=[c.value for c in jar if len(c.value)>=6]
+            assert not any(s in run.stdout+run.stderr for s in secrets),'credential in CLI output'
+            files=list((home/name/'artifacts').glob('*/result.json'))
+            assert files and run.returncode==0,name+' scan failed: '+run.stdout+run.stderr
+            result=json.loads(files[0].read_text())
+            for file in (home/name).rglob('*'):
+                if file.is_file() and 'toolchain' not in file.parts:
+                    assert not any(s.encode() in file.read_bytes() for s in secrets),'credential persisted'
+            row={'service':name,'session':'fixture' if login else 'anonymous','scan_id':result['id'],'requests':result['requests'],'endpoints':len(result['endpoints']),'surfaces':len(result.get('surfaces',[])),'status':result['status'],'verdicts':{},'issue_stages':{}}
+            for f in result['findings']:row['verdicts'][f['status']]=row['verdicts'].get(f['status'],0)+1
+            for issue in result['issues']:row['issue_stages'][issue['stage']]=row['issue_stages'].get(issue['stage'],0)+1
+            if seed:row['seed_reached']=any(seed.split('?')[0] in e['url'] and e['status_code']==200 for e in result['endpoints'])
+            if login=='dvwa':
+                row['reflection_candidates']=sum(f['status']=='potential' and f.get('parameter')=='name' and '/xss_r/' in f['url'] for f in result['findings'])
+                row['security_level']=os.environ.get('ANUBIS_DVWA_SECURITY','low')
+                if row['security_level']=='impossible':row['control_verdict']='inconclusive: token workflow not refreshed; not a detector true negative'
+                if row['security_level']=='impossible':assert row['reflection_candidates']==0,'encoded negative control produced reflection candidate'
+                else:assert row['reflection_candidates']>0,'DVWA reflection positive control missed'
+            summary.append(row);print(json.dumps(row),flush=True)
+            (home/'summary.json').write_text(json.dumps(summary,indent=2))
+    print('Evidence:',home/'summary.json',flush=True)
+
+if __name__=='__main__':main()

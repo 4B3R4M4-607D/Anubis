@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -109,12 +110,29 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "absolute proxy URL required", 400)
 		return
 	}
-	if r.Method != "GET" || !safeRoute(u) {
+	allowedPOST := false
+	for _, action := range g.engine.options.PostForms {
+		if raw == action {
+			allowedPOST = true
+		}
+	}
+	if (r.Method != "GET" && !(r.Method == "POST" && allowedPOST)) || !safeRoute(u) {
 		g.issue(raw, "method/side-effect policy denied")
 		http.Error(w, "method/side-effect policy denied", 403)
 		return
 	}
-	res, err := g.engine.http.tool(r.Context(), raw)
+	body, err := io.ReadAll(io.LimitReader(r.Body, 65537))
+	if err != nil || len(body) > 65536 {
+		http.Error(w, "body limit exceeded", 413)
+		return
+	}
+	headers := http.Header{}
+	for _, name := range []string{"Content-Type", "Origin", "Referer", "Accept"} {
+		if value := r.Header.Get(name); value != "" {
+			headers.Set(name, value)
+		}
+	}
+	res, err := g.engine.http.request(r.Context(), RequestSpec{URL: raw, Method: r.Method, Headers: headers, Body: string(body)}, stageTool)
 	if err != nil {
 		g.issue(raw, err.Error())
 		http.Error(w, "Anubis gateway: request denied or upstream failure", 502)

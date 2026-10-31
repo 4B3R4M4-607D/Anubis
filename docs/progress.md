@@ -1,5 +1,14 @@
 # Current progress
 
+Current continuation adds explicit POST RequestSpec/replay, bounded form-body
+reflection probes, exact-action POST form opt-in, corresponding gateway forwarding,
+stronger disclosure controls, tool quota, candidate-driven Dalfox, and a repaired
+Semgrep launcher (1.183.0 installed and managed scan exercised). Cookie import now
+accepts Mozilla session expiry and loopback domains. `scripts/train-seven.py`
+logs into DVWA/bWAPP/Node/WebGoat/WebWolf outside the engine and checks artifacts
+for session leakage. It also exercises the scoped VulnerableApp sitemap, including
+its misleading content type. See `training-continuation.md` for results and limits.
+
 Latest implementation: [execution-20261031.md](execution-20261031.md) records
 Netscape cookie import, robots/sitemap discovery, counter fixes, and a measured
 seven-service baseline. The remainder of the post-Hermes plan is still pending.
