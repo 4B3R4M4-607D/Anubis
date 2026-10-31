@@ -209,11 +209,24 @@ An explicit request can ask for a path traversal canary comparison:
     "payload":"../../../../etc/os-release","marker":"PRETTY_NAME="}}]
 ```
 
-Only the operator-provided payload and marker are used. The marker must be unique
-to the expected file and is never copied into evidence. An absent baseline marker
-and two matching probe responses create a **potential** finding; the operator
-must confirm file sensitivity and impact. Use canary files in labs. No generic
-file wordlist or automatic path guessing runs against targets.
+The request can supply one explicit payload or use a pinned wordlist with an
+explicit substring filter and candidate maximum:
+
+```json
+{"url":"http://127.0.0.1:38107/arbitrary-file-retrieval?filename=DosAndDonts.txt",
+ "method":"GET",
+ "path_traversal":{"parameter":"filename","wordlist":"lfi-path-test",
+   "candidate_contains":"etc/passwd","max_candidates":12,"marker":"root:x:0:0"}}
+```
+
+The list must already be installed and hash-verified under the scan's Anubis data
+home. Candidate order follows the pinned list; encoded/evasion entries are skipped.
+Each candidate is tried at most twice and the first reproduced marker stops the
+list. Global rate and request budgets still apply. Coverage records include list
+hash, selected/tried/untried, filtered and limit counts. Markers and response
+contents are never copied into evidence. Findings remain **potential** for operator
+review. This example is for the local lab; operators must select an authorized
+endpoint, parameter, candidate filter, and non-sensitive canary marker.
 
 A selected request can refresh a form nonce with `token_source_url` and
 `token_field`. Before each baseline/probe the engine fetches that same-origin,

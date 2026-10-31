@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -79,11 +80,19 @@ def main():
                 workflow.write_text(json.dumps([{'name':'nonce-sequence','steps':[{'request':{'url':base+'/vulnerabilities/xss_r/','method':'GET'},'expected_status':200,'extract':{'nonce':'input:user_token'}},{'request':{'url':base+'/vulnerabilities/xss_r/?name=workflow-proof&user_token={{nonce}}','method':'GET'},'expected_status':200,'contains':'Hello workflow-proof'}]}]))
                 command+=['--workflow-file',str(workflow)]
             if login=='node':
+                # Use the already verified pinned list, copied into this scan's
+                # private data home so training can run offline and reproducibly.
+                wordlist_home=home/name/'wordlists';wordlist_home.mkdir(parents=True,exist_ok=True)
+                for wordlist_file in ['lfi-path-test.txt','SecLists-LICENSE.txt']:
+                    source=ROOT/'anubis-data'/'wordlists'/wordlist_file
+                    assert source.is_file(), 'install the curated wordlist before curriculum training'
+                    shutil.copyfile(source,wordlist_home/wordlist_file)
+                    os.chmod(wordlist_home/wordlist_file,0o600)
                 requests=temp/'requests.json'
                 requests.write_text(json.dumps([
                     {'url':base+'/blind-sqli','method':'POST','headers':{'Content-Type':['application/x-www-form-urlencoded']},'body':'username=labuser'},
                     {'url':base+'/arbitrary-file-retrieval?filename=DosAndDonts.txt','method':'GET',
-                     'path_traversal':{'parameter':'filename','payload':'../../../../etc/os-release','marker':'PRETTY_NAME='}}
+                     'path_traversal':{'parameter':'filename','wordlist':'lfi-path-test','candidate_contains':'etc/passwd','max_candidates':12,'marker':'root:x:0:0'}}
                 ]))
                 command+=['--request-file',str(requests)]
             if login=='dvwa':
@@ -93,17 +102,24 @@ def main():
             run=subprocess.run(command,cwd=ROOT,capture_output=True,text=True,timeout=110)
             secrets=[c.value for c in jar if len(c.value)>=6]
             assert not any(s in run.stdout+run.stderr for s in secrets),'credential in CLI output'
+            if login=='node':
+                assert 'Wordlist lfi-path-test sha256=' in run.stdout, 'CLI did not print wordlist coverage'
+                assert 'root:x:0:0' not in run.stdout+run.stderr, 'canary marker leaked to CLI output'
             files=list((home/name/'artifacts').glob('*/result.json'))
             assert files and run.returncode==0,name+' scan failed: '+run.stdout+run.stderr
             result=json.loads(files[0].read_text())
             for file in (home/name).rglob('*'):
                 if file.is_file() and 'toolchain' not in file.parts:
                     assert not any(s.encode() in file.read_bytes() for s in secrets),'credential persisted'
+                    if login=='node':assert b'root:x:0:0' not in file.read_bytes(),'canary marker persisted'
             row={'service':name,'session':'fixture' if login else 'anonymous','scan_id':result['id'],'requests':result['requests'],'endpoints':len(result['endpoints']),'surfaces':len(result.get('surfaces',[])),'status':result['status'],'verdicts':{},'issue_stages':{}}
+            row['wordlist_runs']=result.get('wordlist_runs',[])
             for f in result['findings']:row['verdicts'][f['status']]=row['verdicts'].get(f['status'],0)+1
             if login=='node':
                 row['path_traversal_candidates']=[f['title'] for f in result['findings'] if f['title']=='Path traversal canary retrieved']
                 assert row['path_traversal_candidates'], 'explicit lab canary traversal was not detected'
+                assert len(row['wordlist_runs'])==1 and row['wordlist_runs'][0]['sha256']=='aa19c81e1048550749dadc4b6fee70816be9e33a84587eb5e9eea5d95b1a40e8', 'pinned SecLists provenance missing'
+                assert row['wordlist_runs'][0]['selected']<=12 and row['wordlist_runs'][0]['tried']<=12 and row['wordlist_runs'][0]['matches']==1, 'wordlist budget/accounting invalid'
             for issue in result['issues']:row['issue_stages'][issue['stage']]=row['issue_stages'].get(issue['stage'],0)+1
             if seed:row['seed_reached']=any(seed.split('?')[0] in e['url'] and e['status_code']==200 for e in result['endpoints'])
             if login=='dvwa':

@@ -647,8 +647,57 @@ fixture untuk pinned path/install/hash dan mendeteksi tamper. Uji CLI terhadap
 upstream lulus: install, list menampilkan verified, lalu verify; file 22,238 byte
 mode `0600`. Data tinggal di `anubis-data/wordlists/` yang di-ignore Git.
 
-Batas: engine belum mengonsumsi list untuk request. Integrasi berikutnya harus
-memerlukan endpoint/parameter eksplisit, batas kandidat/request/rate/deadline,
-candidate accounting, dan verifier plus kontrol positif/patched sebelum traffic
-list diaktifkan. `wordlists update` tidak mengubah commit; maintainer harus review
-konten, provenance dan hash sebelum memperbarui manifest.
+Batas pada checkpoint ini: manager belum terhubung ke scan. `wordlists update` tidak
+mengubah commit; maintainer harus review konten, provenance dan hash sebelum
+memperbarui manifest.
+
+### Lanjutan: integrasi list ke verifier VulnNodeApp
+
+`path_traversal` pada request-file kini menerima `wordlist`, `candidate_contains`,
+`max_candidates` wajib (1..25), dan marker operator. Satu payload manual lama tetap
+didukung. Manager memverifikasi file/notice pinned, mengurutkan sesuai upstream,
+mendedup, melewatkan kandidat encoded/obfuscated, menerapkan filter substring dan
+limit. Candidate positif yang marker-nya absent dari baseline diminta ulang sekali;
+marker konsisten membuat finding `potential` dan menghentikan list. Tidak membaca
+atau menyimpan isi file. Coverage `wordlist_runs` menyimpan SHA-256, input, duplikat,
+filtered, selected, limited, tried, untried, matches dan stop reason; report CLI
+menampilkan hitungan tanpa payload/marker.
+
+Uji manager tambahan: HTTP 503, hash mismatch dan context cancellation tidak
+mengganti list terpasang yang valid; kandidat dipilih deterministik, dide-duplicate,
+difilter, dan dibatasi. Request validation menolak selector tanpa filter, limit >25,
+serta campuran payload manual dan wordlist. Summary report diuji agar hanya hitungan
+terlihat.
+
+Curriculum penuh pada saat manager integration pertama: `20261101T014919-curriculum`.
+Detail hasil terbaru setelah test/fairness fix ada di bawah.
+
+### Lanjutan: list-driven canary verification
+
+Request-file dapat memilih `wordlist`, `candidate_contains` dan `max_candidates`
+untuk `path_traversal`. Engine mensyaratkan parameter serta marker eksplisit; jumlah
+kandidat dibatasi 1..25. Daftar harus terinstal dan lolos hash/permission check di
+data home scan. Parser mempertahankan urutan upstream, dedup exact, dan menyaring
+candidate encoded/obfuscated. Verifier mengirim kandidat satu kali; jika marker
+muncul dan tidak ada pada baseline, ia mengirim request identik sekali lagi. Jika
+marker terulang pada status yang sama, ia mengeluarkan `potential`, menyimpan PoC
+curl, menghentikan daftar, dan tidak menyimpan marker atau isi file. Parameter itu
+dikecualikan dari generic reflection/SQLi probing untuk menghindari duplikasi.
+
+`model.WordlistRun` merekam hash, input, deduplicated, filtered, selected, limited,
+tried, untried, matches, budget stop dan alasan berhenti. Report summary menampilkan
+semua hitungan. Uji unit mencakup order/repeat/stop setelah match, patched negative,
+request-budget exhaustion, selector bounds, ringkasan tanpa canary marker, kandidat
+dedup/filter/limit, serta failed refresh/cancellation/hash mismatch tidak menghapus
+list valid.
+
+Full curriculum tujuh app setelah integrasi: artifact ignored
+`anubis-data/training/20261101T015543-curriculum/`; semua seed tercapai dan semua
+scan partial. VulnNodeApp `529ee66d0526e8ab63bf6aaf`: 258 requests; 569 input entries,
+553 filtered, 12 selected, 4 capped, 4 tried, 8 untried, 1 marker reproduction.
+Terdapat 2 verified SQLi, 2 potential (salah satunya canary path traversal), dan 58
+observations. Training harness memastikan marker tidak muncul di stdout, result,
+report atau SQLite. Benchmark 63/63.
+
+Validasi final setelah fixture patched: `make build check` lengkap dan race suite
+lulus; benchmark 63/63. Belum ada scan target eksternal.

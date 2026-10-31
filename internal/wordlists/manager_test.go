@@ -46,3 +46,77 @@ func TestPinnedInstallVerifyAndRejectModifiedContent(t *testing.T) {
 		t.Fatal("tampered list passed verification")
 	}
 }
+
+func TestCandidateSelectionIsFilteredDeduplicatedAndBounded(t *testing.T) {
+	content := []byte("../etc/passwd\n../../etc/passwd\n../etc/passwd\n/etc/shadow\n../etc/passwd%00\n")
+	digest := sha256.Sum256(content)
+	entry := Entry{ID: "fixture-lfi", Commit: "deadbeef", Path: "Fuzzing/LFI/test.txt", SHA256: hex.EncodeToString(digest[:]), Bytes: int64(len(content))}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(content) }))
+	defer server.Close()
+	m := Manager{Dir: filepath.Join(t.TempDir(), "wordlists"), Client: server.Client(), entries: []Entry{entry}, baseURL: server.URL}
+	if err := m.Install(context.Background(), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	selected, input, deduplicated, filtered, limited, gotHash, err := m.Candidates(entry.ID, "passwd", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(selected) != 1 || selected[0] != "../etc/passwd" || input != 5 || deduplicated != 1 || filtered != 2 || limited != 1 || gotHash != entry.SHA256 {
+		t.Fatalf("unexpected candidate accounting: selected=%q input=%d deduplicated=%d filtered=%d limited=%d hash=%s", selected, input, deduplicated, filtered, limited, gotHash)
+	}
+}
+
+func TestFailedRefreshPreservesPreviousVerifiedList(t *testing.T) {
+	good := []byte("../etc/passwd\n")
+	digest := sha256.Sum256(good)
+	entry := Entry{ID: "fixture-lfi", Commit: "deadbeef", Path: "Fuzzing/LFI/test.txt", SHA256: hex.EncodeToString(digest[:]), Bytes: int64(len(good))}
+	status, payload := http.StatusOK, good
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		if status == http.StatusOK {
+			_, _ = w.Write(payload)
+		}
+	}))
+	defer server.Close()
+	m := Manager{Dir: filepath.Join(t.TempDir(), "wordlists"), Client: server.Client(), entries: []Entry{entry}, baseURL: server.URL}
+	if err := m.Install(context.Background(), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	status = http.StatusServiceUnavailable
+	if err := m.Install(context.Background(), entry.ID); err == nil {
+		t.Fatal("HTTP error refresh unexpectedly succeeded")
+	}
+	got, err := os.ReadFile(m.path(entry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(good) {
+		t.Fatalf("failed update replaced last good list: %q", got)
+	}
+	status, payload = http.StatusOK, []byte("../etc/shadow\n")
+	if len(payload) != len(good) {
+		t.Fatal("test fixture must have equal payload lengths")
+	}
+	if err := m.Install(context.Background(), entry.ID); err == nil {
+		t.Fatal("wrong-hash refresh unexpectedly succeeded")
+	}
+	got, err = os.ReadFile(m.path(entry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(good) {
+		t.Fatalf("hash failure replaced last good list: %q", got)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := m.Install(ctx, entry.ID); err == nil {
+		t.Fatal("cancelled refresh unexpectedly succeeded")
+	}
+	got, err = os.ReadFile(m.path(entry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(good) {
+		t.Fatalf("cancelled refresh replaced last good list: %q", got)
+	}
+}

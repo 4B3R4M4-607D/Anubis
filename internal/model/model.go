@@ -56,6 +56,7 @@ type Result struct {
 	Visited            []string         `json:"visited_get_urls,omitempty"`
 	Workflow           []WorkflowRecord `json:"workflow_steps,omitempty"`
 	Evidence           []EvidenceRecord `json:"evidence_records,omitempty"`
+	WordlistRuns       []WordlistRun    `json:"wordlist_runs,omitempty"`
 	Correlations       []Correlation    `json:"correlations,omitempty"`
 	ID                 string           `json:"id"`
 	Status             string           `json:"status"`
@@ -75,6 +76,23 @@ type Result struct {
 	Toolchain       map[string]string `json:"toolchain"`
 	RequestHeaders  []string          `json:"request_headers,omitempty"` // Names only.
 	HeaderOrigins   []string          `json:"header_origins,omitempty"`
+}
+
+// WordlistRun records bounded use of a pinned candidate list, including entries
+// filtered out before any HTTP request is made.
+type WordlistRun struct {
+	ID            string `json:"id"`
+	SHA256        string `json:"sha256"`
+	InputEntries  int    `json:"input_entries"`
+	Deduplicated  int    `json:"deduplicated"`
+	Filtered      int    `json:"filtered"`
+	Selected      int    `json:"selected"`
+	Limited       int    `json:"limited"`
+	Tried         int    `json:"tried"`
+	Untried       int    `json:"untried"`
+	Matches       int    `json:"matches"`
+	BudgetLimited bool   `json:"budget_limited,omitempty"`
+	StopReason    string `json:"stop_reason,omitempty"`
 }
 
 type PendingRequest struct {

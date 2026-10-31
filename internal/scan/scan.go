@@ -31,6 +31,8 @@ type Options struct {
 	Workflows                                      []WorkflowSpec
 	PostForms                                      []string
 	Requests                                       []RequestSpec
+	WordlistsDir                                   string
+	WordlistSource                                 WordlistCandidateSource
 	Robots, Sitemap                                bool
 	Cookies                                        *SessionCookies
 	Include, Exclude                               []string

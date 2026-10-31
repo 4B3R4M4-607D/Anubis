@@ -73,6 +73,10 @@ func Summary(w io.Writer, r model.Result) {
 		}
 		fmt.Fprintf(w, "Requests by tool: %s\n", strings.Join(parts, " "))
 	}
+	for _, run := range r.WordlistRuns {
+		fmt.Fprintf(w, "Wordlist %s sha256=%s: entries=%d deduplicated=%d filtered=%d selected=%d tried=%d untried=%d matches=%d limited=%d stop=%s\n",
+			run.ID, run.SHA256, run.InputEntries, run.Deduplicated, run.Filtered, run.Selected, run.Tried, run.Untried, run.Matches, run.Limited, run.StopReason)
+	}
 	repeated := 0
 	for _, issue := range r.Issues {
 		if issue.Count > 1 {

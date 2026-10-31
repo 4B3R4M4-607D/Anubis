@@ -2,13 +2,14 @@
 
 Mulai dari [TODO developer berikutnya](developer-todo.md): urutan takeover,
 baseline commands, prioritas implementasi, kriteria selesai dan checklist sebelum
-serah terima. Baseline kode terakhir: `05d7dec`. Dokumen ini melengkapi TODO dengan
-konteks lingkungan dan batas desain.
+serah terima. Source checkpoint terbaru tercatat di [checkpoints](checkpoints.md).
+Dokumen ini melengkapi TODO dengan konteks lingkungan dan batas desain.
 
 Current continuation (2026-11-01):
-[hermes.md](hermes.md) is the latest session log: built-in error-based SQL injection
-verifier, additional disclosure probes, workflow/form hardening, the six-service
-curriculum rerun and the InstaDeep integration check.
+[hermes.md](hermes.md) is the latest session log: list-driven, hash-pinned SecLists
+LFI canary verifier, coverage accounting, patched/budget controls, and a full
+seven-app curriculum. The earlier SQL injection verifier, disclosure probes,
+workflow/form hardening and InstaDeep integration history remain in that log.
 [lab-coverage-matrix.md](lab-coverage-matrix.md) records per-module expected versus
 observed behaviour, scan IDs and gaps; it supersedes the older aggregate tables for
 current detector claims.
@@ -23,6 +24,18 @@ Read this first, then [progress](progress.md), the latest session log
 the latest [checkpoint](checkpoints.md). The README is the operator entrypoint.
 Keep those documents synchronized when behavior changes. A completed development
 checkpoint is not a resumable scan.
+
+Latest tested feature: install one pinned SecLists LFI list with
+`wordlists install lfi-path-test`, then explicitly select it in a private request
+file using endpoint, parameter, `candidate_contains`, `max_candidates` (1..25), and
+an operator-provided marker. Read [README](../README.md) and the architecture section
+for the JSON contract. It never runs against crawler-discovered parameters. On the
+local VulnNodeApp fixture the marker repeated after four of twelve selected
+candidates; evidence stores only a potential finding and list/hash/candidate counts.
+The scan must remain partial when coverage issues exist. Next: list-run cancellation
+and fairness controls, followed by the other open [roadmap gates](progress.md).
+Do not run the external InstaDeep check until the full current program scope has been
+explicitly verified; the prior wildcard measurement is historical only.
 
 ## Product contract
 

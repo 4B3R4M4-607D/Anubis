@@ -167,3 +167,116 @@ func TestExplicitPathTraversalCanaryRequiresBaselineAndRepeat(t *testing.T) {
 		t.Fatalf("expected baseline + repeated canary evidence: calls=%d findings=%+v", calls, r.Findings)
 	}
 }
+
+func TestPathTraversalWordlistRequestRequiresExplicitBoundedSelector(t *testing.T) {
+	valid := RequestSpec{URL: "http://lab.example/read?filename=public", Method: "GET", PathTraversal: &PathTraversalSpec{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "etc/passwd", MaxCandidates: 12, Marker: "root:x:0:0"}}
+	if err := validateRequest(valid); err != nil {
+		t.Fatalf("valid explicit wordlist request rejected: %v", err)
+	}
+	cases := []PathTraversalSpec{
+		{Parameter: "filename", Wordlist: "lfi-path-test", Marker: "root:x:0:0", MaxCandidates: 12},
+		{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "etc/passwd", Marker: "root:x:0:0", MaxCandidates: 26},
+		{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "etc/passwd", Marker: "root:x:0:0", MaxCandidates: 2, Payload: "../etc/passwd"},
+	}
+	for _, p := range cases {
+		if err := validateRequest(RequestSpec{URL: valid.URL, Method: valid.Method, PathTraversal: &p}); err == nil {
+			t.Fatalf("invalid selector was accepted: %+v", p)
+		}
+	}
+}
+
+type fixtureWordlist struct{ candidates []string }
+
+func (f fixtureWordlist) Candidates(id, contains string, limit int) ([]string, int, int, int, int, string, error) {
+	selected := append([]string(nil), f.candidates...)
+	return selected, len(selected), 0, 0, 0, "fixture-sha256", nil
+}
+
+func TestWordlistTraversalConfirmsMarkerAndStopsInOrder(t *testing.T) {
+	const marker = "fixture-root-marker"
+	var sent []string
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 30,
+		WordlistSource: fixtureWordlist{candidates: []string{"../../candidate-one", "../../candidate-two", "../../etc/passwd", "../../candidate-four"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/read?filename=public.txt", Method: "GET", PathTraversal: &PathTraversalSpec{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "passwd", MaxCandidates: 4, Marker: marker}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			body := "ordinary"
+			if r.URL.Path == "/read" {
+				candidate := r.URL.Query().Get("filename")
+				if candidate != "public.txt" {
+					sent = append(sent, candidate)
+				}
+				if candidate == "../../etc/passwd" {
+					body = marker
+				}
+			}
+			return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/plain"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(sent) != 4 || sent[0] != "../../candidate-one" || sent[1] != "../../candidate-two" || sent[2] != "../../etc/passwd" || sent[3] != "../../etc/passwd" {
+		t.Fatalf("unexpected deterministic request order/repeat: %q", sent)
+	}
+	if len(r.WordlistRuns) != 1 {
+		t.Fatalf("wordlist accounting missing: %+v", r.WordlistRuns)
+	}
+	w := r.WordlistRuns[0]
+	if w.SHA256 != "fixture-sha256" || w.Selected != 4 || w.Tried != 3 || w.Untried != 1 || w.Matches != 1 || w.StopReason != "marker-reproduced" {
+		t.Fatalf("unexpected successful coverage: %+v", w)
+	}
+	found := false
+	for _, f := range r.Findings {
+		if f.Title == "Path traversal canary retrieved" {
+			found = f.Status == "potential" && !strings.Contains(f.Evidence, marker)
+		}
+	}
+	if !found {
+		t.Fatalf("canary finding missing or disclosed marker: %+v", r.Findings)
+	}
+}
+
+func TestWordlistTraversalReportsBudgetStopAndUntriedCandidates(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 4,
+		WordlistSource: fixtureWordlist{candidates: []string{"../../one", "../../two", "../../three", "../../four"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/read?filename=public.txt", Method: "GET", PathTraversal: &PathTraversalSpec{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "etc", MaxCandidates: 4, Marker: "fixture-marker"}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ordinary"))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(r.WordlistRuns) != 1 {
+		t.Fatalf("wordlist accounting missing: %+v", r.WordlistRuns)
+	}
+	w := r.WordlistRuns[0]
+	if w.Tried < 1 || w.Tried+w.Untried != w.Selected || !w.BudgetLimited || w.StopReason != "request-budget-exhausted" {
+		t.Fatalf("budget stop accounting incorrect: %+v issues=%+v", w, r.Issues)
+	}
+}
+
+func TestWordlistTraversalPatchedControlProducesNoFinding(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 30,
+		WordlistSource: fixtureWordlist{candidates: []string{"../../candidate-one", "../../candidate-two"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/read?filename=public.txt", Method: "GET", PathTraversal: &PathTraversalSpec{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "passwd", MaxCandidates: 2, Marker: "fixture-file-marker"}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("patched response"))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	for _, f := range r.Findings {
+		if f.Title == "Path traversal canary retrieved" {
+			t.Fatalf("patched control produced a finding: %+v", f)
+		}
+	}
+	if len(r.WordlistRuns) != 1 {
+		t.Fatalf("wordlist accounting missing: %+v", r.WordlistRuns)
+	}
+	w := r.WordlistRuns[0]
+	if w.Matches != 0 || w.Tried != 2 || w.Untried != 0 || w.StopReason != "candidate-list-exhausted" {
+		t.Fatalf("patched-control accounting incorrect: %+v", w)
+	}
+}

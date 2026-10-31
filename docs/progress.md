@@ -86,17 +86,22 @@ verified findings; the explicit OS metadata marker was detected. This proves the
 canary control only; impact review remains manual. Raw artifacts are ignored under
 `anubis-data/training/20261101T013126-curriculum/summary.json`.
 
-SecLists manager is implemented for one curated LFI list: pinned commit
-`00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, path, SHA-256, byte/line count,
-category, purpose and attribution. `wordlists list/install/update/verify` operates
-in `<ANUBIS_HOME>/wordlists`; install writes privately and atomically, verifies
-content before replacement, and stores the MIT notice. Unit tests cover pinned URL,
-install, verification and tamper detection. `make build check` passed, and actual
-upstream install/list/verify passed. The installed list is ignored user data. The
-scan engine does **not** consume it yet. Next is explicitly budgeted candidate-to-
-verifier integration with positive/control fixtures; no blind LFI list traffic is
-enabled. Details: [architecture](architecture.md#wordlist-and-payload-provenance)
-and [developer TODO](developer-todo.md).
+SecLists manager and its first scanner integration are implemented for one curated
+LFI list. Request-file selects endpoint, parameter, candidate substring, marker and
+1..25 candidate limit. The verifier reads only a pinned, installed, hash-checked
+list; it deduplicates in source order, skips encoded/obfuscated variants, repeats a
+marker-positive candidate once, then stops. The explicitly tested parameter is
+not sent through a second generic probe. Global scope/rate/request budgets apply.
+Result JSON and CLI/Markdown summaries record source hash and input/dedup/filter/
+selected/tried/untried/limited/match/stop counts without storing marker contents.
+Full seven-app curriculum `20261101T015543-curriculum` passed; VulnNodeApp scan
+`529ee66d0526e8ab63bf6aaf` tried 4 of 12 selected candidates, had 4 additional
+matching entries capped and 8 selected entries untried after reproducing one marker.
+The finding stayed potential; duplicate reflection candidate count dropped from 3
+to 2 when the tested parameter was skipped. Patched negative, deterministic-order,
+and budget-stop tests pass. `make build check`, race suite and 63-case corpus pass.
+See [architecture](architecture.md#wordlist-and-payload-provenance),
+[lab matrix](lab-coverage-matrix.md), and [TODO](developer-todo.md).
 
 ## Next work and acceptance gates
 
@@ -106,10 +111,10 @@ and [developer TODO](developer-todo.md).
    request correlation before claiming SSRF or blind-injection verification.
 3. Prove browser proxy containment and execution controls before enabling automatic
    browser XSS verification. Potential findings stay potential in the meantime.
-4. Integrate the installed SecLists list with explicit endpoint/parameter selection,
-   request budgets, candidate accounting, and deterministic canary verification;
-   current path traversal support remains explicit-canary only. Add nested JSON and
-   multipart support as separate request-format work.
+4. Add patched LFI negative control, explicit budget-stop/cancellation tests and
+   fairness across multiple list request specs; then review any additional SecLists
+   categories before expanding the curated manifest. Add nested JSON and multipart
+   support as separate request-format work.
 5. Measure fresh-host installation, libc/Python compatibility and resource use for
    release packaging. Managed install success here is not portability evidence.
 6. Design complete stage-artifact fingerprints if tool-stage resume is needed.

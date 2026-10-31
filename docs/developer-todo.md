@@ -51,7 +51,7 @@ Port lab 38101–38107.
   lab VulnerableApp telah diulang. Nested object/array fields dan multipart belum
   didukung. API lesson JSON masih belum ditemukan/dijalankan.
 
-## 2A. Wordlist manager SecLists — CORE MANAGER SELESAI; SCAN INTEGRATION TODO
+## 2A. Wordlist manager SecLists — SCAN INTEGRATION AWAL SELESAI; PERLUASAN TODO
 
 - [x] Manifest curated awal: `lfi-path-test`, pin commit upstream,
   `Fuzzing/LFI/LFI-LFISuite-pathtotest.txt`, SHA-256, size, kategori, purpose,
@@ -60,19 +60,26 @@ Port lab 38101–38107.
   tanpa sudo; install atomic, private mode, hash-checked, dan memelihara notice MIT.
 - [x] Uji installer melalui HTTP fixture, verifikasi hash, deteksi file tamper;
   jalankan install/list/verify CLI terhadap SecLists upstream yang dipatok.
+- [x] Request-file dapat memilih endpoint+parameter eksplisit, list ID, substring
+  filter, marker, dan limit 1..25. Kandidat urut manifest, dedup, filter payload
+  encoding/evasion, first match diulang lalu berhenti. Scope/rate/request budget
+  existing tetap membatasi traffic.
+- [x] Catat hash list, input/dedup/filter/selected/tried/untried/limited/matches
+  dan stop reason di result JSON, Markdown summary, serta CLI.
+- [x] Curriculum VulnNodeApp memakai SecLists dengan filter `etc/passwd`, batas
+  12 kandidat, marker lab `root:x:0:0`; scan positif dan provenance tercatat.
 - [ ] Tambah manifest curated untuk kategori lain (content discovery, XSS, SQLi)
   hanya setelah payload dan safe-use profile ditinjau.
-- [ ] Implementasikan explicit endpoint/parameter selection, deterministic
-  candidate ordering, per-list hash snapshot, bounded request budget/rate dan
-  coverage accounting. Wordlist saat ini belum dipakai oleh scanner.
+- [ ] Fair scheduling lintas banyak request-file entry agar list modules tidak
+  menghabiskan verifier budget lebih dulu dari modul lain.
 - [ ] Pertahankan provenance: manifest memuat pin commit upstream, path, SHA-256,
   lisensi, attribution, kategori dan ukuran; tidak clone seluruh repo.
-- [ ] Tambahkan test update gagal/tamper yang memastikan file valid sebelumnya
-  tidak rusak, serta cancellation dan HTTP error.
-- [ ] Integrasikan verifier deterministic per jenis input sebelum mengaktifkan
-  list-driven traffic; semua match tetap potential sampai evidence cukup.
-- [ ] Awali path traversal hanya pada endpoint/parameter yang operator tentukan
-  dan canary fixture. Jangan otomatis mencoba daftar terhadap semua parameter.
+- [x] Manager tests membuktikan HTTP 503, context cancellation dan hash mismatch
+  tidak mengganti list valid; tamper terdeteksi oleh verify.
+- [x] Tambahkan kontrol patched negatif path traversal serta scan-level budget
+  exhaustion test untuk accounting `untried`/budget stop.
+- [ ] Tambahkan scan-level cancellation test untuk list-driven scan.
+- [x] Report summary regression memverifikasi hitungan tampil tanpa marker/payload.
 - [ ] Username/password brute force, password spraying, web shell, evasion,
   destructive dan DoS list tidak masuk profil scan otomatis.
 

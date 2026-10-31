@@ -214,7 +214,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return db.SaveResult(saveCtx, r)
-	}, Workflows: workflows, PostForms: postForms, Requests: specs, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err

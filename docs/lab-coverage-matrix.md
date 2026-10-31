@@ -11,7 +11,7 @@ curriculum ran on 2026-11-01 with fixture login for DVWA, bWAPP, WebGoat, WebWol
 and VulnNodeApp. WebGoat and WebWolf seeds were reached. All scans are partial;
 the table records exercised coverage, not a clean result.
 
-Artifacts: `anubis-data/training/20261101T013959-curriculum/` plus the DVWA
+Artifacts: `anubis-data/training/20261101T015543-curriculum/` plus the DVWA
 impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 
 ## Session and method matrix
@@ -22,7 +22,7 @@ impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 | VulnerableApp `38103` | anonymous | yes | 69 (60/9) | 60 | 0 | 4 observations |
 | DVWA `38102` (low) | fixture authenticated | yes | 117 (56/61) | 54 | 16 | 2 verified, 1 potential |
 | DVWA `38102` (impossible) | fixture authenticated | yes | 114 (55/59) | 56 | 14 | 0 (negative control; workflow 2/2 passed) |
-| VulnNodeApp `38107` | fixture authenticated | yes | 256 (25/231) | 25 | 9 | 2 verified, 3 potential |
+| VulnNodeApp `38107` | fixture authenticated | yes | 258 (25/233) | 25 | 9 | 2 verified, 2 potential |
 | bWAPP `38106` | fixture authenticated | yes | 101 (62/39) | 60 | 12 | 4 potential |
 | WebGoat `38104` | fixture authenticated | yes | 38 (12/26) | 12 | 0 | 7 observations |
 | WebWolf `38105` | fixture authenticated | yes | 38 (11/27) | 11 | 3 | 9 observations |
@@ -31,18 +31,18 @@ impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 
 | Module / endpoint | Method | Expected control | Observed | Verdict | Scan ID |
 | --- | --- | --- | --- | --- | --- |
-| Juice Shop `/rest/products/search?q=` | GET | SQLi present in the shipped app | `Error-based SQL injection` (high) on `q`, verified by signature + control + repeat | correct positive | `1199e4733522e0a842561c43` |
-| DVWA `/vulnerabilities/sqli/` (low) | GET | SQLi present at low security | `Error-based SQL injection` (high) on `id`; MySQL/MariaDB signature via HTTP 500 fatal-error body | correct positive | `5e1e3054a30406cf33f3d8cf` |
+| Juice Shop `/rest/products/search?q=` | GET | SQLi present in the shipped app | `Error-based SQL injection` (high) on `q`, verified by signature + control + repeat | correct positive | `635961f2eaedcc0682bc79e5` |
+| DVWA `/vulnerabilities/sqli/` (low) | GET | SQLi present at low security | `Error-based SQL injection` (high) on `id`; MySQL/MariaDB signature via HTTP 500 fatal-error body | correct positive | `1baf866c8b7641fabee5e920` |
 | DVWA `/vulnerabilities/sqli/` (impossible) | GET | parameterised, must not fire | no SQLi finding, no reflection candidate; two-step nonce workflow passed | correct negative | `bcec3f6eaeb77da98e735527` |
-| DVWA `/vulnerabilities/open_redirect/` | GET | open redirect present | `Parameter-controlled external HTTP redirect` (verified) with relative-value control | correct positive | `5e1e3054a30406cf33f3d8cf` |
-| DVWA `/vulnerabilities/xss_r/?name=` (low) | GET | raw reflection, escaped control at `impossible` | potential reflection at `low`; 0 candidates at `impossible` | correct, XSS stays potential | `5e1e3054a30406cf33f3d8cf`, `bcec3f6eaeb77da98e735527` |
-| VulnNodeApp `/error-based-sqli?id=` | GET | SQLi present | `Error-based SQL injection` (high) | correct positive | `08a5a687db5e7fe3e7da7924` |
-| VulnNodeApp `/idor?id=` | GET | numeric identifier reused in a query | `Error-based SQL injection` (high); the same `id` also drives an object lookup, so the IDOR question is separate and unresolved | positive detection, IDOR/BOLA unassessed | `08a5a687db5e7fe3e7da7924` |
-| VulnNodeApp `/arbitrary-file-retrieval?filename=` | GET | file read via explicit OS canary marker | operator-supplied `../../../../etc/os-release` + `PRETTY_NAME=` marker repeated; potential path traversal candidate | positive canary control; impact remains operator review | `08a5a687db5e7fe3e7da7924` |
-| bWAPP `/xss_get.php` | GET | raw reflection in two parameters | 4 potential reflections (`firstname`, `lastname`) | correct, XSS stays potential | `e5663e6f8a59078caa78853c` |
+| DVWA `/vulnerabilities/open_redirect/` | GET | open redirect present | `Parameter-controlled external HTTP redirect` (verified) with relative-value control | correct positive | `1baf866c8b7641fabee5e920` |
+| DVWA `/vulnerabilities/xss_r/?name=` (low) | GET | raw reflection, escaped control at `impossible` | potential reflection at `low`; 0 candidates at `impossible` | correct, XSS stays potential | `1baf866c8b7641fabee5e920`, `bcec3f6eaeb77da98e735527` |
+| VulnNodeApp `/error-based-sqli?id=` | GET | SQLi present | `Error-based SQL injection` (high) | correct positive | `529ee66d0526e8ab63bf6aaf` |
+| VulnNodeApp `/idor?id=` | GET | numeric identifier reused in a query | `Error-based SQL injection` (high); the same `id` also drives an object lookup, so the IDOR question is separate and unresolved | positive detection, IDOR/BOLA unassessed | `529ee66d0526e8ab63bf6aaf` |
+| VulnNodeApp `/arbitrary-file-retrieval?filename=` | GET | file read via explicit SecLists candidate + marker | pinned LFI list, filter `etc/passwd`, maximum 12; 4 tried, marker repeated once, 8 selected entries untried | positive canary control; potential only, impact remains operator review | `529ee66d0526e8ab63bf6aaf` |
+| bWAPP `/xss_get.php` | GET | raw reflection in two parameters | 4 potential reflections (`firstname`, `lastname`) | correct, XSS stays potential | `6ae84e834c9a9d9df9421466` |
 | bWAPP SQLi lessons | GET/POST | SQLi present | not reached: crawler hit the page budget before those modules; no request budget left for their parameters | gap | `682b86c039a0c8b63c6ad7c0` |
-| WebGoat `/WebGoat/` and WebWolf `/WebWolf/` seeds | GET | authenticated learning apps | 38 and 38 requests, 12 and 11 endpoints; 7 and 9 observations, no verified/potential findings | access reached, lesson-specific authenticated workflows remain unassessed | `401cdd0e7787301900d31445`, `a089886659f21a7916ab6391` |
-| VulnerableApp `/VulnerableApp/*` | GET/JSON/POST | many lessons | 60 endpoints fetched, 9 verify requests: module routes are path-based with POST/JSON bodies, which GET-only profile does not schedule | gap (method profile) | `e37f5c814f85670d41a9b0a7` |
+| WebGoat `/WebGoat/` and WebWolf `/WebWolf/` seeds | GET | authenticated learning apps | 38 and 38 requests, 12 and 11 endpoints; 7 and 9 observations, no verified/potential findings | access reached, lesson-specific authenticated workflows remain unassessed | `34ca1f1458412590b8294f8c`, `de56baaea591c4b2a78304ae` |
+| VulnerableApp `/VulnerableApp/*` | GET/JSON/POST | many lessons | 60 endpoints fetched, 9 verify requests: module routes are path-based with POST/JSON bodies, which GET-only profile does not schedule | gap (method profile) | `b12609b6b22a7e0aa91fb635` |
 | Juice Shop `/api/*` writes, basket, reviews | POST/PUT | not scheduled | recorded as surfaces with `method not scheduled by GET-only profile` | gap (policy) | `a6b47ef3f8948e9b09149468` |
 
 ## Gap reasons, kept separate from detector false negatives

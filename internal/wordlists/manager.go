@@ -86,8 +86,8 @@ func (m Manager) List() []Status {
 		info, err := os.Lstat(m.path(e))
 		if err == nil {
 			s.Installed = true
-			if !info.Mode().IsRegular() || info.Size() != e.Bytes {
-				s.Error = "installed file type or size mismatch"
+			if !info.Mode().IsRegular() || info.Size() != e.Bytes || info.Mode().Perm()&0077 != 0 {
+				s.Error = "installed file type, size or permissions mismatch"
 			} else if err = m.Verify(e.ID); err != nil {
 				s.Error = err.Error()
 			} else {
@@ -120,7 +120,7 @@ func (m Manager) Verify(id string) error {
 	if err != nil {
 		return fmt.Errorf("SecLists license notice: %w", err)
 	}
-	if !licenseInfo.Mode().IsRegular() {
+	if !licenseInfo.Mode().IsRegular() || licenseInfo.Mode().Perm()&0077 != 0 {
 		return fmt.Errorf("SecLists license notice is not a regular file")
 	}
 	licenseBytes, err := os.ReadFile(licensePath)
@@ -135,7 +135,7 @@ func (m Manager) Verify(id string) error {
 	if err != nil {
 		return err
 	}
-	if !info.Mode().IsRegular() || info.Size() != e.Bytes {
+	if !info.Mode().IsRegular() || info.Size() != e.Bytes || info.Mode().Perm()&0077 != 0 {
 		return fmt.Errorf("%s: file type or size does not match pinned manifest", id)
 	}
 	b, err := os.ReadFile(m.path(e))
@@ -147,6 +147,64 @@ func (m Manager) Verify(id string) error {
 		return fmt.Errorf("%s: SHA-256 does not match pinned manifest", id)
 	}
 	return nil
+}
+
+// Candidates returns a deterministic, de-duplicated and filtered prefix from a
+// verified list. It never performs HTTP requests. The operator supplies both a
+// substring filter and a hard candidate limit at the request-file boundary.
+func (m Manager) Candidates(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
+	e, err := m.entry(id)
+	if err != nil {
+		return
+	}
+	if contains == "" || len(contains) > 128 || strings.ContainsAny(contains, "\r\n\x00") || limit < 1 || limit > 25 {
+		err = fmt.Errorf("candidate filter is required and limit must be 1..25")
+		return
+	}
+	if err = m.Verify(id); err != nil {
+		return
+	}
+	b, readErr := os.ReadFile(m.path(e))
+	if readErr != nil {
+		err = readErr
+		return
+	}
+	seen := make(map[string]bool)
+	filteredValues := make([]string, 0)
+	for _, line := range strings.Split(string(b), "\n") {
+		candidate := strings.TrimSpace(strings.TrimSuffix(line, "\r"))
+		if candidate == "" || strings.HasPrefix(candidate, "#") {
+			continue
+		}
+		input++
+		if seen[candidate] {
+			deduplicated++
+			continue
+		}
+		seen[candidate] = true
+		if len(candidate) > 2048 || strings.ContainsRune(candidate, '\x00') || !strings.Contains(candidate, contains) || isEvasionCandidate(candidate) {
+			filtered++
+			continue
+		}
+		filteredValues = append(filteredValues, candidate)
+	}
+	if len(filteredValues) > limit {
+		limited = len(filteredValues) - limit
+		filteredValues = filteredValues[:limit]
+	}
+	selected = filteredValues
+	digest = e.SHA256
+	return
+}
+
+// isEvasionCandidate omits encoded and obfuscated traversal variants from the
+// automatic profile. Plain path candidates remain available for explicit checks.
+func isEvasionCandidate(candidate string) bool {
+	if strings.ContainsAny(candidate, "%\\;\r\n") {
+		return true
+	}
+	lower := strings.ToLower(candidate)
+	return strings.Contains(lower, "....//") || strings.Contains(lower, "..././") || strings.Contains(lower, "..;/")
 }
 
 func (m Manager) Install(ctx context.Context, id string) error {

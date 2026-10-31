@@ -210,13 +210,12 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
 
 ### Milestone aktif
 
-1. **Integrasi wordlist ke modul pemindai.** Core manager SecLists sekarang punya
-   satu LFI list pinned dengan `list/install/update/verify`, verifikasi SHA-256,
-   mode file privat, dan notice MIT. Belum ada scan yang membaca daftar. Selanjutnya
-   hanya modul eksplisit terpilih yang boleh memakai candidate dengan per-parameter
-   budget, deterministic order, rate/deadline, stage/hash provenance dan verifier
-   cocok; catat tried/duplicate/skipped/stop reason. Jangan masukkan brute force
-   kredensial, password spraying, web shell, evasion, DoS atau destructive lists.
+1. **Fair scheduling dan kontrol negatif untuk wordlist.** Satu LFI list pinned
+   sudah dapat dipakai via request-file dengan endpoint/parameter/filter/limit/marker
+   eksplisit; hash dan hitungan kandidat tersimpan. Tambahkan fairness antar-entry,
+   budget-stop/cancel/patched negative fixtures dan summary tests sebelum memperluas
+   kategori atau mengubah safe-use profile. Brute force kredensial, password
+   spraying, web shell, evasion, DoS dan destructive lists tetap dikecualikan.
    [Checklist](developer-todo.md#2a-wordlist-manager-seclists--core-manager-selesai-scan-integration-todo).
 2. **Fairness dan coverage kandidat.** Perluas fair scheduling dari rotasi crawl
    origin ke sampling verifier yang deterministik per origin, keluarga input dan

@@ -3,6 +3,7 @@ package scan
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 
 	"anubis/internal/model"
 	"anubis/internal/redact"
+	"anubis/internal/wordlists"
 )
 
 func replaceJSONField(body, key, value string) (string, bool) {
@@ -60,6 +62,10 @@ func jsonContainsString(body []byte, want string) bool {
 }
 
 // RequestSpec is a runtime request. Private request files are operator-owned.
+type WordlistCandidateSource interface {
+	Candidates(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
+}
+
 type RequestSpec struct {
 	TokenSourceURL string             `json:"token_source_url,omitempty"`
 	TokenField     string             `json:"token_field,omitempty"`
@@ -73,9 +79,12 @@ type RequestSpec struct {
 // PathTraversalSpec is an explicit operator-provided canary check. It never
 // invents file paths; the expected marker must be unique to a lab/authorized file.
 type PathTraversalSpec struct {
-	Parameter string `json:"parameter"`
-	Payload   string `json:"payload"`
-	Marker    string `json:"marker"`
+	Parameter         string `json:"parameter"`
+	Payload           string `json:"payload,omitempty"`
+	Wordlist          string `json:"wordlist,omitempty"`
+	CandidateContains string `json:"candidate_contains,omitempty"`
+	MaxCandidates     int    `json:"max_candidates,omitempty"`
+	Marker            string `json:"marker"`
 }
 
 func validateRequest(s RequestSpec) error {
@@ -108,8 +117,15 @@ func validateRequest(s RequestSpec) error {
 		return fmt.Errorf("GET body unsupported")
 	}
 	if p := s.PathTraversal; p != nil {
-		if p.Parameter == "" || p.Payload == "" || len(p.Payload) > 2048 || len(p.Marker) < 8 || len(p.Marker) > 256 || sensitiveInput(p.Parameter) || strings.ContainsAny(p.Marker, "\r\n") {
-			return fmt.Errorf("path traversal check requires a parameter, bounded payload and unique 8-256 byte marker")
+		if p.Parameter == "" || sensitiveInput(p.Parameter) || len(p.Marker) < 8 || len(p.Marker) > 256 || strings.ContainsAny(p.Marker, "\r\n") {
+			return fmt.Errorf("path traversal check requires a parameter and unique 8-256 byte marker")
+		}
+		if p.Wordlist == "" {
+			if p.Payload == "" || len(p.Payload) > 2048 || p.CandidateContains != "" || p.MaxCandidates != 0 {
+				return fmt.Errorf("explicit path traversal payload must be bounded and cannot include wordlist options")
+			}
+		} else if p.Payload != "" || p.CandidateContains == "" || len(p.CandidateContains) > 128 || p.MaxCandidates < 1 || p.MaxCandidates > 25 || strings.ContainsAny(p.CandidateContains, "\r\n\x00") {
+			return fmt.Errorf("wordlist path traversal requires candidate_contains and max_candidates 1..25, without a manual payload")
 		}
 	}
 	return nil
@@ -153,40 +169,106 @@ func (e *Engine) verifyPathTraversal(ctx context.Context, contextID string, spec
 	if p == nil {
 		return
 	}
-	probe, ok := setRequestValue(spec, p.Parameter, p.Payload)
-	if !ok {
+	candidates := []string{p.Payload}
+	coverageIndex := -1
+	if p.Wordlist != "" {
+		var source WordlistCandidateSource = e.options.WordlistSource
+		if source == nil {
+			source = wordlists.Manager{Dir: e.options.WordlistsDir}
+		}
+		selected, inputCount, deduplicated, filtered, limited, digest, err := source.Candidates(p.Wordlist, p.CandidateContains, p.MaxCandidates)
+		run := model.WordlistRun{ID: p.Wordlist, SHA256: digest, InputEntries: inputCount, Deduplicated: deduplicated, Filtered: filtered, Selected: len(selected), Limited: limited}
+		if err != nil {
+			run.StopReason = "wordlist-unavailable-or-invalid"
+			e.result.WordlistRuns = append(e.result.WordlistRuns, run)
+			e.issue("coverage", spec.URL, "pinned path traversal wordlist unavailable or invalid")
+			return
+		}
+		coverageIndex = len(e.result.WordlistRuns)
+		e.result.WordlistRuns = append(e.result.WordlistRuns, run)
+		defer func() {
+			run := &e.result.WordlistRuns[coverageIndex]
+			run.Untried = run.Selected - run.Tried
+		}()
+		candidates = selected
+		if len(candidates) == 0 {
+			e.result.WordlistRuns[coverageIndex].StopReason = "candidate-filter-empty"
+			e.issue("coverage", spec.URL, "pinned path traversal wordlist has no candidates matching the explicit filter")
+			return
+		}
+		if limited > 0 {
+			e.result.WordlistRuns[coverageIndex].StopReason = "candidate-limit-reached"
+		} else {
+			e.result.WordlistRuns[coverageIndex].StopReason = "candidate-list-exhausted"
+		}
+	}
+
+	if p.Wordlist == "" && len(candidates) == 0 {
 		e.issue("request", spec.URL, "path traversal parameter is not a supported scalar field")
 		return
 	}
-	probe.PathTraversal = nil
-	first, err := e.http.request(ctx, probe, stageVerify)
-	if err != nil {
-		e.fetchIssue("path-traversal", spec.URL, err)
-		return
-	}
-	if !strings.Contains(string(first.Body), p.Marker) || strings.Contains(string(baseline.Body), p.Marker) {
-		return
-	}
-	second, err := e.http.request(ctx, probe, stageVerify)
-	if err != nil {
-		e.fetchIssue("path-traversal", spec.URL, err)
-		return
-	}
-	if second.Status != first.Status || !strings.Contains(string(second.Body), p.Marker) {
-		return
-	}
-	// Do not copy the canary contents into evidence; only state that the
-	// operator-provided marker repeated outside the baseline response.
-	e.addContext(contextID, "potential", "medium", "Path traversal canary retrieved", redact.URL(probe.URL), p.Parameter, "Operator-provided unique file marker was absent from baseline and appeared in two identical scoped requests. Confirm file sensitivity and impact manually.")
-	for i := range e.result.Findings {
-		f := &e.result.Findings[i]
-		if f.ContextID == contextID && f.Title == "Path traversal canary retrieved" {
-			f.Method = probe.Method
-			f.PoC = "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(probe.URL))
-			if probe.Method == "POST" {
-				f.PoC = "curl --globoff --max-time 20 -i -X POST -H " + redact.Shell("Content-Type: "+probe.Headers.Get("Content-Type")) + " --data-raw " + redact.Shell(e.Scrub(probe.Body)) + " -- " + redact.Shell(redact.URL(probe.URL))
+	for _, candidate := range candidates {
+		probe, ok := setRequestValue(spec, p.Parameter, candidate)
+		if !ok {
+			e.issue("request", spec.URL, "path traversal parameter is not a supported scalar field")
+			if coverageIndex >= 0 {
+				e.result.WordlistRuns[coverageIndex].StopReason = "parameter-unsupported"
+			}
+			return
+		}
+		probe.PathTraversal = nil
+		first, err := e.http.request(ctx, probe, stageVerify)
+		if coverageIndex >= 0 && !errors.Is(err, errBudgetExhausted) {
+			e.result.WordlistRuns[coverageIndex].Tried++
+		}
+		if err != nil {
+			e.fetchIssue("path-traversal", spec.URL, err)
+			if coverageIndex >= 0 {
+				run := &e.result.WordlistRuns[coverageIndex]
+				run.BudgetLimited = errors.Is(err, errBudgetExhausted)
+				run.StopReason = "request-failed"
+				if run.BudgetLimited {
+					run.StopReason = "request-budget-exhausted"
+				}
+			}
+			return
+		}
+		if !strings.Contains(string(first.Body), p.Marker) || strings.Contains(string(baseline.Body), p.Marker) {
+			continue
+		}
+		second, err := e.http.request(ctx, probe, stageVerify)
+		if err != nil {
+			e.fetchIssue("path-traversal", spec.URL, err)
+			if coverageIndex >= 0 {
+				run := &e.result.WordlistRuns[coverageIndex]
+				run.BudgetLimited = errors.Is(err, errBudgetExhausted)
+				run.StopReason = "request-failed"
+				if run.BudgetLimited {
+					run.StopReason = "request-budget-exhausted"
+				}
+			}
+			return
+		}
+		if second.Status != first.Status || !strings.Contains(string(second.Body), p.Marker) {
+			continue
+		}
+		if coverageIndex >= 0 {
+			e.result.WordlistRuns[coverageIndex].Matches++
+			e.result.WordlistRuns[coverageIndex].StopReason = "marker-reproduced"
+		}
+		// Do not copy canary contents into evidence; only state that the marker repeated.
+		e.addContext(contextID, "potential", "medium", "Path traversal canary retrieved", redact.URL(probe.URL), p.Parameter, "Operator-provided marker was absent from baseline and appeared in two identical scoped requests. Confirm file sensitivity and impact manually.")
+		for i := range e.result.Findings {
+			f := &e.result.Findings[i]
+			if f.ContextID == contextID && f.Title == "Path traversal canary retrieved" {
+				f.Method = probe.Method
+				f.PoC = "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(probe.URL))
+				if probe.Method == "POST" {
+					f.PoC = "curl --globoff --max-time 20 -i -X POST -H " + redact.Shell("Content-Type: "+probe.Headers.Get("Content-Type")) + " --data-raw " + redact.Shell(e.Scrub(probe.Body)) + " -- " + redact.Shell(redact.URL(probe.URL))
+				}
 			}
 		}
+		return
 	}
 }
 
@@ -241,6 +323,9 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 		for _, key := range keys {
 			if sensitiveInput(key) || key == spec.TokenField {
 				continue
+			}
+			if spec.PathTraversal != nil && key == spec.PathTraversal.Parameter {
+				continue // This input was already consumed by its explicit verifier.
 			}
 			probe := url.Values{}
 			for k, vs := range values {
