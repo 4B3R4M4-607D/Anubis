@@ -185,6 +185,21 @@ are parsed before a reflected value is recorded as a **potential** input signal;
 this does not establish browser execution or injection impact. Generated curl
 evidence retains the JSON content type and body.
 
+An explicit request can ask for a path traversal canary comparison:
+
+```json
+[{"url":"http://127.0.0.1:38107/arbitrary-file-retrieval?filename=DosAndDonts.txt",
+  "method":"GET",
+  "path_traversal":{"parameter":"filename",
+    "payload":"../../../../etc/os-release","marker":"PRETTY_NAME="}}]
+```
+
+Only the operator-provided payload and marker are used. The marker must be unique
+to the expected file and is never copied into evidence. An absent baseline marker
+and two matching probe responses create a **potential** finding; the operator
+must confirm file sensitivity and impact. Use canary files in labs. No generic
+file wordlist or automatic path guessing runs against targets.
+
 A selected request can refresh a form nonce with `token_source_url` and
 `token_field`. Before each baseline/probe the engine fetches that same-origin,
 in-scope page, extracts exactly one matching input, and inserts its fresh value

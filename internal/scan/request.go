@@ -61,12 +61,21 @@ func jsonContainsString(body []byte, want string) bool {
 
 // RequestSpec is a runtime request. Private request files are operator-owned.
 type RequestSpec struct {
-	TokenSourceURL string      `json:"token_source_url,omitempty"`
-	TokenField     string      `json:"token_field,omitempty"`
-	URL            string      `json:"url"`
-	Method         string      `json:"method"`
-	Headers        http.Header `json:"headers,omitempty"`
-	Body           string      `json:"body,omitempty"`
+	TokenSourceURL string             `json:"token_source_url,omitempty"`
+	TokenField     string             `json:"token_field,omitempty"`
+	URL            string             `json:"url"`
+	Method         string             `json:"method"`
+	Headers        http.Header        `json:"headers,omitempty"`
+	Body           string             `json:"body,omitempty"`
+	PathTraversal  *PathTraversalSpec `json:"path_traversal,omitempty"`
+}
+
+// PathTraversalSpec is an explicit operator-provided canary check. It never
+// invents file paths; the expected marker must be unique to a lab/authorized file.
+type PathTraversalSpec struct {
+	Parameter string `json:"parameter"`
+	Payload   string `json:"payload"`
+	Marker    string `json:"marker"`
 }
 
 func validateRequest(s RequestSpec) error {
@@ -98,7 +107,87 @@ func validateRequest(s RequestSpec) error {
 	if s.Method == "GET" && s.Body != "" {
 		return fmt.Errorf("GET body unsupported")
 	}
+	if p := s.PathTraversal; p != nil {
+		if p.Parameter == "" || p.Payload == "" || len(p.Payload) > 2048 || len(p.Marker) < 8 || len(p.Marker) > 256 || sensitiveInput(p.Parameter) || strings.ContainsAny(p.Marker, "\r\n") {
+			return fmt.Errorf("path traversal check requires a parameter, bounded payload and unique 8-256 byte marker")
+		}
+	}
 	return nil
+}
+
+func setRequestValue(spec RequestSpec, key, value string) (RequestSpec, bool) {
+	if spec.Method == "GET" {
+		u, err := url.Parse(spec.URL)
+		if err != nil {
+			return spec, false
+		}
+		q := u.Query()
+		if !q.Has(key) {
+			return spec, false
+		}
+		q.Set(key, value)
+		u.RawQuery = q.Encode()
+		spec.URL = u.String()
+		return spec, true
+	}
+	ct := strings.ToLower(spec.Headers.Get("Content-Type"))
+	if strings.HasPrefix(ct, "application/json") {
+		body, ok := replaceJSONField(spec.Body, key, value)
+		spec.Body = body
+		return spec, ok
+	}
+	if strings.HasPrefix(ct, "application/x-www-form-urlencoded") {
+		q, err := url.ParseQuery(spec.Body)
+		if err != nil || !q.Has(key) {
+			return spec, false
+		}
+		q.Set(key, value)
+		spec.Body = q.Encode()
+		return spec, true
+	}
+	return spec, false
+}
+
+func (e *Engine) verifyPathTraversal(ctx context.Context, contextID string, spec RequestSpec, baseline response) {
+	p := spec.PathTraversal
+	if p == nil {
+		return
+	}
+	probe, ok := setRequestValue(spec, p.Parameter, p.Payload)
+	if !ok {
+		e.issue("request", spec.URL, "path traversal parameter is not a supported scalar field")
+		return
+	}
+	probe.PathTraversal = nil
+	first, err := e.http.request(ctx, probe, stageVerify)
+	if err != nil {
+		e.fetchIssue("path-traversal", spec.URL, err)
+		return
+	}
+	if !strings.Contains(string(first.Body), p.Marker) || strings.Contains(string(baseline.Body), p.Marker) {
+		return
+	}
+	second, err := e.http.request(ctx, probe, stageVerify)
+	if err != nil {
+		e.fetchIssue("path-traversal", spec.URL, err)
+		return
+	}
+	if second.Status != first.Status || !strings.Contains(string(second.Body), p.Marker) {
+		return
+	}
+	// Do not copy the canary contents into evidence; only state that the
+	// operator-provided marker repeated outside the baseline response.
+	e.addContext(contextID, "potential", "medium", "Path traversal canary retrieved", redact.URL(probe.URL), p.Parameter, "Operator-provided unique file marker was absent from baseline and appeared in two identical scoped requests. Confirm file sensitivity and impact manually.")
+	for i := range e.result.Findings {
+		f := &e.result.Findings[i]
+		if f.ContextID == contextID && f.Title == "Path traversal canary retrieved" {
+			f.Method = probe.Method
+			f.PoC = "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(probe.URL))
+			if probe.Method == "POST" {
+				f.PoC = "curl --globoff --max-time 20 -i -X POST -H " + redact.Shell("Content-Type: "+probe.Headers.Get("Content-Type")) + " --data-raw " + redact.Shell(e.Scrub(probe.Body)) + " -- " + redact.Shell(redact.URL(probe.URL))
+			}
+		}
+	}
 }
 
 func (e *Engine) runRequests(ctx context.Context) { e.runRequestSpecs(ctx, e.options.Requests) }
@@ -120,6 +209,7 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			e.issue("access", spec.URL, "explicit request denied")
 			continue
 		}
+		e.verifyPathTraversal(ctx, contextID, spec, r)
 		jsonBody := spec.Method == "POST" && strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/json")
 		if spec.Method == "POST" && !strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/x-www-form-urlencoded") && !jsonBody {
 			continue
@@ -185,7 +275,7 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			for k, vs := range spec.Headers {
 				headers[k] = append([]string(nil), vs...)
 			}
-			if !jsonBody {
+			if !jsonBody && (spec.PathTraversal == nil || key != spec.PathTraversal.Parameter) {
 				e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: spec.Method, URL: spec.URL, Headers: headers, TokenSource: spec.TokenSourceURL, TokenField: spec.TokenField, Values: values, Key: key, Baseline: r, BaselineKnown: true})
 			}
 			reflected := strings.Contains(string(response.Body), marker) || jsonBody && jsonContainsString(response.Body, marker)

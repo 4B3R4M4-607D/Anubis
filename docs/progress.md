@@ -71,6 +71,25 @@ continuation passed `make build check`, 63-case corpus and VulnerableApp rerun
 (69 requests, 60 endpoints, 4 observations, partial; API JSON lessons still not
 reached). Evidence is in `docs/hermes.md`. No lab reset or `down -v` was needed.
 
+## Latest continuation (2026-11-01)
+
+Added an explicit, operator-provided path traversal canary check for GET and
+urlencoded/JSON scalar request fields. It compares against the exact baseline,
+requires the marker twice with a stable status, and records only a sanitized
+potential finding (marker contents are not persisted). It does not generate file
+paths or scan all discovered parameters. `make build check` passed, including the
+race suite. VulnNodeApp fixture scan `73ce3c0a460a1ce1806e262b` completed with 256
+requests, 25 endpoints, 9 input surfaces, 58 observations, 3 potential and 2
+verified findings; the explicit OS metadata marker was detected. This proves the
+canary control only; impact review remains manual. Raw artifacts are ignored under
+`anubis-data/training/20261101T013126-curriculum/summary.json`.
+
+SecLists is now part of the design: a curated, pinned, hash-verified list manager
+with reproducible candidate ordering and per-list request accounting. This is a
+design decision only; no wordlists are downloaded or consumed by scans yet. Details
+and source/license links are in [architecture](architecture.md#wordlist-and-payload-provenance)
+and the implementation checklist is in [developer TODO](developer-todo.md).
+
 ## Next work and acceptance gates
 
 1. Confirm the full InstaDeep scope list, then rerun the integration check with an
@@ -79,8 +98,10 @@ reached). Evidence is in `docs/hermes.md`. No lab reset or `down -v` was needed.
    request correlation before claiming SSRF or blind-injection verification.
 3. Prove browser proxy containment and execution controls before enabling automatic
    browser XSS verification. Potential findings stay potential in the meantime.
-4. Add JSON/multipart body support and a generic path-traversal oracle; VulnerableApp
-   and VulnNodeApp file-retrieval lessons stay unassessed without them.
+4. Implement the SecLists manager and bounded list-driven fuzzing after its manifest,
+   accounting and deterministic order are specified; current path traversal support
+   remains explicit-canary only. Add nested JSON and multipart support as separate
+   request-format work.
 5. Measure fresh-host installation, libc/Python compatibility and resource use for
    release packaging. Managed install success here is not portability evidence.
 6. Design complete stage-artifact fingerprints if tool-stage resume is needed.

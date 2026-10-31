@@ -608,3 +608,26 @@ Berikutnya: ekstrak satu lesson JSON dari UI/API lab dan jalankan dengan request
 spec eksplisit; setelah itu implementasikan file-inclusion oracle yang hanya
 menilai canary/marker operator pada fixture lab, dengan kontrol baseline dan
 negative. Jangan ubah output kosong menjadi klaim aman.
+
+## Sesi 2026-11-01: canary file-read dan desain wordlist
+
+Canary file-read eksplisit kini diuji di VulnNodeApp yang sudah hidup. Request file
+memasok parameter `filename`, payload OS metadata `../../../../etc/os-release`,
+dan marker `PRETTY_NAME=`. Engine meminta baseline, lalu dua request identik; marker
+harus tidak ada di baseline dan muncul konsisten. Temuan tetap `potential`; bukti
+tidak menyimpan isi file/marker. Harness curriculum sekarang mewajibkan temuan ini
+untuk kasus VulnNodeApp, sehingga regresi canary membuat sesi training gagal.
+
+Validasi final: `make build check` lulus (termasuk `go vet` dan race suite).
+Training VulnNodeApp `73ce3c0a460a1ce1806e262b`: 256 request, 25 endpoint, 9 input
+surfaces, status partial, 58 observations, 3 potential, 2 verified; assertion
+canary lulus. Ringkasan ignored: `anubis-data/training/20261101T013126-curriculum/summary.json`.
+
+Saran SecLists ditambahkan ke arsitektur dan TODO: gunakan subset terkurasi,
+manifest dengan upstream commit/path/SHA-256/lisensi/ukuran, install eksplisit tanpa
+sudo ke data home, verifikasi sebelum dipakai, urutan deterministik, dan snapshot
+hash beserta hitungan dicoba/dibatasi per scan. Setiap kelas payload tunduk pada
+scope, rate, concurrency, deadline, dan budget global; daftar brute force kredensial,
+web shell, evasion, destructive, dan DoS dikecualikan dari profil otomatis. Ini masih
+desain; implementasi wordlist manager belum ada. Rujukan: [SecLists upstream](https://github.com/danielmiessler/SecLists),
+[lisensi upstream](https://github.com/danielmiessler/SecLists/blob/master/LICENSE).

@@ -21,7 +21,7 @@ Artifacts: `anubis-data/training/20261101T0101*-curriculum/` (ignored by Git).
 | VulnerableApp `38103` | anonymous | yes | 69 (60/9) | 60 | 0 | 4 observations |
 | DVWA `38102` (low) | fixture authenticated | yes | 117 (56/61) | 54 | 16 | 2 verified, 1 potential |
 | DVWA `38102` (impossible) | fixture authenticated | yes | 114 (56/58) | 56 | 14 | 0 (negative control) |
-| VulnNodeApp `38107` | fixture authenticated | yes | 252 (25/227) | 24 | 9 | 2 verified, 1 potential |
+| VulnNodeApp `38107` | fixture authenticated | yes | 256 (25/231) | 25 | 9 | 2 verified, 3 potential |
 | bWAPP `38106` | fixture authenticated | yes | 101 (62/39) | 60 | 12 | 4 potential |
 | WebGoat `38104` / WebWolf `38105` | not supplied | n/a | 0 | 0 | 0 | access gap |
 
@@ -36,7 +36,7 @@ Artifacts: `anubis-data/training/20261101T0101*-curriculum/` (ignored by Git).
 | DVWA `/vulnerabilities/xss_r/?name=` (low) | GET | raw reflection, escaped control at `impossible` | potential reflection at `low`; 0 candidates at `impossible` | correct, XSS stays potential | `75b438d0754a9c1ad98c94de`, `208008c4f165abe175bfbbef` |
 | VulnNodeApp `/error-based-sqli?id=` | GET | SQLi present | `Error-based SQL injection` (high) | correct positive | `3abc2f0e80ca2e79e13193a8` |
 | VulnNodeApp `/idor?id=` | GET | numeric identifier reused in a query | `Error-based SQL injection` (high); the same `id` also drives an object lookup, so the IDOR question is separate and unresolved | positive detection, IDOR/BOLA unassessed | `3abc2f0e80ca2e79e13193a8` |
-| VulnNodeApp `/arbitrary-file-retrieval?filename=` | GET | file read; scanner should not claim it | potential reflection only; no file-disclosure probe targets user-controlled paths | not detected (by design) | `3abc2f0e80ca2e79e13193a8` |
+| VulnNodeApp `/arbitrary-file-retrieval?filename=` | GET | file read via explicit OS canary marker | operator-supplied `../../../../etc/os-release` + `PRETTY_NAME=` marker repeated; potential path traversal candidate | positive canary control; impact remains operator review | `73ce3c0a460a1ce1806e262b` |
 | bWAPP `/xss_get.php` | GET | raw reflection in two parameters | 4 potential reflections (`firstname`, `lastname`) | correct, XSS stays potential | `682b86c039a0c8b63c6ad7c0` |
 | bWAPP SQLi lessons | GET/POST | SQLi present | not reached: crawler hit the page budget before those modules; no request budget left for their parameters | gap | `682b86c039a0c8b63c6ad7c0` |
 | VulnerableApp `/VulnerableApp/*` | GET/JSON/POST | many lessons | 60 endpoints fetched, 9 verify requests: the module routes are path-based with POST/JSON bodies, which the GET-only profile does not schedule | gap (method profile) | `19a4cf0b6f2d4a12e269cbc2` |

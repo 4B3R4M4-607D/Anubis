@@ -53,6 +53,24 @@ actions; tools that ignore proxy settings are outside its containment guarantees
 
 ## Discovery and verdicts
 
+### Wordlist and payload provenance
+
+Future fuzzing modules use a small, curated SecLists subset through an Anubis
+wordlist manager. The manager pins the upstream commit and each file's path,
+SHA-256, category, purpose, license/attribution and size in a manifest. Lists are
+installed and updated explicitly under the user's Anubis data home (no sudo),
+verified before use, and never fetched from a moving branch during a scan. A scan
+records the exact list hash and version so a candidate run can be reproduced.
+Each detector selects its own deterministic subset; candidate count, tried,
+deduplicated, skipped and stop reason are part of coverage accounting. Request
+rate, concurrency, deadline and total budget still apply. The automatic profile
+excludes credential brute force/password spraying, web shells, evasion, destructive
+payloads and denial-of-service lists. Initial path traversal lists will be usable
+only in an explicitly enabled, operator-scoped module; the current canary verifier
+requires an operator-supplied parameter, payload and marker. SecLists upstream:
+[repository](https://github.com/danielmiessler/SecLists) and
+[license](https://github.com/danielmiessler/SecLists/blob/master/LICENSE).
+
 The crawler parses HTML links, forms, inline JavaScript and bounded static literal
 JavaScript API/module references. A discovered form includes the value of the submit
 control a browser would send when that button is clicked, because applications that

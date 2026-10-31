@@ -141,3 +141,29 @@ func TestJSONRequestSpecReflectionKeepsJSONBody(t *testing.T) {
 		t.Fatalf("JSON reflection candidate/PoC missing: %+v", e.result.Findings)
 	}
 }
+
+func TestExplicitPathTraversalCanaryRequiresBaselineAndRepeat(t *testing.T) {
+	calls := 0
+	const marker = "lab-file-canary-72b5"
+	e, err := New(Options{Include: []string{"http://lab.example/read"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 20, Requests: []RequestSpec{{URL: "http://lab.example/read?filename=public.txt", Method: "GET", PathTraversal: &PathTraversalSpec{Parameter: "filename", Payload: "../../fixture/canary.txt", Marker: marker}}}, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		calls++
+		body := "ordinary response"
+		if r.URL.Query().Get("filename") == "../../fixture/canary.txt" {
+			body = "read: " + marker
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/plain"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	found := false
+	for _, f := range r.Findings {
+		if f.Title == "Path traversal canary retrieved" {
+			found = f.Status == "potential" && !strings.Contains(f.Evidence, marker)
+		}
+	}
+	if !found || calls < 3 {
+		t.Fatalf("expected baseline + repeated canary evidence: calls=%d findings=%+v", calls, r.Findings)
+	}
+}

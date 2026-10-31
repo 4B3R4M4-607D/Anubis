@@ -51,6 +51,28 @@ Port lab 38101–38107.
   lab VulnerableApp sedang berjalan. Nested object/array fields dan multipart
   belum didukung. Catat hasil run serta batas tiap API lesson sebelum selesai.
 
+## 2A. Wordlist manager SecLists — DESIGN DISETUJUI, IMPLEMENTASI BELUM
+
+- [ ] Buat manifest curated untuk daftar fuzz/LFI/content discovery yang relevan;
+  pin commit upstream, path, SHA-256, atribusi, license, kategori dan ukuran.
+- [ ] Tambahkan `wordlists list/install/update/verify` yang menaruh daftar di
+  data home Anubis, tanpa sudo; download/update eksplisit, atomic, dan tidak
+  mengubah daftar global di host.
+- [ ] Scan memilih keluarga daftar per detector, dengan urutan deterministik,
+  dedup yang mempertahankan konteks, dan snapshot hash pada evidence scan.
+- [ ] Wajib ada limit kandidat, global rate/concurrency, deadline dan coverage
+  accounting. Tampilkan total, dicoba, duplikat, dibatasi, dan alasan stop.
+- [ ] Awali dengan payload path traversal hanya pada endpoint/parameter yang
+  operator tentukan dan canary fixture. Jangan otomatis mencoba daftar terhadap
+  semua parameter dari crawler.
+- [ ] Username/password brute force, password spraying, web shell, evasion,
+  destructive dan DoS list tidak masuk profil scan otomatis.
+
+Acceptance: dua run dengan manifest/hash yang sama menghasilkan kandidat dengan
+urutan sama; list corrupt/unpinned ditolak; budget berhenti sesuai limit; seluruh
+candidate dan skipped count tercatat; positive/patched LFI fixture tidak bocor
+isi canary dan tidak menghasilkan temuan pada kontrol negatif.
+
 ## 3. Latihan lab per modul — matriks dibuat, sebagian modul masih gap
 
 - [x] Matriks aplikasi/modul, session, method, kontrol positif, kontrol patched,

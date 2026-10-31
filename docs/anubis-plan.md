@@ -210,27 +210,42 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
 
 ### Milestone aktif
 
-1. **Fairness dan coverage kandidat.** Perluas fair scheduling dari rotasi crawl origin ke sampling verifier yang deterministik per origin dan keluarga input. Catat jumlah kandidat dibuat, disaring, dicoba, dibatasi, dan alasannya; pastikan query/body/session berbeda tidak dideduplikasi keliru.
-2. **Workflow correctness dan redaction.** Tambahkan fixture negatif/positif untuk
+1. **Wordlist manager berbasis SecLists.** Sediakan sumber payload terpilih dari
+   repo resmi SecLists untuk LFI/path traversal, content discovery dan fuzzing
+   input yang relevan. Jangan clone seluruh repo atau mengambil `master` saat scan:
+   gunakan manifest Anubis berisi commit upstream tetap, path, hash, kategori,
+   tujuan, lisensi dan batas ukuran. Install/update eksplisit ke data home tanpa
+   sudo; scan merekam versi/hash daftar. Pilih subset per detector dan urutkan
+   deterministik. Brute force kredensial, password spraying, web shell, evasion,
+   DoS dan payload destruktif tidak dijalankan otomatis. Tiap penggunaan harus
+   dibatasi jumlah kandidat, concurrency/rate, timeout dan request budget serta
+   mencatat item yang dilewati. SecLists mengelompokkan daftar fuzzing dan payload
+   di direktori berbeda dan menyatakan lisensi MIT; tetap simpan atribusi serta
+   periksa lisensi/asal subset yang didistribusikan.
+2. **Fairness dan coverage kandidat.** Perluas fair scheduling dari rotasi crawl
+   origin ke sampling verifier yang deterministik per origin, keluarga input dan
+   wordlist. Catat jumlah kandidat dibuat, disaring, dicoba, dibatasi dan alasan;
+   pertahankan beda query/body/session saat dedup.
+3. **Workflow correctness dan redaction.** Tambahkan fixture negatif/positif untuk
    JSON extraction, input ambigu/disabled, encoding query/header/form, POST gagal
    dan secret canary lintas CLI/DB/report/audit. Kriteria selesai: assertion gagal
    berhenti, POST ambigu tidak retry, interpolasi tidak mengubah origin/path, dan
    nilai nonce tidak muncul di hasil tersimpan.
-3. **Curriculum modul aplikasi.** Isi matriks positif/patched per modul dari tujuh
+4. **Curriculum modul aplikasi.** Isi matriks positif/patched per modul dari tujuh
    service lokal. Mulai dari gap akses, discovery SPA, auth/session, request method,
    dan verifier. Setiap gap punya reproducer dan kontrol; semua temuan tool tetap
    status potential sampai operator mereproduksi atau verifier punya proof memadai.
-4. **OAST terukur.** Buktikan callback nyata outbound melalui provider yang dipilih
+5. **OAST terukur.** Buktikan callback nyata outbound melalui provider yang dipilih
    operator; korelasikan token callback unik dengan request, uji timeout/expired/
    duplicate dan callback asing. Jangan klaim SSRF terverifikasi dari listener
    hidup saja.
-5. **Keputusan browser.** Tetap off/manual sampai kebutuhan konkret ada. Bila
+6. **Keputusan browser.** Tetap off/manual sampai kebutuhan konkret ada. Bila
    diteruskan, buktikan proxy/egress untuk halaman, subresource, redirect, dan
    browser runtime serta kontrol positif-negatif sebelum verdict XSS berubah.
-6. **Portabilitas dan rilis.** Uji install sebagai user non-root di host Linux
+7. **Portabilitas dan rilis.** Uji install sebagai user non-root di host Linux
    bersih: libc, Python venv, dependency/tool checksums, rollback, error dan
    pemakaian CPU/RAM/disk. Baru tetapkan platform support dan baseline performa.
-7. **Resume stage (opsional).** Lakukan hanya bila ada use case: fingerprint
+8. **Resume stage (opsional).** Lakukan hanya bila ada use case: fingerprint
    scope/policy, method/URL/body hash, session generation nonrahasia, tool/config/
    template hash dan hasil stage. POST yang hasilnya ambigu tidak otomatis diulang.
 

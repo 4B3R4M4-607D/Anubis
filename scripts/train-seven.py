@@ -80,7 +80,11 @@ def main():
                 command+=['--workflow-file',str(workflow)]
             if login=='node':
                 requests=temp/'requests.json'
-                requests.write_text(json.dumps([{'url':base+'/blind-sqli','method':'POST','headers':{'Content-Type':['application/x-www-form-urlencoded']},'body':'username=labuser'}]))
+                requests.write_text(json.dumps([
+                    {'url':base+'/blind-sqli','method':'POST','headers':{'Content-Type':['application/x-www-form-urlencoded']},'body':'username=labuser'},
+                    {'url':base+'/arbitrary-file-retrieval?filename=DosAndDonts.txt','method':'GET',
+                     'path_traversal':{'parameter':'filename','payload':'../../../../etc/os-release','marker':'PRETTY_NAME='}}
+                ]))
                 command+=['--request-file',str(requests)]
             if login=='dvwa':
                 for endpoint in ['/vulnerabilities/csrf','/vulnerabilities/exec','/vulnerabilities/brute']:
@@ -97,6 +101,9 @@ def main():
                     assert not any(s.encode() in file.read_bytes() for s in secrets),'credential persisted'
             row={'service':name,'session':'fixture' if login else 'anonymous','scan_id':result['id'],'requests':result['requests'],'endpoints':len(result['endpoints']),'surfaces':len(result.get('surfaces',[])),'status':result['status'],'verdicts':{},'issue_stages':{}}
             for f in result['findings']:row['verdicts'][f['status']]=row['verdicts'].get(f['status'],0)+1
+            if login=='node':
+                row['path_traversal_candidates']=[f['title'] for f in result['findings'] if f['title']=='Path traversal canary retrieved']
+                assert row['path_traversal_candidates'], 'explicit lab canary traversal was not detected'
             for issue in result['issues']:row['issue_stages'][issue['stage']]=row['issue_stages'].get(issue['stage'],0)+1
             if seed:row['seed_reached']=any(seed.split('?')[0] in e['url'] and e['status_code']==200 for e in result['endpoints'])
             if login=='dvwa':
