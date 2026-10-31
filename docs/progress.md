@@ -102,6 +102,8 @@ to 2 when the tested parameter was skipped. Patched negative, deterministic-orde
 and budget-stop tests pass. `make build check`, race suite and 63-case corpus pass.
 See [architecture](architecture.md#wordlist-and-payload-provenance),
 [lab matrix](lab-coverage-matrix.md), and [TODO](developer-todo.md).
+Source checkpoint: `76b7db5` (with preceding documentation/curriculum checkpoints
+`7f04a75` and `f50bce1`).
 
 ## Next work and acceptance gates
 

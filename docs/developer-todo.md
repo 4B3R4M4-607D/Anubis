@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Baseline implementasi sebelum sesi ini: commit
-`20622f6`; sesi terbaru dicatat di [hermes.md](hermes.md).
+Terakhir diperbarui: 2026-11-01. Source checkpoint saat ini: commit `76b7db5`;
+sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
 

@@ -190,7 +190,7 @@ Hal berikut tidak memblokir implementasi dan akan dikalibrasi melalui regression
 
 ## Roadmap aktif setelah review THORN/BLACK-RECON
 
-Diperbarui 2026-11-01 setelah implementation checkpoint `05d7dec`. Review source
+Diperbarui 2026-11-01 setelah implementation checkpoint `76b7db5`. Review source
 referensi tercatat di [reference-review.md](reference-review.md); tidak ada kode
 referensi yang disalin atau dijalankan. Ambil konsep lalu implementasikan dengan
 request boundary, redaksi, dan model bukti Anubis sendiri.
