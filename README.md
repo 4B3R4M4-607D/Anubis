@@ -284,6 +284,27 @@ Example for the local Juice Shop lab:
 GET handlers can still perform state changes. Use this only on explicitly
 authorized endpoints and session contexts.
 
+For low-impact parameter-value fuzzing, the pinned SecLists
+`Fuzzing/special-chars.txt` corpus is available as `parameter-special-chars`.
+This opt-in mode accepts only one explicitly named scalar GET parameter, one
+printable ASCII candidate filter, and 1..25 candidates. For example, to test only
+an apostrophe in a local lab:
+
+```json
+[{"url":"http://127.0.0.1:38101/rest/products/search?q=anubis",
+  "method":"GET",
+  "parameter_fuzzing":{"parameter":"q","wordlist":"parameter-special-chars",
+    "candidate_exact":"'","max_candidates":1}}]
+```
+
+Each selected candidate is sent once and a stable response difference is repeated.
+Differences are observations only; Anubis queues its built-in deterministic SQLi
+check with controlled probes and controls. No response difference means the
+candidate produced no lead, not that the parameter is safe. Fuzzing is GET-only;
+credential brute force, state-changing POST fuzzing, and automatic browser
+execution are not part of this mode. Install the pinned corpus first with
+`anubis wordlists install parameter-special-chars`.
+
 For a numeric parameter whose arbitrary marker makes the baseline invalid, an
 operator can supply a harmless expected value such as `candidate_value: "1"`.
 Values are restricted to letters, digits, dot, underscore and hyphen. This value

@@ -348,6 +348,22 @@ func (f fixtureWordlist) ParameterNamesExact(id, name string, limit int) ([]stri
 	return f.Candidates(id, name, limit)
 }
 
+func (f fixtureWordlist) ParameterValues(id, contains, exact string, limit int) ([]string, int, int, int, int, string, error) {
+	values := f.candidates
+	if f.byFilter != nil {
+		selector := contains
+		if exact != "" {
+			selector = exact
+		}
+		values = f.byFilter[selector]
+	}
+	selected := append([]string(nil), values...)
+	if len(selected) > limit {
+		selected = selected[:limit]
+	}
+	return selected, len(values), 0, 0, max(0, len(values)-len(selected)), "fixture-sha256", nil
+}
+
 func TestContentDiscoveryValidationRequiresBoundedQuerylessGETDirectory(t *testing.T) {
 	valid := RequestSpec{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 5}}
 	if err := validateRequest(valid); err != nil {
@@ -363,6 +379,76 @@ func TestContentDiscoveryValidationRequiresBoundedQuerylessGETDirectory(t *testi
 	for _, spec := range cases {
 		if err := validateRequest(spec); err == nil {
 			t.Fatalf("invalid content discovery accepted: %+v", spec)
+		}
+	}
+}
+
+func TestParameterFuzzingRequiresExplicitBoundedGETParameter(t *testing.T) {
+	valid := RequestSpec{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateExact: "'", MaxCandidates: 1}}
+	if err := validateRequest(valid); err != nil {
+		t.Fatal(err)
+	}
+	cases := []RequestSpec{
+		{URL: valid.URL, Method: http.MethodPost, ParameterFuzzing: valid.ParameterFuzzing},
+		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "password", Wordlist: "parameter-special-chars", MaxCandidates: 1}},
+		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "other-list", MaxCandidates: 1}},
+		{URL: "http://lab.example/search?q=one&q=two", Method: http.MethodGet, ParameterFuzzing: valid.ParameterFuzzing},
+		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateContains: "'", CandidateExact: "'", MaxCandidates: 1}},
+		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", MaxCandidates: 26}},
+	}
+	for _, spec := range cases {
+		if err := validateRequest(spec); err == nil {
+			t.Fatalf("unsafe parameter fuzz spec accepted: %+v", spec.ParameterFuzzing)
+		}
+	}
+}
+
+func TestParameterFuzzingRecordsStableLeadButNotFinding(t *testing.T) {
+	var values []string
+	e, err := New(Options{Include: []string{"http://lab.example/search"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
+		WordlistSource: fixtureWordlist{candidates: []string{"!"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateExact: "!", MaxCandidates: 1}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			value := r.URL.Query().Get("q")
+			values = append(values, value)
+			body := "ordinary"
+			if value == "!" {
+				body = "stable alternate response"
+			}
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/plain"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Tried != 1 || r.WordlistRuns[0].Matches != 1 {
+		t.Fatalf("stable lead not accounted: %+v", r.WordlistRuns)
+	}
+	if len(r.Findings) != 0 {
+		t.Fatalf("candidate response difference promoted without verifier: %+v", r.Findings)
+	}
+	if len(values) < 4 { // seed, repeated control, candidate, confirmation
+		t.Fatalf("candidate did not receive a repeat control/confirmation: %v", values)
+	}
+}
+
+func TestParameterFuzzingPatchedControlHasNoLead(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example/search"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
+		WordlistSource: fixtureWordlist{candidates: []string{"!", "'"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", MaxCandidates: 2}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/plain"}}, Body: io.NopCloser(strings.NewReader("constant safe response"))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Matches != 0 || r.WordlistRuns[0].Tried != 2 || r.WordlistRuns[0].Untried != 0 {
+		t.Fatalf("patched-control accounting incorrect: %+v", r.WordlistRuns)
+	}
+	for _, issue := range r.Issues {
+		if issue.Stage == "discovery" {
+			t.Fatalf("patched control produced a lead: %+v", issue)
 		}
 	}
 }

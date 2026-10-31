@@ -41,6 +41,17 @@ features, schema compatibility, measured runs and remaining acceptance work.
 analysis; no reference source was copied or executed. Source maps are observations;
 historical verified counts must not be reused as current vulnerability metrics.
 
+Latest change: `parameter-special-chars` is a pinned SecLists low-impact, opt-in
+single-character GET parameter fuzzer. Stable response differences are leads only;
+the Juice Shop `<` candidate queued the built-in SQLi verifier, which independently
+confirmed the known issue. Full race suite and seven-app curriculum passed at
+`20261101T053614-curriculum`; see [progress](progress.md) and
+[lab matrix](lab-coverage-matrix.md). To replay, run
+`anubis wordlists install parameter-special-chars`, then
+`python3 scripts/train-seven.py`. The new mode is limited to one named scalar GET
+parameter and up to 25 candidates. Broader patched XSS parameter-fuzz coverage
+and Dalfox verifier integration remain open. Do not treat no-lead as a clean scan.
+
 Read this first, then [progress](progress.md), the latest session log
 [hermes](hermes.md), [plan](anubis-plan.md), [architecture](architecture.md), and
 the latest [checkpoint](checkpoints.md). The README is the operator entrypoint.

@@ -1,5 +1,18 @@
 # Development checkpoints
 
+## SecLists parameter-value fuzzer — 2026-11-01
+
+Implemented opt-in `parameter_fuzzing` over pinned SecLists
+`Fuzzing/special-chars.txt`, scoped to one printable ASCII candidate, one explicit
+GET parameter and 1..25 attempts. Stable differences are leads; built-in SQLi
+verification remains independent. Added positive/patched/validation engine tests,
+README/architecture/handoff/TODO updates, and a Juice Shop lesson in the seven-app
+curriculum. `make build check` passed. Curriculum summary:
+`anubis-data/training/20261101T053614-curriculum/summary.json`; Juice Shop scan
+`837a71ee5aecb1da914498fe` confirmed SQLi after one selected candidate; all other
+six seeds reached. No external target was scanned. Remaining: paired patched
+parameter-fuzz lesson and XSS/Dalfox corroboration.
+
 ## `.DS_Store` structural signature — 2026-11-01
 
 Replaced the eight-byte `Bud1` prefix check with bounded structural validation of

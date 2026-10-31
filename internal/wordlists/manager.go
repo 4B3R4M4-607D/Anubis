@@ -77,6 +77,14 @@ var Manifest = []Entry{{
 	Bytes:  54157, Lines: 6453, Category: "discovery/parameters",
 	Purpose: "bounded GET parameter-name candidates; accepted response differences go to built-in verifiers",
 	License: "MIT (repository license; preserve upstream notice)", Attribution: "Daniel Miessler / SecLists",
+}, {
+	ID: "parameter-special-chars", Repository: "https://github.com/danielmiessler/SecLists",
+	Commit: "00f80ec9cc39bed63ee40cf6805a6b1b77e87644",
+	Path:   "Fuzzing/special-chars.txt",
+	SHA256: "35d0cac8294508c83d31bcdbd263464c78064ea719be4e5a54ce96f4f24d327c",
+	Bytes:  64, Lines: 32, Category: "fuzzing/parameter-value",
+	Purpose: "opt-in single-character GET parameter robustness candidates; response changes are leads for deterministic verification",
+	License: "MIT (repository license; preserve upstream notice)", Attribution: "Daniel Miessler / SecLists",
 }}
 
 func (m Manager) client() *http.Client {
@@ -192,6 +200,56 @@ func (m Manager) ParameterNames(id, contains string, limit int) (selected []stri
 
 func (m Manager) ParameterNamesExact(id, name string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
 	return m.selectCandidates(id, name, limit, NormalizeParameterName, true)
+}
+
+// ParameterValues returns bounded, printable, single-character candidates from
+// the curated low-impact parameter-value corpus. Multi-character payloads are
+// deliberately rejected by this selector.
+func (m Manager) ParameterValues(id, contains, exact string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
+	e, err := m.entry(id)
+	if err != nil {
+		return
+	}
+	if id != "parameter-special-chars" || (contains != "" && exact != "") || len(contains) > 1 || len(exact) > 1 || limit < 1 || limit > 25 {
+		err = fmt.Errorf("parameter value fuzzing requires the curated single-character list and max_candidates 1..25")
+		return
+	}
+	if err = m.Verify(id); err != nil {
+		return
+	}
+	b, readErr := os.ReadFile(m.path(e))
+	if readErr != nil {
+		err = readErr
+		return
+	}
+	digest = e.SHA256
+	seen := make(map[string]bool)
+	for _, line := range strings.Split(string(b), "\n") {
+		candidate := strings.TrimSuffix(line, "\r")
+		if candidate == "" {
+			continue
+		}
+		input++
+		if len(candidate) != 1 || candidate[0] < 0x21 || candidate[0] > 0x7e {
+			filtered++
+			continue
+		}
+		if contains != "" && !strings.Contains(candidate, contains) || exact != "" && candidate != exact {
+			filtered++
+			continue
+		}
+		if seen[candidate] {
+			deduplicated++
+			continue
+		}
+		seen[candidate] = true
+		selected = append(selected, candidate)
+	}
+	if len(selected) > limit {
+		limited = len(selected) - limit
+		selected = selected[:limit]
+	}
+	return
 }
 
 func (m Manager) selectCandidates(id, contains string, limit int, normalize func(string) (string, bool), exact ...bool) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {

@@ -146,6 +146,21 @@ The installer stores the upstream license notice with the list. `wordlists updat
 re-downloads the currently pinned manifest; maintainers must review and pin a new
 commit/hash to advance upstream.
 
+The first parameter-value corpus is SecLists
+`Fuzzing/special-chars.txt`, pinned at commit
+`00f80ec9cc39bed63ee40cf6805a6b1b77e87644` (32 single printable ASCII
+candidates, SHA-256 `35d0cac8294508c83d31bcdbd263464c78064ea719be4e5a54ce96f4f24d327c`).
+It is intentionally opt-in and accepts one named scalar GET query parameter,
+one exact or substring character selector, and at most 25 candidates. The stable
+baseline is fetched twice; each candidate is sent once and any differing response
+is repeated before being recorded as an observation. A response difference can
+queue the built-in SQLi verifier, whose independent controls decide whether an
+SQLi finding is warranted. The character list itself never yields a vulnerability
+finding. Request errors, truncation, unstable controls and budget exhaustion are
+reported as coverage gaps. This small list is a robustness starter corpus, not a
+replacement for class-specific reviewed payloads or deterministic XSS/SQLi
+verifiers.
+
 Content discovery also requires an explicit request-file entry for a queryless GET
 directory, substring filter and candidate maximum. Two unique missing paths establish
 a normalized soft-404 control; unstable controls fail closed. Plain path candidates

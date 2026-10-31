@@ -41,6 +41,17 @@ reproduced its bounded LFI canary (4 tried, 8 untried). Scan IDs: Juice Shop
 `7e82873a0890c3a6f0504912`, bWAPP `8fdef4d3b6ba8195cee5bf3f`, VulnNodeApp
 `22fd8b76976c04899afd03b6`.
 
+After adding pinned SecLists parameter-value fuzzing, the seven-app curriculum ran
+again: `anubis-data/training/20261101T053614-curriculum/summary.json`. All seeds
+were reached; all scans remained partial. Juice Shop scan
+`837a71ee5aecb1da914498fe` selected and tried one `<` character, reproduced one
+stable response lead, then the built-in SQLi verifier independently confirmed its
+known error-based SQLi on `q`. The list digest is
+`35d0cac8294508c83d31bcdbd263464c78064ea719be4e5a54ce96f4f24d327c`. The separate
+apostrophe-only run `921be36a45c29eabd5032d47` produced no response difference;
+this is a no-lead control, not a negative vulnerability verdict. The other six
+apps retained their prior lesson coverage. No external target was scanned.
+
 The first parameter-name lesson used SecLists `burp-parameter-names.txt`, filtered
 to three `Search` names at each root except Juice Shop's known search API, where
 the exact name `q` was selected. Juice Shop produced a stable parameter lead and
@@ -100,6 +111,8 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 | Module / endpoint | Method | Expected control | Observed | Verdict | Scan ID |
 | --- | --- | --- | --- | --- | --- |
 | Juice Shop `/rest/products/search?q=` | GET | SQLi present in the shipped app | `Error-based SQL injection` (high) on `q`, verified by signature + control + repeat | correct positive | `462544ef240a3c879eebfeff` |
+| Juice Shop `/rest/products/search?q=anubis` + SecLists `parameter-special-chars` | GET | one selected punctuation candidate `<`; response difference is only a lead | Candidate repeated after stable difference; built-in SQLi verifier independently reproduced SQLite syntax error with original, benign control and confirmation; one verified SQLi on `q` | SecLists-to-deterministic-verifier positive passed; no automatic browser/XSS claim | `837a71ee5aecb1da914498fe` |
+| Juice Shop same parameter + apostrophe-only selector | GET | candidate may be ignored by endpoint | 1 selected/tried, 0 stable differences, no SQLi finding | no-lead control; not a clean security verdict | `921be36a45c29eabd5032d47` |
 | Juice Shop `/rest/user/login` | explicit JSON POST with dummy invalid credentials | login rejection must not be promoted to a vulnerability; protected/denied responses are coverage gaps | HTTP 401; Anubis recorded `access: explicit request denied` and did not mutate/probe body fields after rejection | access gate behaved as designed; login-abuse detection remains unassessed | `7e8569d79ac99d4c5637d88a` |
 | Juice Shop `/` + SecLists content discovery | bounded GET-only `common.txt` subset (`ftp`, max 5) | existing `/ftp` differs from missing-path controls | 5 candidates tried; `/ftp` recorded HTTP 200 as `wordlist:web-content-common`; 1 path differs, 0 findings | route discovery positive; observation only | `73996d00b0883008ea019c95` |
 | Juice Shop `/` + SecLists content discovery | bounded GET-only `common.txt` subset (`AdminTools`, max 1) | SPA soft-404 returns HTTP 200 for absent routes | candidate returned same normalized response as two random not-found controls; 1 candidate tried, 0 discovered endpoints | soft-404 negative passed | `9ab0cc19a99a009b7893c510` |

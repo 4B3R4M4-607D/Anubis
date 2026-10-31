@@ -95,6 +95,7 @@ type WordlistCandidateSource interface {
 	ContentPaths(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
 	ParameterNames(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
 	ParameterNamesExact(id, name string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
+	ParameterValues(id, contains, exact string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
 }
 
 type RequestSpec struct {
@@ -107,6 +108,7 @@ type RequestSpec struct {
 	PathTraversal       *PathTraversalSpec      `json:"path_traversal,omitempty"`
 	ContentDiscovery    *ContentDiscoverySpec   `json:"content_discovery,omitempty"`
 	ParameterDiscovery  *ParameterDiscoverySpec `json:"parameter_discovery,omitempty"`
+	ParameterFuzzing    *ParameterFuzzingSpec   `json:"parameter_fuzzing,omitempty"`
 	verifyOnlyParameter string
 }
 
@@ -135,6 +137,16 @@ type ParameterDiscoverySpec struct {
 	CandidateContains string `json:"candidate_contains"`
 	CandidateExact    string `json:"candidate_exact,omitempty"`
 	CandidateValue    string `json:"candidate_value,omitempty"`
+	MaxCandidates     int    `json:"max_candidates"`
+}
+
+// ParameterFuzzingSpec selects bounded, single-character GET values for one
+// explicitly named query parameter. Stable differences are leads only.
+type ParameterFuzzingSpec struct {
+	Parameter         string `json:"parameter"`
+	Wordlist          string `json:"wordlist"`
+	CandidateContains string `json:"candidate_contains,omitempty"`
+	CandidateExact    string `json:"candidate_exact,omitempty"`
 	MaxCandidates     int    `json:"max_candidates"`
 }
 
@@ -201,6 +213,25 @@ func validateRequest(s RequestSpec) error {
 		}
 		if _, err := url.ParseQuery(u.RawQuery); err != nil {
 			return fmt.Errorf("parameter discovery URL has invalid control query: %w", err)
+		}
+	}
+	if s.ParameterFuzzing != nil {
+		p := s.ParameterFuzzing
+		filters := 0
+		for _, filter := range []string{p.CandidateContains, p.CandidateExact} {
+			if filter != "" {
+				filters++
+				if len(filter) != 1 || filter[0] < 0x21 || filter[0] > 0x7e {
+					return fmt.Errorf("parameter fuzzing selector must be one printable ASCII character")
+				}
+			}
+		}
+		if s.Method != http.MethodGet || s.Body != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.TokenSourceURL != "" || p.Parameter == "" || sensitiveInput(p.Parameter) || p.Wordlist != "parameter-special-chars" || filters > 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
+			return fmt.Errorf("parameter fuzzing requires an explicit GET query parameter, pinned parameter-special-chars list and max_candidates 1..25")
+		}
+		values, parseErr := url.ParseQuery(u.RawQuery)
+		if parseErr != nil || len(values[p.Parameter]) != 1 {
+			return fmt.Errorf("parameter fuzzing requires exactly one scalar value for the selected query parameter")
 		}
 	}
 	if p := s.PathTraversal; p != nil {
@@ -544,6 +575,156 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 	}
 }
 
+func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec RequestSpec, baseline response) {
+	p := spec.ParameterFuzzing
+	if p == nil {
+		return
+	}
+	source := e.options.WordlistSource
+	if source == nil {
+		source = wordlists.Manager{Dir: e.options.WordlistsDir}
+	}
+	selected, input, deduplicated, filtered, limited, digest, err := source.ParameterValues(p.Wordlist, p.CandidateContains, p.CandidateExact, p.MaxCandidates)
+	safe := make([]string, 0, len(selected))
+	seen := map[string]bool{}
+	for _, value := range selected {
+		if len(value) != 1 || value[0] < 0x21 || value[0] > 0x7e || p.CandidateContains != "" && !strings.Contains(value, p.CandidateContains) || p.CandidateExact != "" && value != p.CandidateExact {
+			filtered++
+			continue
+		}
+		if seen[value] {
+			deduplicated++
+			continue
+		}
+		seen[value] = true
+		safe = append(safe, value)
+	}
+	selected = safe
+	run := model.WordlistRun{ID: p.Wordlist, Mode: "parameter-value-fuzzing", SHA256: digest, InputEntries: input, Deduplicated: deduplicated, Filtered: filtered, Selected: len(selected), Limited: limited}
+	index := len(e.result.WordlistRuns)
+	e.result.WordlistRuns = append(e.result.WordlistRuns, run)
+	if err != nil {
+		e.result.WordlistRuns[index].StopReason = "wordlist-unavailable-or-invalid"
+		e.issue("coverage", spec.URL, "pinned parameter-value fuzz list unavailable or invalid")
+		return
+	}
+	if len(selected) == 0 {
+		e.result.WordlistRuns[index].StopReason = "candidate-filter-empty"
+		e.issue("coverage", spec.URL, "pinned parameter-value list has no candidates selected by the explicit filter")
+		return
+	}
+	baseURL, _ := url.Parse(spec.URL)
+	baseValues := baseURL.Query()
+	baseValue := baseValues.Get(p.Parameter)
+	baseControl, requestErr := e.http.request(ctx, spec, stageCrawl)
+	if requestErr != nil {
+		e.fetchIssue("parameter-fuzz-control", spec.URL, requestErr)
+		e.stopContentDiscovery(index, len(selected), requestErr)
+		return
+	}
+	baseSig := parameterValueResponseSignature(baseline, spec.URL, p.Parameter, baseValue)
+	controlSig := parameterValueResponseSignature(baseControl, spec.URL, p.Parameter, baseValue)
+	if baseline.Truncated || baseControl.Truncated || baseSig != controlSig {
+		e.result.WordlistRuns[index].StopReason = "unstable-baseline-control"
+		e.result.WordlistRuns[index].Untried = len(selected)
+		e.issue("coverage", spec.URL, "parameter fuzzing stopped because the repeated baseline was unstable or truncated")
+		return
+	}
+	if limited > 0 {
+		e.result.WordlistRuns[index].StopReason = "candidate-limit-reached"
+	} else {
+		e.result.WordlistRuns[index].StopReason = "candidate-list-exhausted"
+	}
+	verificationQueued := false
+	for _, candidate := range selected {
+		if ctx.Err() != nil {
+			e.stopContentDiscovery(index, len(selected), ctx.Err())
+			return
+		}
+		probe, supported := setRequestValue(spec, p.Parameter, candidate)
+		if !supported {
+			e.issue("request", spec.URL, "parameter fuzzing could not replace the selected scalar query parameter")
+			e.result.WordlistRuns[index].StopReason = "parameter-unsupported"
+			e.result.WordlistRuns[index].Untried = len(selected) - e.result.WordlistRuns[index].Tried
+			return
+		}
+		probe.ParameterFuzzing = nil
+		first, firstErr := e.http.request(ctx, probe, stageCrawl)
+		if firstErr != nil {
+			if !errors.Is(firstErr, errReservedBudget) && !errors.Is(firstErr, errBudgetExhausted) && !errors.Is(firstErr, context.Canceled) && !errors.Is(firstErr, context.DeadlineExceeded) {
+				e.result.WordlistRuns[index].Tried++
+			}
+			e.fetchIssue("parameter-value-fuzz", spec.URL, firstErr)
+			e.stopContentDiscovery(index, len(selected), firstErr)
+			return
+		}
+		e.result.WordlistRuns[index].Tried++
+		if first.Truncated {
+			e.result.WordlistRuns[index].StopReason = "candidate-response-truncated"
+			e.result.WordlistRuns[index].Untried = len(selected) - e.result.WordlistRuns[index].Tried
+			e.issue("coverage", spec.URL, "parameter fuzz candidate response was truncated")
+			return
+		}
+		if first.Status == http.StatusNotFound || first.Status == http.StatusUnauthorized || first.Status == http.StatusForbidden || first.Status >= 500 {
+			continue
+		}
+		firstSig := parameterValueResponseSignature(first, probe.URL, p.Parameter, candidate)
+		if firstSig == baseSig {
+			continue
+		}
+		second, secondErr := e.http.request(ctx, probe, stageCrawl)
+		if secondErr != nil {
+			e.fetchIssue("parameter-value-fuzz-confirm", spec.URL, secondErr)
+			e.stopContentDiscovery(index, len(selected), secondErr)
+			return
+		}
+		if second.Truncated {
+			e.result.WordlistRuns[index].StopReason = "candidate-response-truncated"
+			e.result.WordlistRuns[index].Untried = len(selected) - e.result.WordlistRuns[index].Tried
+			e.issue("coverage", spec.URL, "parameter fuzz confirmation response was truncated")
+			return
+		}
+		secondSig := parameterValueResponseSignature(second, probe.URL, p.Parameter, candidate)
+		if secondSig != firstSig || second.Status != first.Status {
+			continue
+		}
+		e.result.WordlistRuns[index].Matches++
+		observationURL := *baseURL
+		q := observationURL.Query()
+		q.Set(p.Parameter, "[ANUBIS_VALUE]")
+		observationURL.RawQuery = q.Encode()
+		e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{Method: http.MethodGet, ContextID: contextID, URL: redact.URL(observationURL.String()), StatusCode: first.Status, ContentType: first.Header.Get("Content-Type"), Source: "wordlist:" + p.Wordlist})
+		// The corpus supplies only a candidate. The existing SQLi verifier uses
+		// its own controlled payloads and controls on this same query parameter.
+		if !verificationQueued {
+			e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: http.MethodGet, URL: spec.URL, Values: baseValues, Key: p.Parameter, Baseline: baseline, BaselineKnown: true})
+			verificationQueued = true
+		}
+	}
+	finalRun := &e.result.WordlistRuns[index]
+	finalRun.Untried = len(selected) - finalRun.Tried
+	if finalRun.Matches > 0 {
+		finalRun.StopReason = "candidate-values-differ-from-baseline"
+		e.issue("discovery", spec.URL, fmt.Sprintf("%d parameter-value candidates caused stable response differences; the selected parameter was sent to the built-in SQLi verifier", finalRun.Matches))
+	} else if finalRun.Limited > 0 {
+		finalRun.StopReason = "candidate-limit-reached-no-parameter-difference"
+	} else {
+		finalRun.StopReason = "candidate-list-exhausted-no-parameter-difference"
+	}
+}
+
+func parameterValueResponseSignature(r response, requestURL, parameter, value string) string {
+	signature := contentResponseSignature(r, requestURL)
+	variants := []string{value, url.QueryEscape(value), html.EscapeString(value)}
+	sort.Slice(variants, func(i, j int) bool { return len(variants[i]) > len(variants[j]) })
+	for _, variant := range variants {
+		if variant != "" {
+			signature = strings.ReplaceAll(signature, variant, "<ANUBIS_VALUE>")
+		}
+	}
+	return strings.ReplaceAll(signature, parameter, "<ANUBIS_PARAMETER>")
+}
+
 func parameterResponseSignature(r response, requestURL, name, marker string) string {
 	signature := contentResponseSignature(r, requestURL)
 	for _, value := range []string{marker, url.QueryEscape(marker), name, url.QueryEscape(name)} {
@@ -752,6 +933,10 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 		e.verifyPathTraversal(ctx, contextID, spec, r)
 		e.discoverContentPaths(ctx, contextID, spec)
 		e.discoverParameterNames(ctx, contextID, spec, r)
+		if spec.ParameterFuzzing != nil {
+			e.fuzzParameterValues(ctx, contextID, spec, r)
+			continue // Candidate changes are leads; only the selected deterministic verifier runs.
+		}
 		if spec.ParameterDiscovery != nil {
 			continue // Only the selected discovered parameter is sent to built-in checks below.
 		}

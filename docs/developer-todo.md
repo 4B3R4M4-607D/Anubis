@@ -126,9 +126,19 @@ make those checks part of Anubis.
   hanya karena collision substring kini diterima, tanpa kandidat lama yang diterima
   berubah menjadi ditolak. Audit ini mengukur filter nama saja, bukan keamanan request
   setiap parameter; unknown compound masih disaring konservatif.
-- [ ] Tambah dan uji daftar SecLists untuk kelas parameter fuzzing low-impact; pin
-  commit/path/hash/lisensi dan perluas kandidat ke verifier tanpa menaikkan lead
-  menjadi finding. Nama parameter kini tersedia; payload class masih belum.
+- [x] Tambah SecLists `Fuzzing/special-chars.txt` sebagai corpus parameter-value
+  low-impact; pin commit/path/hash/lisensi. Request-file membatasi fuzzing ke satu
+  karakter printable pada satu parameter GET eksplisit, maksimum 25. Perbedaan
+  stabil hanya menjadi lead dan mengantre built-in SQLi verifier.
+- [x] Uji positive dan patched engine fixture serta validasi method, sensitive
+  parameter, wordlist, query scalar, selector dan batas. Juice Shop local `q`
+  dengan kandidat `<` menghasilkan lead stabil dan SQLi verified via kontrol
+  deterministik; apostrophe run no-lead dicatat sebagai coverage, bukan clean bill.
+  Curriculum tujuh lab lulus, scan Juice Shop mencatat list SHA-256 dan 1/1/1
+  selected/tried/matches. Summary `20261101T053614-curriculum`.
+- [ ] Perluas lesson parameter-value ke endpoint rentan/patched lain dan tambahkan
+  verifier XSS berbasis Dalfox untuk kandidat kelas XSS yang dipatok; jangan
+  menganggap respons berubah sebagai XSS.
 - [ ] Evaluasi daftar SecLists khusus XSS/SQLi sebagai sumber kandidat saja;
   teruskan kandidat ke Dalfox/sqlmap atau verifier deterministik terkait, jangan
   anggap kecocokan payload sebagai finding.

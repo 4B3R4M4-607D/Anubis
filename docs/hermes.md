@@ -1,5 +1,31 @@
 # Hermes development log
 
+## Follow-up — pinned SecLists parameter-value fuzzing (2026-11-01)
+
+Added manifest entry `parameter-special-chars` from SecLists
+`Fuzzing/special-chars.txt`, pinned at commit
+`00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, with SHA-256
+`35d0cac8294508c83d31bcdbd263464c78064ea719be4e5a54ce96f4f24d327c` (32 ASCII
+candidates). New request-file field `parameter_fuzzing` is constrained to GET, one
+named scalar query parameter, one exact/substring printable ASCII selector and
+1..25 candidates. The stable baseline is fetched twice; each candidate is sent
+once; stable response differences are repeated and recorded as observations. A
+lead may queue the existing deterministic SQLi verifier; it never becomes a
+finding solely because it came from SecLists. Results include the list digest and
+bounded candidate counts; raw candidate values are not added to result endpoints.
+
+Added engine tests for positive stable differences, constant patched control and
+unsafe request rejection. Updated the end-to-end seven-app curriculum to install
+the pinned list privately for the Juice Shop run and assert both list accounting
+and independent SQLi confirmation. Validation passed: `make build`, focused
+wordlist/scan tests, `make check` (vet and race suite), and all seven curriculum
+seeds. Juice Shop scan `837a71ee5aecb1da914498fe` used 67 requests; the `<`
+candidate gave one stable lead and built-in SQLi verified `q`. Separate apostrophe
+scan `921be36a45c29eabd5032d47` had no parameter difference and no SQLi verdict.
+That result is no-lead coverage, not proof of safety. Full summary is
+`anubis-data/training/20261101T053614-curriculum/summary.json`; no external target
+was tested. Broader XSS parameter fuzz paired with Dalfox remains TODO.
+
 ## Follow-up — validate `.DS_Store` structure before reporting (2026-11-01)
 
 The previous signature accepted any response beginning with the eight-byte

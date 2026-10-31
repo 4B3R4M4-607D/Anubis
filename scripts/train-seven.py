@@ -95,6 +95,19 @@ def main():
                      'path_traversal':{'parameter':'filename','wordlist':'lfi-path-test','candidate_contains':'etc/passwd','max_candidates':12,'marker':'root:x:0:0'}}
                 ]))
                 command+=['--request-file',str(requests)]
+            if login is None and name=='juice-shop':
+                # Exercise the pinned low-impact SecLists parameter-value path
+                # against the intentionally vulnerable local search API.
+                wordlist_home=home/name/'wordlists';wordlist_home.mkdir(parents=True,exist_ok=True)
+                for wordlist_file in ['parameter-special-chars.txt','SecLists-LICENSE.txt']:
+                    source=ROOT/'anubis-data'/'wordlists'/wordlist_file
+                    assert source.is_file(), 'install parameter-special-chars before curriculum training'
+                    shutil.copyfile(source,wordlist_home/wordlist_file)
+                    os.chmod(wordlist_home/wordlist_file,0o600)
+                requests=temp/'requests.json'
+                requests.write_text(json.dumps([{'url':base+'/rest/products/search?q=anubis','method':'GET',
+                    'parameter_fuzzing':{'parameter':'q','wordlist':'parameter-special-chars','candidate_exact':'<','max_candidates':1}}]))
+                command+=['--request-file',str(requests)]
             if login=='dvwa':
                 for endpoint in ['/vulnerabilities/csrf','/vulnerabilities/exec','/vulnerabilities/brute']:
                     command+=['--exclude',base+endpoint]
@@ -120,6 +133,10 @@ def main():
                 assert row['path_traversal_candidates'], 'explicit lab canary traversal was not detected'
                 assert len(row['wordlist_runs'])==1 and row['wordlist_runs'][0]['sha256']=='aa19c81e1048550749dadc4b6fee70816be9e33a84587eb5e9eea5d95b1a40e8', 'pinned SecLists provenance missing'
                 assert row['wordlist_runs'][0]['selected']<=12 and row['wordlist_runs'][0]['tried']<=12 and row['wordlist_runs'][0]['matches']==1, 'wordlist budget/accounting invalid'
+            if name=='juice-shop':
+                fuzz_runs=[entry for entry in row['wordlist_runs'] if entry['id']=='parameter-special-chars']
+                assert len(fuzz_runs)==1 and fuzz_runs[0]['selected']==1 and fuzz_runs[0]['tried']==1 and fuzz_runs[0]['matches']==1, 'SecLists parameter-value fuzz/verifier lead was not reproduced'
+                assert any(f['status']=='verified' and f['title']=='Error-based SQL injection' and f.get('parameter')=='q' for f in result['findings']), 'deterministic SQLi verifier did not confirm Juice Shop lead'
             for issue in result['issues']:row['issue_stages'][issue['stage']]=row['issue_stages'].get(issue['stage'],0)+1
             if seed:row['seed_reached']=any(seed.split('?')[0] in e['url'] and e['status_code']==200 for e in result['endpoints'])
             if login=='dvwa':

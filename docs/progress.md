@@ -1,5 +1,27 @@
 # Current progress
 
+## 2026-11-01 — pinned SecLists parameter-value fuzzing
+
+Added `parameter-special-chars` from pinned SecLists
+`Fuzzing/special-chars.txt` (commit `00f80ec9cc39bed63ee40cf6805a6b1b77e87644`,
+SHA-256 `35d0cac8294508c83d31bcdbd263464c78064ea719be4e5a54ce96f4f24d327c`). The
+new explicit request-file mode supports one printable ASCII candidate selector,
+one scalar GET query parameter and a 1..25 candidate limit. Stable response changes
+are observations only and queue the built-in SQLi verifier; the corpus cannot
+directly create a vulnerability finding. README, architecture and developer TODO
+were updated.
+
+Validation: `make build`, focused `go test ./internal/scan ./internal/wordlists`,
+and full `make check` (vet + race suite) passed. Positive and patched engine
+fixtures passed. The seven-app curriculum passed at
+`anubis-data/training/20261101T053614-curriculum/summary.json`; all seeds reached.
+Juice Shop scan `837a71ee5aecb1da914498fe` used 67 requests, selected/tried/matched
+one `<` candidate and independently verified SQLi on `q`. A separate apostrophe
+candidate run selected/tried 1 with 0 response differences; that is no lead, not a
+clean verdict. Other six app outcomes are in the lab matrix. No external target
+was touched. Remaining acceptance: broader positive/patched parameter-value
+coverage, especially a Dalfox-backed XSS candidate/verifier pair.
+
 Updated 2026-11-01 (seventeenth update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
