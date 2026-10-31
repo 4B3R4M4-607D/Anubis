@@ -54,6 +54,12 @@ Port lab 38101–38107.
 
 ## 2A. Wordlist manager SecLists — LFI DAN CONTENT DISCOVERY AKTIF; PERLUASAN TODO
 
+Design decision: SecLists is the maintained upstream for suitable payload/wordlist
+corpora. Add only pinned, reviewed, low-impact classes with a clear check, bounded
+selection, and lab positive/patched controls. SecLists credential brute-force and
+password-spray lists are explicitly out of scope; their presence upstream does not
+make those checks part of Anubis.
+
 - [x] Manifest curated awal: `lfi-path-test`, pin commit upstream,
   `Fuzzing/LFI/LFI-LFISuite-pathtotest.txt`, SHA-256, size, kategori, purpose,
   lisensi dan attribution.
@@ -108,8 +114,9 @@ Port lab 38101–38107.
   verified pada 2 rps, 1 thread. Summary `20261101T050855-auth-parameter-discovery` (latest replay; verified positives reconfirmed).
   Juice Shop `q` sudah menjadi positive sebelumnya. WebGoat SQLi kini punya paired
   positive/patched control, tetapi parameter-name discovery di lab tetap root-only.
-  Lesson endpoint-specific WebWolf dan VulnerableApp masih perlu positive/patched
-  controls.
+  WebWolf local callback receiver sudah lulus nonce control; scanner OAST integration
+  dan vulnerability lesson belum ada. VulnerableApp masih perlu endpoint-specific
+  positive/patched controls.
 - [ ] Perluas parameter-name lesson ke tiga lab tersisa dan pasangkan kontrol negatif
   stabil per aplikasi; jangan simpulkan tidak ada parameter dari root/prefix terbatas.
 - [x] Audit semantic-name blocklist terhadap seluruh 6.453 entry SecLists. Tokenizer
@@ -233,14 +240,18 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 
 ## 4. OAST: buktikan collector sebelum verifier
 
+- [x] Local WebWolf receiver `/WebWolf/landing/{nonce}` menerima callback kontrol dari
+  host dan nonce unik muncul di authenticated `/WebWolf/requests`; nonce kontrol yang
+  tidak dikirim tidak muncul. Harness: `python3 scripts/test-webwolf-callback.py`. Ini
+  hanya menguji receiver lokal, bukan callback dari target atau integrasi Anubis.
 - [ ] Gunakan provider yang dipilih operator; jelaskan data yang dikirim.
 - [ ] Buktikan callback terkontrol benar-benar diterima (bukan hanya proses client
   berjalan). Uji provider unavailable, timeout, cancellation, duplicate.
 - [ ] Rancang korelasi callback → scan/request dengan nonce unik dan expiry.
 - [ ] Pisahkan event collector dari verdict.
 
-Tidak dikerjakan pada sesi 2026-11-01: belum ada provider yang dipilih operator, dan
-mengarang satu akan melanggar batas privasi target.
+Belum dikerjakan: belum ada provider publik yang dipilih operator. Tidak ada callback
+provider publik atau target eksternal yang dipanggil.
 
 ## 5. Browser XSS tetap opsional
 

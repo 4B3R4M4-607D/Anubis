@@ -119,6 +119,8 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 
 | WebGoat SQL Injection lesson 2 `/WebGoat/SqlInjection/attack2` + PreparedStatement lesson `/WebGoat/SqlInjectionMitigations/attack10a` | explicit authenticated POST | SELECT lesson positive truthy/falsy control; mitigation lesson patched control | 22 requests (1 crawl, 21 verify); one potential Boolean SQLi on `query`; 0 SQLi findings on PreparedStatement control; cookie leak checks passed | paired positive/patched control passed; signal remains potential | `433c4c0b082f871132e9c269` |
 
+| WebWolf local landing receiver `/WebWolf/landing/{nonce}` | anonymous GET callback; inbox read as fixture account | one unique nonce should be captured; unsubmitted nonce control absent | host harness got HTTP 200 and found its unique nonce in `/WebWolf/requests`; negative token absent. This did not originate from a target scan. | receiver positive/nonce correlation passed; no SSRF verdict or Anubis OAST integration claim | `20261101T052109-webwolf-callback` |
+
 ## Gap reasons, kept separate from detector false negatives
 
 1. **Method profile.** The engine schedules GET and only POST actions the operator

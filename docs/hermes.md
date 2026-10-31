@@ -1,5 +1,29 @@
 # Hermes development log
 
+## Architecture decision — SecLists as curated corpus source (2026-11-01)
+
+Confirmed SecLists as the preferred upstream for suitable fuzzing and scanner
+payload corpora, avoiding manually maintained duplicates. The architecture requires
+pinning commit/path/hash/license and explicit check purpose, then selecting a small
+bounded corpus with positive and patched lab controls before enabling it. This is
+consistent with the existing LFI/content/parameter manifests and open TODO for
+low-impact parameter fuzzing plus XSS/SQLi candidate lists. SecLists credential
+brute-force/password-spray corpora remain unsupported; fuzz lists do not enable
+requests by themselves or bypass scope, rate, concurrency, and request budgets.
+
+## Follow-up — WebWolf local callback receiver control (2026-11-01)
+
+Inspected the embedded WebWolf mappings and lesson docs. `/WebWolf/landing/**` is the
+unauthenticated landing receiver; `/WebWolf/requests` is the authenticated inbox.
+`python3 scripts/test-webwolf-callback.py` sends one host-originated GET with a unique
+nonce, logs into the inbox separately, and verifies the nonce is present while an
+unsubmitted control token is absent. Both HTTP statuses were 200. Summary:
+`anubis-data/training/20261101T052109-webwolf-callback/summary.json`. This validates
+the local receiver only, not a target-originated callback or Anubis OAST. WebGoat SSRF
+Task2 source accepts only exact `http://ifconfig.pro`; that external request was not
+made. No public OAST provider or external target was contacted.
+
+
 ## Follow-up — endpoint-specific WebGoat SQLi differential (2026-11-01)
 
 Inspected the local WebGoat lesson catalog and handler mapping, then added a paired

@@ -1,5 +1,16 @@
 # Development checkpoints
 
+## WebWolf local callback receiver control — 2026-11-01
+
+Added `scripts/test-webwolf-callback.py`. It sends a single host-originated GET to
+`/WebWolf/landing/{unique-token}`, authenticates separately to the inbox, then verifies
+the unique callback is present and an unsubmitted token is absent. HTTP status was 200
+for both callback and inbox. Summary: `anubis-data/training/20261101T052109-webwolf-callback/summary.json`.
+This confirms the local receiver and exact token lookup only; it does not exercise
+target-originated SSRF or integrate WebWolf with `anubis oast listen`. The WebGoat
+SSRF Task2 class accepts only exact `http://ifconfig.pro`; that external fetch was not
+run. No public OAST provider or non-lab target was contacted.
+
 ## WebGoat endpoint-specific SQLi training — 2026-11-01
 
 Added `scripts/train-webgoat-sqli.py`. The harness logs into the local WebGoat fixture,

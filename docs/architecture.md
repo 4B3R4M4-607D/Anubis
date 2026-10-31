@@ -90,23 +90,39 @@ same-origin URL. The browser is not launched by Anubis.
 
 ### Wordlist and payload provenance
 
-SecLists is Anubis's source for reviewed payload and wordlist data; we should not
-hand-maintain duplicate payload collections. The manager contains a curated LFI
-canary list, a common web-content path list and a GET parameter-name list. Each
-entry pins the upstream commit and file path, SHA-256,
-category, purpose, license/attribution and size. Lists are installed and
+SecLists is Anubis's upstream source for reviewed payload and wordlist data; we
+should not hand-maintain duplicate payload collections when a suitable upstream
+list exists. The manager contains a curated LFI canary list, a common web-content
+path list and a GET parameter-name list. Each entry pins the upstream commit and
+file path, SHA-256, category, purpose, license/attribution and size. Lists are installed and
 re-fetched explicitly under the user's Anubis data home (no sudo), verified
 before use, and never fetched from a moving branch during a scan. A scan records
 the exact list hash and version so a candidate run can be reproduced.
 
 Add lists by reviewed detector/use case, rather than downloading or enabling all
 of SecLists: examples include content/path discovery, LFI, and bounded parameter
-or input fuzzing. Each list needs a documented selection policy, request budget,
-expected evidence, and lab positive/negative coverage before it is enabled in a
-scan profile. Keep discovery lists distinct from exploit-verification lists: a
+or input fuzzing. SecLists brute-force collections are source material only; Anubis
+does not perform credential brute force or password spraying. A list must never
+enable a check by itself. Each supported list needs a documented selection policy,
+request budget, expected evidence, and lab positive/negative coverage before it is
+available to a scan profile. Fuzzing is opt-in, restricted to a declared parameter
+and method, and uses low-impact candidates by default; action-like routes,
+state-changing methods, destructive payload classes and unbounded corpus runs are
+excluded unless a separately designed, explicitly scoped feature supports them.
+Keep discovery lists distinct from exploit-verification lists: a
 matching path or reflected string is a lead, not a finding. Prefer a deterministic
 verifier such as Dalfox or sqlmap where appropriate, and report its evidence
 separately from the candidate list that produced the lead.
+
+The wordlist manifest is curated by maintainers from SecLists paths, not by
+accepting arbitrary paths or fetching the whole repository at runtime. A list
+entry records the upstream commit, path, digest, license/attribution, intended
+check, safe default selector, and maximum candidate/request cost. An operator may
+install or update a pinned entry; the scanner uses only the installed verified
+copy. Findings retain the list ID and digest for reproducibility, while reports
+avoid printing sensitive payloads. Add a new corpus only after lab tests show both
+a useful positive signal and a patched/negative control, plus correct budget and
+coverage accounting.
 
 The path traversal verifier can consume this list only through an explicit
 request-file entry naming the endpoint, scalar parameter, substring filter,

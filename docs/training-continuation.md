@@ -156,3 +156,14 @@ checks CLI/artifact redaction, and expects a potential truthy/falsy SQL differen
 SQLi finding on the PreparedStatement mitigation lesson. The positive remains unverified.
 Latest result was 22 requests (1 crawl, 21 verify), scan `433c4c0b082f871132e9c269`;
 private summary `anubis-data/training/20261101T051614-webgoat-sqli/summary.json`.
+
+
+## WebWolf local callback receiver control (2026-11-01)
+
+`python3 scripts/test-webwolf-callback.py` sends one host-originated GET to the
+unauthenticated `/WebWolf/landing/{nonce}` receiver, logs into the WebWolf inbox, and
+checks that the unique nonce appears while an unsubmitted control nonce does not.
+Latest result: one callback captured; summary
+`anubis-data/training/20261101T052109-webwolf-callback/summary.json`. This is a local
+receiver/correlation check only: it does not test a target-generated callback, an
+Anubis SSRF verdict, or public Interactsh.

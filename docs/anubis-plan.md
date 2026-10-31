@@ -238,10 +238,12 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
    Lanjutkan ke bWAPP XSS POST, discovery SPA dan Juice Shop write surfaces. Setiap gap punya
    reproducer dan kontrol; semua temuan tool tetap status potential sampai operator
    mereproduksi atau verifier punya proof memadai.
-5. **OAST terukur.** Buktikan callback nyata outbound melalui provider yang dipilih
-   operator; korelasikan token callback unik dengan request, uji timeout/expired/
-   duplicate dan callback asing. Jangan klaim SSRF terverifikasi dari listener
-   hidup saja.
+5. **OAST terukur.** WebWolf lokal menerima satu callback host-originated dan nonce
+   unik ditemukan di inbox, tetapi belum membuktikan target-to-collector maupun
+   integrasi Anubis. Provider publik belum dipilih operator. Berikutnya, gunakan fixture
+   SSRF lokal yang dapat diarahkan ke WebWolf atau provider yang dipilih; korelasikan
+   token callback unik dengan request, uji timeout/expired/duplicate dan callback
+   asing. Jangan klaim SSRF terverifikasi dari listener hidup saja.
 6. **Keputusan browser.** Tetap off/manual sampai kebutuhan konkret ada. Bila
    diteruskan, buktikan proxy/egress untuk halaman, subresource, redirect, dan
    browser runtime serta kontrol positif-negatif sebelum verdict XSS berubah.

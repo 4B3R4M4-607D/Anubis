@@ -58,7 +58,9 @@ The bounded seven-lab lesson can be replayed with
 keeps each run under `anubis-data/training/` (ignored by Git). Authenticated positive
 controls can be replayed with `python3 scripts/train-parameter-authenticated.py`; it
 obtains fixture cookies in the harness and checks that cookie values do not enter
-CLI output or artifacts. WebGoat SQLi POST lesson: `python3 scripts/train-webgoat-sqli.py`;
+CLI output or artifacts. The local WebWolf receiver control can be replayed with
+`python3 scripts/test-webwolf-callback.py`; it sends one loopback callback with a unique
+nonce and checks the authenticated inbox. This does not exercise target-originated OAST. WebGoat SQLi POST lesson: `python3 scripts/train-webgoat-sqli.py`;
 it uses a read-only lesson SELECT and asserts one potential differential, not verified.
 
 For LFI canary verification, install the pinned list with

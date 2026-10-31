@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (thirteenth update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (fourteenth update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -48,6 +48,14 @@ own source versions and must not override this board.
   verified result; temporary fixture cookies passed leak checks. Summary:
   `20261101T050855-auth-parameter-discovery` (latest replay; all three positives reconfirmed). WebWolf and VulnerableApp
   still need endpoint-specific controls; WebGoat has a paired SQLi lesson documented below.
+
+- Local WebWolf callback receiver passed a unique-nonce control: one host-originated
+  GET to `/WebWolf/landing/{nonce}` returned 200, authenticated `/WebWolf/requests`
+  displayed it, and an unsubmitted nonce control was absent. Summary:
+  `20261101T052109-webwolf-callback`. This proves the local receiver only; it does
+  not prove target-originated SSRF or Anubis OAST integration. WebGoat SSRF Task2 was
+  source-inspected and only accepts exact `http://ifconfig.pro`; it was not run against
+  that external host. No public provider was contacted.
 
 - WebGoat has a paired endpoint-specific SQLi lesson: authenticated POST to
   `/WebGoat/SqlInjection/attack2` (read-only SELECT) yields a truthy/falsy signal;
