@@ -14,46 +14,215 @@ import (
 	"anubis/internal/scan"
 )
 
+// ExpectFinding asserts that at least one finding with Status exists whose title
+// contains TitleContains. EvidenceNotContains is a leak control: a detector that
+// echoes a secret or credential into evidence fails the case.
+type ExpectFinding struct {
+	Status              string `json:"status"`
+	TitleContains       string `json:"title_contains"`
+	EvidenceNotContains string `json:"evidence_not_contains,omitempty"`
+}
+
+// ExpectIssue asserts a coverage/access/availability gap. A detector that reports
+// nothing about an unavailable application hides a false negative.
+type ExpectIssue struct {
+	Stage          string `json:"stage"`
+	ReasonContains string `json:"reason_contains,omitempty"`
+}
+
 type Case struct {
 	ID                string `json:"id"`
 	Category          string `json:"category"`
 	Description       string `json:"description"`
 	ExpectedVerified  int    `json:"expected_verified"`
 	ExpectedPotential int    `json:"expected_potential"`
-	Variant           string `json:"-"`
+	// ExpectStatus defaults to "completed". A coverage gap intentionally marks a
+	// scan "partial", so cases that assert gaps must state it explicitly.
+	ExpectStatus      string          `json:"expect_status,omitempty"`
+	ExpectFindings    []ExpectFinding `json:"expect_findings,omitempty"`
+	ExpectIssues      []ExpectIssue   `json:"expect_issues,omitempty"`
+	ForbidIssueStages []string        `json:"forbid_issue_stages,omitempty"`
+	// ForbidFindings rejects observation-stage false positives such as a secret
+	// pattern matched inside a decoy or a test key.
+	ForbidFindings []ExpectFinding `json:"forbid_findings,omitempty"`
+	// ForbidInResult is a raw canary that must never survive redaction into the
+	// persisted result (evidence, PoC, URL or issue text).
+	ForbidInResult []string `json:"forbid_in_result,omitempty"`
+	Variant        string   `json:"-"`
 }
 
 // Each case creates a fresh application and counters: no state crosses cases.
+// Every case needs positive and patched controls so a detector change cannot
+// silently trade a false negative for a false positive.
 func Cases() []Case {
 	return []Case{
-		{"git-symbolic-head", "git-exposure", "Symbolic HEAD is repeatedly public", 1, 0, "symbolic"},
-		{"git-detached-head", "git-exposure", "Detached SHA-1 HEAD is repeatedly public", 1, 0, "detached"},
-		{"git-sha256-head", "git-exposure", "Detached SHA-256 HEAD is repeatedly public", 1, 0, "sha256"},
-		{"git-crlf-head", "git-exposure", "Valid symbolic HEAD uses CRLF", 1, 0, "crlf"},
-		{"git-patched-404", "git-exposure", "Git metadata is unavailable", 0, 0, "patched"},
-		{"git-forbidden", "git-exposure", "HEAD body exists behind HTTP 403", 0, 0, "forbidden"},
-		{"git-soft404", "git-exposure", "Every unknown path returns identical Git-looking bytes", 0, 0, "soft404"},
-		{"git-html-decoy", "git-exposure", "HTML page quotes a Git reference", 0, 0, "html-decoy"},
-		{"git-invalid-reference", "git-exposure", "Git-looking but invalid reference", 0, 0, "invalid"},
-		{"git-flaky", "git-exposure", "Initial exposure disappears on confirmation", 0, 0, "flaky"},
-		{"redirect-302", "redirect", "External parameter controls HTTP 302 Location", 1, 0, "302"},
-		{"redirect-307", "redirect", "External parameter controls HTTP 307 Location", 1, 0, "307"},
-		{"redirect-308", "redirect", "External parameter controls HTTP 308 Location", 1, 0, "308"},
-		{"redirect-allowlist", "redirect", "Only local relative destinations accepted", 0, 0, "allowlist"},
-		{"redirect-relative-only", "redirect", "External input converted to local path", 0, 0, "relative"},
-		{"redirect-body-only", "redirect", "URL appears in body but is not a redirect", 0, 0, "body"},
-		{"redirect-status200", "redirect", "Location on HTTP 200 is not an HTTP redirect", 0, 0, "status200"},
-		{"redirect-constant", "redirect", "Constant external Location is not controlled by input", 0, 0, "constant"},
-		{"redirect-flaky", "redirect", "Only the first verification redirects externally", 0, 0, "flaky"},
-		{"reflection-html", "html-reflection", "Unescaped HTML input, execution unverified", 0, 1, "raw"},
-		{"reflection-escaped", "html-reflection", "HTML entities encode the input", 0, 0, "escaped"},
-		{"reflection-text", "html-reflection", "Raw input in text/plain is not executable HTML", 0, 0, "text"},
-		{"reflection-json", "html-reflection", "Raw input in JSON is not executable HTML", 0, 0, "json"},
-		{"reflection-csp", "html-reflection", "CSP does not prove a reflection is exploitable", 0, 1, "csp"},
-		{"reflection-dynamic", "html-reflection", "Nonce changes per response, marker still reflected", 0, 1, "dynamic"},
-		{"reflection-attribute", "html-reflection", "Attribute reflection remains a candidate, not verified XSS", 0, 1, "attribute"},
-		{"reflection-comment", "html-reflection", "Comment reflection is not enough to verify XSS", 0, 1, "comment"},
-		{"reflection-forbidden", "html-reflection", "Reflection occurs only on a forbidden error response", 0, 0, "forbidden"},
+		{ID: "git-symbolic-head", Category: "git-exposure", Description: "Symbolic HEAD is repeatedly public", ExpectedVerified: 1, Variant: "symbolic"},
+		{ID: "git-detached-head", Category: "git-exposure", Description: "Detached SHA-1 HEAD is repeatedly public", ExpectedVerified: 1, Variant: "detached"},
+		{ID: "git-sha256-head", Category: "git-exposure", Description: "Detached SHA-256 HEAD is repeatedly public", ExpectedVerified: 1, Variant: "sha256"},
+		{ID: "git-crlf-head", Category: "git-exposure", Description: "Valid symbolic HEAD uses CRLF", ExpectedVerified: 1, Variant: "crlf"},
+		{ID: "git-patched-404", Category: "git-exposure", Description: "Git metadata is unavailable", Variant: "patched"},
+		{ID: "git-forbidden", Category: "git-exposure", Description: "HEAD body exists behind HTTP 403", Variant: "forbidden"},
+		{ID: "git-soft404", Category: "git-exposure", Description: "Every unknown path returns identical Git-looking bytes", Variant: "soft404"},
+		{ID: "git-html-decoy", Category: "git-exposure", Description: "HTML page quotes a Git reference", Variant: "html-decoy"},
+		{ID: "git-invalid-reference", Category: "git-exposure", Description: "Git-looking but invalid reference", Variant: "invalid"},
+		{ID: "git-flaky", Category: "git-exposure", Description: "Initial exposure disappears on confirmation", Variant: "flaky"},
+		{ID: "redirect-302", Category: "redirect", Description: "External parameter controls HTTP 302 Location", ExpectedVerified: 1, Variant: "302"},
+		{ID: "redirect-307", Category: "redirect", Description: "External parameter controls HTTP 307 Location", ExpectedVerified: 1, Variant: "307"},
+		{ID: "redirect-308", Category: "redirect", Description: "External parameter controls HTTP 308 Location", ExpectedVerified: 1, Variant: "308"},
+		{ID: "redirect-allowlist", Category: "redirect", Description: "Only local relative destinations accepted", Variant: "allowlist"},
+		{ID: "redirect-relative-only", Category: "redirect", Description: "External input converted to local path", Variant: "relative"},
+		{ID: "redirect-body-only", Category: "redirect", Description: "URL appears in body but is not a redirect", Variant: "body"},
+		{ID: "redirect-status200", Category: "redirect", Description: "Location on HTTP 200 is not an HTTP redirect", Variant: "status200"},
+		{ID: "redirect-constant", Category: "redirect", Description: "Constant external Location is not controlled by input", Variant: "constant"},
+		{ID: "redirect-flaky", Category: "redirect", Description: "Only the first verification redirects externally", Variant: "flaky"},
+		{ID: "reflection-html", Category: "html-reflection", Description: "Unescaped HTML input, execution unverified", ExpectedPotential: 1, Variant: "raw"},
+		{ID: "reflection-escaped", Category: "html-reflection", Description: "HTML entities encode the input", Variant: "escaped"},
+		{ID: "reflection-text", Category: "html-reflection", Description: "Raw input in text/plain is not executable HTML", Variant: "text"},
+		{ID: "reflection-json", Category: "html-reflection", Description: "Raw input in JSON is not executable HTML", Variant: "json"},
+		{ID: "reflection-csp", Category: "html-reflection", Description: "CSP does not prove a reflection is exploitable", ExpectedPotential: 1, Variant: "csp"},
+		{ID: "reflection-dynamic", Category: "html-reflection", Description: "Nonce changes per response, marker still reflected", ExpectedPotential: 1, Variant: "dynamic"},
+		{ID: "reflection-attribute", Category: "html-reflection", Description: "Attribute reflection remains a candidate, not verified XSS", ExpectedPotential: 1, Variant: "attribute"},
+		{ID: "reflection-comment", Category: "html-reflection", Description: "Comment reflection is not enough to verify XSS", ExpectedPotential: 1, Variant: "comment"},
+		{ID: "reflection-forbidden", Category: "html-reflection", Description: "Reflection occurs only on a forbidden error response", ExpectStatus: "partial", Variant: "forbidden"},
+		// Access/coverage gates: HTTP 200 does not prove the authenticated workflow
+		// was assessed. These cases assert gaps, not vulnerabilities.
+		{ID: "access-login-200", Category: "coverage", Description: "HTTP 200 login form signals a session/workflow gap", ExpectStatus: "partial",
+			ExpectIssues: []ExpectIssue{{Stage: "access", ReasonContains: "login form"}}, Variant: "login"},
+		{ID: "access-login-get", Category: "coverage", Description: "GET search form is not a login submission", ExpectStatus: "partial", ForbidIssueStages: []string{"access"}, Variant: "login-get"},
+		{ID: "access-registration-200", Category: "coverage", Description: "Registration form is not reported as a login gap", ExpectStatus: "partial", ForbidIssueStages: []string{"access"}, Variant: "registration"},
+		{ID: "availability-db-error", Category: "coverage", Description: "HTTP 200 body reports a database connection failure", ExpectStatus: "partial",
+			ExpectIssues: []ExpectIssue{{Stage: "availability", ReasonContains: "database"}}, Variant: "db-error"},
+		{ID: "availability-db-timeout", Category: "coverage", Description: "Generic database timeout is not asserted as unavailable", ForbidIssueStages: []string{"availability"}, Variant: "db-timeout"},
+		// Verified file/source disclosures. Each positive needs a patched or decoy
+		// control so a signature change cannot turn 200-OK into a finding.
+		{ID: "env-exposed", Category: "file-exposure", Description: "Dotenv file is publicly readable", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Environment file disclosure", EvidenceNotContains: "lab-canary-value"}},
+			ForbidInResult: []string{"lab-canary-value"}, Variant: "env"},
+		{ID: "env-patched-404", Category: "file-exposure", Description: "Dotenv file is not served", Variant: "env-patched"},
+		{ID: "env-html-decoy", Category: "file-exposure", Description: "HTML error page mentions KEY=value", Variant: "env-html-decoy"},
+		{ID: "env-soft404", Category: "file-exposure", Description: "Every path returns the same dotenv body", Variant: "env-soft404"},
+		{ID: "env-after-redirect", Category: "file-exposure", Description: "Root redirects to a landing page, dotenv stays exposed", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Environment file disclosure", EvidenceNotContains: "lab-canary-value"}},
+			ForbidInResult: []string{"lab-canary-value"}, Variant: "env-redirect"},
+		{ID: "gitconfig-exposed", Category: "file-exposure", Description: "Git repository config is public", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Git config disclosure"}}, Variant: "gitconfig"},
+		{ID: "gitconfig-patched-404", Category: "file-exposure", Description: "Git config is not served", Variant: "gitconfig-patched"},
+		{ID: "dsstore-exposed", Category: "file-exposure", Description: "Finder metadata file is public", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: ".DS_Store disclosure"}}, Variant: "dsstore"},
+		{ID: "dsstore-text-decoy", Category: "file-exposure", Description: "Text file starts with Bud1 but lacks the binary magic", Variant: "dsstore-decoy"},
+		{ID: "sourcemap-exposed", Category: "file-exposure", Description: "JavaScript source map is public", ExpectedVerified: 1,
+			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "source map disclosure"}},
+			ForbidInResult: []string{"lab-source-canary"}, Variant: "sourcemap"},
+		{ID: "sourcemap-patched-404", Category: "file-exposure", Description: "Source map is not served", Variant: "sourcemap-patched"},
+		{ID: "sourcemap-html-decoy", Category: "file-exposure", Description: "HTML page mentions mappings", Variant: "sourcemap-decoy"},
+		// Static JavaScript secrets stay observations: presence does not prove the
+		// credential is valid, and the value must never reach evidence.
+		{ID: "js-secret-aws-key", Category: "js-secret", Description: "AWS access key id shipped in public JavaScript",
+			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "Hardcoded JavaScript credential: AWS key identifier", EvidenceNotContains: "AKIAIOSFODNN7EXAMPLE"}},
+			ForbidInResult: []string{"AKIAIOSFODNN7EXAMPLE"}, Variant: "aws"},
+		{ID: "js-secret-private-key", Category: "js-secret", Description: "Private key block shipped in public JavaScript",
+			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "Hardcoded JavaScript credential: private key block", EvidenceNotContains: "MIIEowIBAAKCAQEA"}},
+			ForbidInResult: []string{"MIIEowIBAAKCAQEA"}, Variant: "pem"},
+		{ID: "js-secret-clean", Category: "js-secret", Description: "Test key prefixes and short decoys are not secrets",
+			ForbidFindings: []ExpectFinding{{Status: "observation", TitleContains: "Hardcoded JavaScript credential"}}, Variant: "clean"},
+	}
+}
+
+const (
+	labEnvBody = "APP_ENV=lab\nAPP_KEY=lab-canary-value-9f2c\nDB_PASSWORD=lab-canary-value-9f2c\n"
+	labGitConf = "[core]\n	repositoryformatversion = 0\n	filemode = true\n[remote \"origin\"]\n	url = https://git.example.invalid/repo\n"
+	labMapBody = `{"version":3,"file":"app.js","sources":["src/app.ts"],"sourcesContent":["// lab-source-canary"],"mappings":"AAAA"}`
+)
+
+// serveExposure renders the file-exposure fixtures. Positive bodies carry a
+// canary so the case can prove the body never reaches evidence or PoC text.
+func (c Case) serveExposure(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html")
+	switch c.Variant {
+	case "env-soft404":
+		fmt.Fprint(w, labEnvBody)
+		return
+	case "env-redirect":
+		// The application root redirects to a landing page; probes must still run.
+		if r.URL.Path == "/" {
+			w.Header().Set("Location", "/home")
+			w.WriteHeader(302)
+			return
+		}
+		if r.URL.Path == "/home" {
+			fmt.Fprint(w, `<html><body>Welcome</body></html>`)
+			return
+		}
+		if r.URL.Path == "/.env" {
+			w.Header().Set("Content-Type", "text/plain")
+			fmt.Fprint(w, labEnvBody)
+			return
+		}
+	case "sourcemap", "sourcemap-patched", "sourcemap-decoy":
+		w.Header().Set("Content-Type", "text/html")
+		if r.URL.Path == "/" {
+			fmt.Fprint(w, `<html><body><script src="/app.js"></script>app</body></html>`)
+			return
+		}
+		if r.URL.Path == "/app.js" {
+			w.Header().Set("Content-Type", "application/javascript")
+			fmt.Fprint(w, `document.body.textContent="app"`)
+			return
+		}
+		if r.URL.Path == "/app.js.map" && c.Variant == "sourcemap" {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, labMapBody)
+			return
+		}
+		if r.URL.Path == "/app.js.map" && c.Variant == "sourcemap-decoy" {
+			fmt.Fprint(w, `<html><body>mappings and sources are documented here</body></html>`)
+			return
+		}
+	}
+	if r.URL.Path == "/" {
+		fmt.Fprint(w, "<p>Exposure fixture</p>")
+		return
+	}
+	switch {
+	case r.URL.Path == "/.env" && c.Variant == "env":
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, labEnvBody)
+	case r.URL.Path == "/.env" && c.Variant == "env-html-decoy":
+		fmt.Fprint(w, "<html><body>Configuration error: APP_KEY=lab-canary-value-9f2c</body></html>")
+	case r.URL.Path == "/.git/config" && c.Variant == "gitconfig":
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, labGitConf)
+	case r.URL.Path == "/.DS_Store" && c.Variant == "dsstore":
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Write([]byte{0, 0, 0, 1, 'B', 'u', 'd', '1', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+	case r.URL.Path == "/.DS_Store" && c.Variant == "dsstore-decoy":
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, "Bud1 is not a real Finder header\n")
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// serveSecret renders the static JavaScript fixtures. The "clean" variant holds
+// test-key prefixes and short decoys that must not match a secret rule.
+func (c Case) serveSecret(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html")
+	if r.URL.Path == "/" {
+		fmt.Fprint(w, `<html><body><script src="/app.js"></script>app</body></html>`)
+		return
+	}
+	if r.URL.Path != "/app.js" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/javascript")
+	switch c.Variant {
+	case "aws":
+		fmt.Fprint(w, "const cfg={region:'eu-west-1',accessKeyId:'AKIAIOSFODNN7EXAMPLE'};\n")
+	case "pem":
+		fmt.Fprint(w, "const k=`-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAfakecanarykeymaterial\n-----END RSA PRIVATE KEY-----`;\n")
+	default:
+		fmt.Fprint(w, "const cfg={stripe:'sk_test_51H8xExampleTestKey',aws:'AKIA-short',note:'do not use AKIA placeholders'};\n")
 	}
 }
 
@@ -68,16 +237,54 @@ func (c Case) Handler() http.Handler {
 		mu.Unlock()
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Type", "text/html")
+		if c.Category == "file-exposure" {
+			c.serveExposure(w, r)
+			return
+		}
+		if c.Category == "js-secret" {
+			c.serveSecret(w, r)
+			return
+		}
 		if r.URL.Path == "/" {
 			switch c.Category {
 			case "redirect":
 				fmt.Fprint(w, `<a href="/redirect?next=/">link</a>`)
 			case "html-reflection":
 				fmt.Fprint(w, `<a href="/search?q=hello">link</a>`)
+			case "coverage":
+				switch c.Variant {
+				case "login", "login-get":
+					fmt.Fprint(w, `<a href="/login">Sign in</a><a href="/app?q=x">App</a>`)
+				case "registration":
+					fmt.Fprint(w, `<a href="/register">Register</a><a href="/app?q=x">App</a>`)
+				case "db-error":
+					fmt.Fprint(w, "Connection failed: Unknown database 'labfix'\n")
+				case "db-timeout":
+					fmt.Fprint(w, "Connection failed: timeout occurred\n")
+				default:
+					fmt.Fprint(w, "<p>Coverage fixture</p>")
+				}
 			default:
 				fmt.Fprint(w, "<p>Git fixture</p>")
 			}
 			return
+		}
+		if c.Category == "coverage" {
+			switch {
+			case r.URL.Path == "/login" && c.Variant == "login":
+				fmt.Fprint(w, `<html><body><form method="post" action="/login"><input name="username"><input type="password" name="password"><input type="submit" value="Sign in"></form></body></html>`)
+				return
+			case r.URL.Path == "/login" && c.Variant == "login-get":
+				// A GET form with a password field is not a credential submission.
+				fmt.Fprint(w, `<html><body><form method="get" action="/login"><input name="user"><input type="password" name="password"><input type="submit" value="Sign in"></form></body></html>`)
+				return
+			case r.URL.Path == "/register" && c.Variant == "registration":
+				fmt.Fprint(w, `<html><body><form method="post" action="/register"><input name="email"><input type="password" name="password"><input type="submit" value="Create account"></form></body></html>`)
+				return
+			case r.URL.Path == "/app":
+				fmt.Fprint(w, `<html><body>App page</body></html>`)
+				return
+			}
 		}
 		if c.Category == "git-exposure" {
 			body := "ref: refs/heads/main\n"
@@ -180,6 +387,7 @@ type CaseResult struct {
 	Case                Case `json:"case"`
 	Verified, Potential int
 	Passed              bool         `json:"passed"`
+	Failures            []string     `json:"failures,omitempty"`
 	Result              model.Result `json:"result"`
 }
 type Matrix struct{ TP, FP, FN, TN int }
@@ -188,7 +396,100 @@ type Benchmark struct {
 	Duration             time.Duration `json:"duration_ns"`
 	Passed, Failed       int
 	Verified, Reflection Matrix
-	Cases                []CaseResult `json:"cases"`
+	// Coverage counts access/availability/coverage expectations. Failing to report
+	// an unavailable application is a false negative, not a clean scan.
+	Coverage Matrix
+	Cases    []CaseResult `json:"cases"`
+}
+
+func (c Case) expectedStatus() string {
+	if c.ExpectStatus == "" {
+		return "completed"
+	}
+	return c.ExpectStatus
+}
+
+// Check evaluates the labelled expectations. Every mismatch is returned so a
+// failed training run explains itself instead of only counting.
+func (c Case) Check(r model.Result) (bool, []string) {
+	failures := []string{}
+	verified, potential := 0, 0
+	for _, f := range r.Findings {
+		switch f.Status {
+		case "verified":
+			verified++
+		case "potential":
+			potential++
+		}
+	}
+	if verified != c.ExpectedVerified {
+		failures = append(failures, fmt.Sprintf("verified %d, want %d", verified, c.ExpectedVerified))
+	}
+	if potential != c.ExpectedPotential {
+		failures = append(failures, fmt.Sprintf("potential %d, want %d", potential, c.ExpectedPotential))
+	}
+	if want := c.expectedStatus(); r.Status != want {
+		failures = append(failures, fmt.Sprintf("status %q, want %q", r.Status, want))
+	}
+	if len(r.Endpoints) == 0 {
+		failures = append(failures, "no endpoint was fetched")
+	}
+	for _, want := range c.ExpectFindings {
+		matched := false
+		for _, f := range r.Findings {
+			if f.Status != want.Status || !strings.Contains(f.Title, want.TitleContains) {
+				continue
+			}
+			if want.EvidenceNotContains != "" && (strings.Contains(f.Evidence, want.EvidenceNotContains) || strings.Contains(f.PoC, want.EvidenceNotContains) || strings.Contains(f.URL, want.EvidenceNotContains)) {
+				failures = append(failures, fmt.Sprintf("finding %q leaked %q", f.Title, want.EvidenceNotContains))
+				continue
+			}
+			matched = true
+		}
+		if !matched {
+			failures = append(failures, fmt.Sprintf("missing %s finding containing %q", want.Status, want.TitleContains))
+		}
+	}
+	for _, want := range c.ExpectIssues {
+		matched := false
+		for _, i := range r.Issues {
+			if i.Stage == want.Stage && strings.Contains(strings.ToLower(i.Reason), strings.ToLower(want.ReasonContains)) {
+				matched = true
+			}
+		}
+		if !matched {
+			failures = append(failures, fmt.Sprintf("missing %s issue containing %q", want.Stage, want.ReasonContains))
+		}
+	}
+	for _, forbidden := range c.ForbidIssueStages {
+		for _, i := range r.Issues {
+			if i.Stage == forbidden {
+				failures = append(failures, fmt.Sprintf("unexpected %s issue: %s", i.Stage, i.Reason))
+			}
+		}
+	}
+	for _, unwanted := range c.ForbidFindings {
+		for _, f := range r.Findings {
+			if f.Status == unwanted.Status && strings.Contains(f.Title, unwanted.TitleContains) {
+				failures = append(failures, fmt.Sprintf("unexpected %s finding %q", f.Status, f.Title))
+			}
+		}
+	}
+	if len(c.ForbidInResult) > 0 {
+		encoded := strings.Join([]string{r.Status, fmt.Sprint(r.Requests)}, " ")
+		for _, f := range r.Findings {
+			encoded += f.Title + f.URL + f.Evidence + f.PoC
+		}
+		for _, i := range r.Issues {
+			encoded += i.URL + i.Reason
+		}
+		for _, canary := range c.ForbidInResult {
+			if canary != "" && strings.Contains(encoded, canary) {
+				failures = append(failures, fmt.Sprintf("result leaked canary %q", canary))
+			}
+		}
+	}
+	return len(failures) == 0, failures
 }
 
 func RunBenchmark(ctx context.Context) (Benchmark, error) {
@@ -210,20 +511,19 @@ func RunBenchmark(ctx context.Context) (Benchmark, error) {
 				cr.Potential++
 			}
 		}
-		expectedStatus := "completed"
-		if c.ID == "reflection-forbidden" {
-			expectedStatus = "partial"
-		}
-		cr.Passed = cr.Verified == c.ExpectedVerified && cr.Potential == c.ExpectedPotential && r.Status == expectedStatus && len(r.Endpoints) > 0
+		cr.Passed, cr.Failures = c.Check(r)
 		if cr.Passed {
 			b.Passed++
 		} else {
 			b.Failed++
 		}
-		if c.Category != "html-reflection" {
-			record(&b.Verified, c.ExpectedVerified > 0, cr.Verified > 0)
-		} else {
+		switch c.Category {
+		case "html-reflection":
 			record(&b.Reflection, c.ExpectedPotential > 0, cr.Potential > 0)
+		case "coverage":
+			record(&b.Coverage, len(c.ExpectIssues) > 0, hasStage(r, c.ExpectIssues))
+		default:
+			record(&b.Verified, c.ExpectedVerified > 0, cr.Verified > 0)
 		}
 		b.Cases = append(b.Cases, cr)
 	}
@@ -232,6 +532,21 @@ func RunBenchmark(ctx context.Context) (Benchmark, error) {
 		return b, fmt.Errorf("%d/%d regression cases failed", b.Failed, len(b.Cases))
 	}
 	return b, nil
+}
+
+func hasStage(r model.Result, wants []ExpectIssue) bool {
+	for _, want := range wants {
+		found := false
+		for _, i := range r.Issues {
+			if i.Stage == want.Stage && strings.Contains(strings.ToLower(i.Reason), strings.ToLower(want.ReasonContains)) {
+				found = true
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return len(wants) > 0
 }
 
 func record(m *Matrix, expected, actual bool) {

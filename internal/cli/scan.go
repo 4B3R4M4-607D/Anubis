@@ -343,7 +343,12 @@ func labCommand(ctx context.Context, args []string, paths config.Paths, db *stor
 		if err = os.WriteFile(path, data, 0600); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "Cases: %d passed / %d failed (%s)\nVerified detectors: TP=%d FP=%d FN=%d TN=%d\nHTML-reflection signals: TP=%d FP=%d FN=%d TN=%d\nThese metrics apply only to this labelled corpus; reflection is not verified XSS.\nResults: %s\n", benchmark.Passed, benchmark.Failed, benchmark.Duration, benchmark.Verified.TP, benchmark.Verified.FP, benchmark.Verified.FN, benchmark.Verified.TN, benchmark.Reflection.TP, benchmark.Reflection.FP, benchmark.Reflection.FN, benchmark.Reflection.TN, path)
+		for _, c := range benchmark.Cases {
+			if !c.Passed {
+				fmt.Fprintf(errOut, "[fail] %s (%s): %s\n", c.Case.ID, c.Case.Category, strings.Join(c.Failures, "; "))
+			}
+		}
+		fmt.Fprintf(out, "Cases: %d passed / %d failed (%s)\nVerified detectors: TP=%d FP=%d FN=%d TN=%d\nHTML-reflection signals: TP=%d FP=%d FN=%d TN=%d\nCoverage/access gates: TP=%d FP=%d FN=%d TN=%d\nThese metrics apply only to this labelled corpus; reflection is not verified XSS and coverage gaps are not vulnerabilities.\nResults: %s\n", benchmark.Passed, benchmark.Failed, benchmark.Duration, benchmark.Verified.TP, benchmark.Verified.FP, benchmark.Verified.FN, benchmark.Verified.TN, benchmark.Reflection.TP, benchmark.Reflection.FP, benchmark.Reflection.FN, benchmark.Reflection.TN, benchmark.Coverage.TP, benchmark.Coverage.FP, benchmark.Coverage.FN, benchmark.Coverage.TN, path)
 		return benchErr
 	case "test":
 		var r model.Result

@@ -4,22 +4,36 @@ The labs are deterministic HTTP applications, not model training data. Their
 purpose is to expose detector blind spots and turn each fix into a regression
 case. A negative control is as important as a vulnerable application.
 
-## Current 28 scenarios
+## Current 48 scenarios
 
 | Family | Cases | Positive and negative variants |
 | --- | ---: | --- |
 | Git HEAD exposure | 10 | Symbolic, detached SHA-1/SHA-256, CRLF; patched 404, forbidden, soft-404, HTML decoy, invalid reference, disappearing exposure |
 | HTTP redirect | 9 | 302/307/308; local allowlist, relative-only, body-only, HTTP 200 Location, fixed external destination, inconsistent confirmation |
 | HTML reflection | 9 | Raw HTML, strict CSP, changing nonce, attribute/comment context; entity escaping, text/plain, JSON, forbidden response |
+| File / source disclosure | 12 | `.env`, `.git/config`, `.DS_Store`, source map; controls for 404, HTML decoy, text decoy, soft-404 and root-redirect entrypoints |
+| Static JS credentials | 3 | AWS key id, private key block; clean control with `sk_test_` prefix and short decoys |
+| Coverage / access gates | 5 | HTTP 200 login form, DB-failure body, and controls (GET login form, registration form, generic DB timeout) |
+
+Every case can assert findings, forbidden findings, coverage issues, forbidden
+issue stages, expected scan status, and a raw canary that must never survive
+redaction into evidence, PoC, URL or issue text. `anubis lab benchmark` prints
+the reason each failing case failed.
 
 Reflection positives mean **input reflection signal**, not XSS ground truth.
 Comment/attribute cases intentionally remain candidates until context and browser
 execution can be established. The benchmark must never count them as verified XSS.
+Credential positives are observations: a pattern match does not prove the secret
+is valid or privileged.
 
 The extended corpus exposed a real blind spot during development: detached Git
 HEAD files were missed by the initial symbolic-reference matcher. Both SHA-1 and
 SHA-256 cases now exercise that path. A second defect skipped parameter testing
 on 3xx responses, missing redirect inputs; redirect cases guard that behavior.
+A third round of live-lab validation found that disclosure probes never ran when
+the root redirected to a login page, never ran for path-scoped targets, and that a
+wrong entrypoint produced an unexplained empty result; `env-after-redirect` and
+the seed/path-scope coverage gates now hold those fixes.
 
 ## Run
 
@@ -42,10 +56,18 @@ performs a real-loopback smoke test when run outside the restricted sandbox.
 ## Quality boundary
 
 Passing these scenarios is not proof of coverage for all Git deployments,
-redirect handling, or XSS. Missing families include browser DOM execution,
-framework sanitization, hydration, source maps, WAF variants, cache poisoning,
-multi-step flows, and cross-file JavaScript data flow. Add cases before promoting
-detectors in those families. Do not tune solely to one bug-bounty program.
+redirect handling, file disclosure or XSS. Missing families include browser DOM
+execution, framework sanitization, hydration, WAF variants, cache poisoning,
+multi-step flows, and cross-file JavaScript data flow. Source-map detection exists
+but its value depends on the operator reviewing whether application sources are
+included. Add cases before promoting detectors in those families. Do not tune
+solely to one bug-bounty program.
+
+Budget behaviour is part of the corpus contract: discovery traffic cannot spend
+the reserved verifier tail, so a page-budget flood must still leave verification
+requests. `TestCrawlStopsBeforeVerifierBudget` and
+`TestVerificationReserveIsElastic` hold that invariant; per-scan
+`requests_by_stage` makes it auditable.
 
 Installer, scope, HTTP retry/budget, proxy, SQLite and UI tests are additional
 engineering regression tests; they are not counted as vulnerability samples.

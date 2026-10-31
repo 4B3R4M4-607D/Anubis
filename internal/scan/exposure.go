@@ -1,0 +1,257 @@
+package scan
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Exposure probes are verified disclosures: a positive signature, a soft-404
+// control that differs, and a repeated identical response. A body is never
+// echoed into evidence because the disclosed file may itself hold credentials.
+type fileProbe struct {
+	path     string
+	title    string
+	severity string
+	evidence string
+	match    func([]byte) bool
+	// detail adds bounded, non-secret facts (for example a source count) so the
+	// operator can judge value without reproducing file contents.
+	detail func([]byte) string
+}
+
+var envKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// A dotenv body is KEY=value lines. HTML error pages, JSON blobs and prose are
+// rejected, so a plain 200 cannot be reported as a configuration disclosure.
+func dotenvSignature(body []byte) bool {
+	if len(body) == 0 || len(body) > 64<<10 || bytes.ContainsAny(body, "<>") {
+		return false
+	}
+	assignments := 0
+	for _, line := range strings.Split(strings.ReplaceAll(string(body), "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, _, ok := strings.Cut(line, "=")
+		if !ok || !envKey.MatchString(strings.TrimSpace(key)) {
+			return false
+		}
+		assignments++
+	}
+	return assignments >= 2
+}
+
+func gitConfigSignature(body []byte) bool {
+	return bytes.Contains(body, []byte("[core]")) && bytes.Contains(body, []byte("repositoryformatversion")) && len(body) < 128<<10
+}
+
+// .DS_Store begins with the "Bud1" magic; a text or JSON decoy does not.
+func dsStoreSignature(body []byte) bool {
+	return bytes.HasPrefix(body, []byte{0, 0, 0, 1, 'B', 'u', 'd', '1'})
+}
+
+func gitHeadsSignature(body []byte) bool {
+	return len(body) <= 256 && gitHEAD.Match(body)
+}
+
+// A JavaScript source map is a JSON object carrying "mappings" plus "sources" or
+// "file". Disclosing a vendored library's map is low value, so severity stays low
+// and the evidence reports only the source count, never source text.
+func sourceMapSignature(body []byte) bool {
+	_, ok := sourceMapStats(body)
+	return ok
+}
+
+func sourceMapStats(body []byte) (int, bool) {
+	if len(body) == 0 || len(body) > maxBody*4 || body[0] != '{' {
+		return 0, false
+	}
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(body, &doc) != nil {
+		return 0, false
+	}
+	if _, ok := doc["mappings"]; !ok {
+		return 0, false
+	}
+	_, sources := doc["sources"]
+	_, file := doc["file"]
+	if !sources && !file {
+		return 0, false
+	}
+	count := 0
+	if raw, ok := doc["sources"]; ok {
+		var list []string
+		if json.Unmarshal(raw, &list) == nil {
+			count = len(list)
+		}
+	}
+	return count, true
+}
+
+func sourceMapDetail(body []byte) string {
+	count, ok := sourceMapStats(body)
+	if !ok || count == 0 {
+		return ""
+	}
+	return fmt.Sprintf("The map lists %d source entries; confirm whether application code is included, because vendored library maps carry little risk.", count)
+}
+
+func fileProbes() []fileProbe {
+	return []fileProbe{
+		{path: "/.git/HEAD", title: "Git HEAD disclosure", severity: "medium", evidence: "Repeated GET returned a Git HEAD reference; a random nonexistent path returned different content. This verifies HEAD exposure in the current request context, not full repository download.", match: gitHeadsSignature},
+		{path: "/.git/config", title: "Git config disclosure", severity: "medium", evidence: "Repeated GET returned a Git repository config; a random nonexistent path returned different content. Repository metadata may disclose remotes, branches and paths. Contents are not reproduced here.", match: gitConfigSignature},
+		{path: "/.env", title: "Environment file disclosure", severity: "high", evidence: "Repeated GET returned a dotenv-formatted body of KEY=value assignments; a random nonexistent path returned different content. Review the file manually for live secrets; values are intentionally not reproduced.", match: dotenvSignature},
+		{path: "/.DS_Store", title: "macOS .DS_Store disclosure", severity: "low", evidence: "Repeated GET returned a Finder .DS_Store header; a random nonexistent path returned different content. Directory metadata may reveal file names.", match: dsStoreSignature},
+	}
+}
+
+// controlURL builds a same-origin unguessable path in the same directory as the
+// probe so a path-scoped target keeps its control request inside scope. A correct
+// server answers 404; identical bytes mean soft-404 and invalidate the hit.
+func (e *Engine) controlURL(target string) string {
+	u, err := url.Parse(target)
+	if err != nil {
+		return ""
+	}
+	dir := u.Path
+	if i := strings.LastIndex(dir, "/"); i >= 0 {
+		dir = dir[:i+1]
+	} else {
+		dir = "/"
+	}
+	slug := strings.NewReplacer("/", "-", ".", "", "..", "").Replace(u.Path)
+	slug = strings.Trim(slug, "-_")
+	if slug == "" {
+		slug = "probe"
+	}
+	u.Path = dir + "anubis-missing-" + e.result.ID + "-" + slug
+	u.RawPath = ""
+	u.RawQuery = ""
+	return u.String()
+}
+
+// probeTarget verifies one absolute probe URL. Verification traffic uses the
+// reserved budget so discovery cannot starve these checks.
+func (e *Engine) probeTarget(ctx context.Context, target string, probe fileProbe) {
+	if ok, _ := e.policy.Allows(target); !ok {
+		return
+	}
+	r, err := e.http.verify(ctx, target)
+	if err != nil {
+		e.fetchIssue("exposure", target, err)
+		return
+	}
+	if r.Status != 200 || !probe.match(r.Body) {
+		return
+	}
+	control := e.controlURL(target)
+	if control == "" {
+		return
+	}
+	c, err := e.http.verify(ctx, control)
+	if err != nil {
+		e.fetchIssue("verification", target, err)
+		return
+	}
+	if c.Status == 200 && bytes.Equal(c.Body, r.Body) {
+		return
+	}
+	confirm, err := e.http.verify(ctx, target)
+	if err != nil {
+		e.fetchIssue("verification", target, err)
+		return
+	}
+	if confirm.Status != 200 || !bytes.Equal(confirm.Body, r.Body) {
+		return
+	}
+	evidence := probe.evidence
+	if probe.detail != nil {
+		if extra := probe.detail(r.Body); extra != "" {
+			evidence += " " + extra
+		}
+	}
+	if len(e.headerNames(target)) > 0 {
+		evidence += " Operator-supplied headers were used; anonymous access has not been established."
+	}
+	e.add("verified", probe.severity, probe.title, target, "", evidence)
+}
+
+// exposures probes the directory that served the first HTML page, plus the origin
+// root when the operator's path scope allows it. A path-scoped target such as
+// /VulnerableApp/ serves its own .git or .env below that prefix, so probing only
+// the origin root would silently skip every probe.
+func (e *Engine) exposures(ctx context.Context, base string) {
+	root, err := url.Parse(base)
+	if err != nil {
+		return
+	}
+	dir := root.Path
+	if dir == "" {
+		dir = "/"
+	}
+	if !strings.HasSuffix(dir, "/") {
+		segment := dir[strings.LastIndex(dir, "/")+1:]
+		if segment == "" || strings.Contains(segment, ".") {
+			// A file-like page (index.html, login.php) lives in its parent directory.
+			dir = dir[:strings.LastIndex(dir, "/")+1]
+		} else {
+			// A subdirectory-deployed app (/VulnerableApp) owns its own prefix.
+			dir += "/"
+		}
+	}
+	dirs := []string{dir}
+	if dir != "/" {
+		rootProbe := *root
+		rootProbe.Path = "/.git/HEAD"
+		if ok, _ := e.policy.Allows(rootProbe.String()); ok {
+			dirs = append(dirs, "/")
+		} else {
+			e.issue("coverage", base, "origin-root file probes are outside the operator's path scope; disclosure checks were limited to the scoped directory, so root-level files at this origin are unassessed")
+		}
+	}
+	for _, d := range dirs {
+		for _, probe := range fileProbes() {
+			target := *root
+			target.Path = d + strings.TrimPrefix(probe.path, "/")
+			target.RawPath = ""
+			target.RawQuery = ""
+			target.Fragment = ""
+			e.probeTarget(ctx, target.String(), probe)
+		}
+	}
+}
+
+// sourceMaps runs after discovery because it needs the collected script URLs.
+// Probing is bounded so a large bundle set cannot drain the verifier reserve.
+func (e *Engine) sourceMaps(ctx context.Context) {
+	scripts := make([]string, 0, len(e.JavaScript))
+	for raw := range e.JavaScript {
+		scripts = append(scripts, raw)
+	}
+	sort.Strings(scripts)
+	const limit = 10
+	if len(scripts) > limit {
+		e.issue("coverage", "", "source-map probes limited to the first 10 collected scripts")
+		scripts = scripts[:limit]
+	}
+	probe := fileProbe{title: "JavaScript source map disclosure", severity: "low", evidence: "Repeated GET returned a JavaScript source map (mappings plus sources/file); a random nonexistent path returned different content. The map is public; treat original-source recovery as unverified until reviewed.", match: sourceMapSignature, detail: sourceMapDetail}
+	for _, raw := range scripts {
+		u, err := url.Parse(raw)
+		if err != nil {
+			continue
+		}
+		if u.Path == "" || strings.HasSuffix(u.Path, "/") {
+			continue
+		}
+		u.Path += ".map"
+		u.RawPath = ""
+		e.probeTarget(ctx, u.String(), probe)
+	}
+}

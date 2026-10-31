@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -40,6 +41,7 @@ type Engine struct {
 	jsBytes        int
 	scriptBases    map[string]map[string]bool
 	seenSurfaces   map[string]bool
+	exposed        map[string]bool
 	surfaceLimited bool
 	secrets        []string
 }
@@ -81,7 +83,7 @@ func New(opts Options) (*Engine, error) {
 	if _, e = rand.Read(id); e != nil {
 		return nil, e
 	}
-	return &Engine{options: opts, policy: p, http: newFetcher(p, opts), secrets: headerSecrets(opts.Headers), result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}}, nil
+	return &Engine{options: opts, policy: p, http: newFetcher(p, opts), secrets: headerSecrets(opts.Headers), result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}}, nil
 }
 
 func (e *Engine) ID() string              { return e.result.ID }
@@ -95,6 +97,17 @@ func (e *Engine) DiscoveryCompleted(root string) {
 }
 func (e *Engine) issue(stage, raw, reason string) {
 	e.result.Issues = append(e.result.Issues, model.Issue{Stage: stage, URL: e.Scrub(redact.URL(raw)), Reason: e.Scrub(reason)})
+}
+
+// fetchIssue separates a budget limitation from a network/scope failure. Budget
+// exhaustion is a coverage gap in its own stage so it is never read as a clean
+// result and never counted as a detector outcome.
+func (e *Engine) fetchIssue(stage, raw string, err error) {
+	if errors.Is(err, errBudgetExhausted) || errors.Is(err, errReservedBudget) {
+		e.issue("budget", raw, stage+": "+err.Error())
+		return
+	}
+	e.issue(stage, raw, err.Error())
 }
 func (e *Engine) add(status, severity, title, raw, param, evidence string) {
 	u, _ := url.Parse(raw)
@@ -171,7 +184,9 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 		push(seed, "external-discovery", 0)
 	}
 	tested := 0
-	for len(queue) > 0 && ctx.Err() == nil && tested < e.options.MaxPages {
+	// crawlBudget stops queueing new pages once only the verifier reserve remains.
+	crawlBudget := false
+	for len(queue) > 0 && ctx.Err() == nil && !crawlBudget && tested < e.options.MaxPages {
 		n := min(len(queue), e.options.Threads, e.options.MaxPages-tested)
 		batch := queue[:n]
 		queue = queue[n:]
@@ -197,7 +212,14 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				e.options.Progress(e.Scrub(redact.URL(o.p.url)))
 			}
 			if o.err != nil {
-				e.issue("fetch", o.p.url, o.err.Error())
+				if errors.Is(o.err, errReservedBudget) || errors.Is(o.err, errBudgetExhausted) {
+					if !crawlBudget {
+						crawlBudget = true
+						e.issue("budget", "", "crawl stopped early: the remaining request budget is reserved for built-in verification of the pages already fetched")
+					}
+					continue
+				}
+				e.fetchIssue("fetch", o.p.url, o.err)
 				continue
 			}
 			e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{URL: redact.URL(o.p.url), StatusCode: o.r.Status, ContentType: o.r.Header.Get("Content-Type"), Source: o.p.source})
@@ -222,13 +244,25 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				if o.r.Status >= 500 {
 					e.issue("availability", o.p.url, fmt.Sprintf("HTTP %d: backend/application unavailable; no vulnerability conclusion", o.r.Status))
 				}
+				if o.p.source == "seed" {
+					// A wrong entrypoint looks exactly like a clean target: no pages,
+					// no findings. Record it instead of implying the app was assessed.
+					e.issue("coverage", o.p.url, fmt.Sprintf("seed URL returned HTTP %d; verify the entrypoint and path before trusting an empty result", o.r.Status))
+				}
 				continue
 			}
 			ct := strings.ToLower(o.r.Header.Get("Content-Type"))
+			if databaseErrorPage(o.r.Body) {
+				e.issue("availability", o.p.url, "HTTP 2xx body reports a database connection/setup failure; application availability and vulnerable endpoint coverage are not established")
+				continue
+			}
 			e.cookies(o.p.url, o.r)
 			if strings.Contains(ct, "text/html") {
 				e.passive(o.p.url, o.r)
 				doc := discoverHTML(o.p.url, o.r.Body)
+				if doc.LoginForm {
+					e.issue("access", o.p.url, "HTTP 2xx page contains a login form; protected workflow coverage is not established. This may be an intentional public login page and does not by itself prove an expired/invalid session")
+				}
 				if doc.Limited {
 					e.issue("coverage", o.p.url, "HTML discovery limit reached")
 				}
@@ -260,7 +294,11 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 					e.staticJS(o.p.url, script)
 					e.scriptReferences(o.p.url, script, []string{doc.Base}, o.p.depth, push)
 				}
-				if o.p.depth == 0 {
+				if key := origin(o.p.url); key != "" && !e.exposed[key] {
+					// Probes run once per origin, on the first HTML page reached.
+					// Requiring depth 0 silently skipped them whenever the root
+					// redirected to a login or landing page.
+					e.exposed[key] = true
 					e.exposures(ctx, o.p.url)
 				}
 			}
@@ -285,6 +323,10 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	if len(queue) > 0 {
 		e.issue("coverage", "", fmt.Sprintf("%d queued URLs not fetched: page budget or cancellation", len(queue)))
 	}
+	// Source maps need the collected script URLs, so they run after discovery.
+	if ctx.Err() == nil {
+		e.sourceMaps(ctx)
+	}
 	e.result.Status = "completed"
 	for _, i := range e.result.Issues {
 		if i.Stage != "scope" && i.Stage != "redirect" {
@@ -296,6 +338,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 		e.issue("scan", "", ctx.Err().Error())
 	}
 	e.result.Requests, e.result.Retries = e.HTTPStats()
+	e.result.RequestsByStage = e.StageStats()
 	if len(e.options.Headers) > 0 {
 		for name := range e.options.Headers {
 			e.result.RequestHeaders = append(e.result.RequestHeaders, name)
@@ -385,47 +428,8 @@ func (e *Engine) cookies(raw string, r response) {
 	}
 }
 
-func (e *Engine) exposures(ctx context.Context, base string) {
-	u, _ := url.Parse(base)
-	u.Path = "/.git/HEAD"
-	u.RawPath = ""
-	u.RawQuery = ""
-	if ok, _ := e.policy.Allows(u.String()); !ok {
-		return
-	}
-	r, err := e.http.get(ctx, u.String())
-	if err != nil {
-		e.issue("exposure", u.String(), err.Error())
-		return
-	}
-	if r.Status != 200 || !gitHEAD.Match(r.Body) || len(r.Body) > 256 {
-		return
-	}
-	control := *u
-	control.Path = "/anubis-missing-" + e.result.ID
-	c, err := e.http.get(ctx, control.String())
-	if err != nil {
-		e.issue("verification", u.String(), err.Error())
-		return
-	}
-	if string(c.Body) == string(r.Body) {
-		return
-	}
-	confirm, err := e.http.get(ctx, u.String())
-	if err != nil {
-		e.issue("verification", u.String(), err.Error())
-		return
-	}
-	if confirm.Status == 200 && string(confirm.Body) == string(r.Body) {
-		evidence := "Repeated GET returned a Git HEAD; random nonexistent path returned different content. This verifies HEAD exposure in the current request context, not full repository download."
-		if len(e.headerNames(u.String())) > 0 {
-			evidence += " Operator-supplied headers were used; anonymous access has not been established."
-		}
-		e.add("verified", "medium", "Git HEAD disclosure", u.String(), "", evidence)
-	}
-}
-
 func (e *Engine) staticJS(raw, body string) {
+	e.secretScan(raw, body)
 	for _, sink := range []string{".innerHTML", "document.write(", "eval(", "new Function("} {
 		if strings.Contains(body, sink) {
 			e.add("observation", "info", "JavaScript sink: "+sink, raw, "", "Static pattern only; input control, sanitization, reachability and execution have not been established.")
@@ -457,9 +461,9 @@ func (e *Engine) parameters(ctx context.Context, raw string, baseline response) 
 		test := v.Query()
 		test.Set(key, marker)
 		v.RawQuery = test.Encode()
-		r, er := e.http.get(ctx, v.String())
+		r, er := e.http.verify(ctx, v.String())
 		if er != nil {
-			e.issue("parameter", raw, er.Error())
+			e.fetchIssue("parameter", raw, er)
 			continue
 		}
 		if r.Status == 200 && strings.Contains(strings.ToLower(r.Header.Get("Content-Type")), "text/html") && strings.Contains(string(r.Body), marker) && !strings.Contains(string(baseline.Body), marker) {
@@ -474,9 +478,9 @@ func (e *Engine) parameters(ctx context.Context, raw string, baseline response) 
 		external := "https://" + e.result.ID + ".example.invalid/anubis"
 		test.Set(key, external)
 		v.RawQuery = test.Encode()
-		r, er = e.http.get(ctx, v.String())
+		r, er = e.http.verify(ctx, v.String())
 		if er != nil {
-			e.issue("redirect-check", raw, er.Error())
+			e.fetchIssue("redirect-check", raw, er)
 			continue
 		}
 		location, er := resolve(v.String(), r.Header.Get("Location"))
@@ -487,17 +491,17 @@ func (e *Engine) parameters(ctx context.Context, raw string, baseline response) 
 		cq := control.Query()
 		cq.Set(key, "/anubis-control-"+e.result.ID)
 		control.RawQuery = cq.Encode()
-		c, er := e.http.get(ctx, control.String())
+		c, er := e.http.verify(ctx, control.String())
 		if er != nil {
-			e.issue("verification", raw, er.Error())
+			e.fetchIssue("verification", raw, er)
 			continue
 		}
 		if c.Header.Get("Location") == external {
 			continue
 		}
-		confirm, er := e.http.get(ctx, v.String())
+		confirm, er := e.http.verify(ctx, v.String())
 		if er != nil {
-			e.issue("verification", raw, er.Error())
+			e.fetchIssue("verification", raw, er)
 			continue
 		}
 		if confirm.Status == r.Status && confirm.Header.Get("Location") == r.Header.Get("Location") {

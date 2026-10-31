@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"anubis/internal/model"
@@ -19,6 +20,18 @@ func Summary(w io.Writer, r model.Result) {
 		severity[f.Severity]++
 	}
 	fmt.Fprintf(w, "\nScan %s [%s]\nDuration: %s | Requests: %d | Retries: %d | Endpoints fetched: %d\n", r.ID, r.Status, r.Duration.Round(1000000), r.Requests, r.Retries, len(r.Endpoints))
+	if len(r.RequestsByStage) > 0 {
+		stages := make([]string, 0, len(r.RequestsByStage))
+		for stage := range r.RequestsByStage {
+			stages = append(stages, stage)
+		}
+		sort.Strings(stages)
+		parts := make([]string, 0, len(stages))
+		for _, stage := range stages {
+			parts = append(parts, fmt.Sprintf("%s=%d", stage, r.RequestsByStage[stage]))
+		}
+		fmt.Fprintf(w, "Requests by stage: %s (verify=0 means the built-in checks never ran)\n", strings.Join(parts, " "))
+	}
 	fmt.Fprintf(w, "Verified: %d | Potential: %d | Observations: %d | Issues/skips: %d\n", counts["verified"], counts["potential"], counts["observation"], len(r.Issues))
 	fmt.Fprintf(w, "Critical: %d | High: %d | Medium: %d | Low: %d | Info: %d\n", severity["critical"], severity["high"], severity["medium"], severity["low"], severity["info"])
 	eligible := 0

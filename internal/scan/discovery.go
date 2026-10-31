@@ -18,11 +18,12 @@ type discoveredForm struct {
 	Sensitive   bool
 }
 type document struct {
-	Base    string
-	Links   []discoveredLink
-	Forms   []discoveredForm
-	Scripts []string
-	Limited bool
+	Base      string
+	Links     []discoveredLink
+	Forms     []discoveredForm
+	Scripts   []string
+	Limited   bool
+	LoginForm bool
 }
 
 func attr(n *html.Node, key string) string {
@@ -106,6 +107,7 @@ func discoverHTML(base string, body []byte) document {
 				addLink(attr(n, "href"), "module")
 			}
 		case "form":
+			d.LoginForm = d.LoginForm || hasLoginForm(n, d.Base)
 			if len(d.Forms) >= 50 {
 				d.Limited = true
 				return

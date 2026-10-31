@@ -84,11 +84,12 @@ scoped local lab targets. Scope matching alone is not a kernel egress firewall.
 ./bin/anubis lab serve --case redirect-allowlist
 ```
 
-`lab benchmark` runs 28 independent scenarios without sockets. It reports
-TP/FP/FN/TN for Git exposure/redirect verification and separately for HTML
-reflection signals. These metrics describe this synthetic corpus only, not
-general scanner accuracy. `lab serve` can expose an individual fixture on
-loopback for manual or external-tool tests. Details: [docs/labs.md](docs/labs.md).
+`lab benchmark` runs 48 independent scenarios without sockets. It reports
+TP/FP/FN/TN for Git/file/source disclosure verification, separately for HTML
+reflection signals, and separately for access/availability coverage gates. These
+metrics describe this synthetic corpus only, not general scanner accuracy.
+`lab serve` can expose an individual fixture on loopback for manual or
+external-tool tests. Details: [docs/labs.md](docs/labs.md).
 
 ## Scan and read evidence
 
@@ -115,6 +116,29 @@ missing capability makes coverage partial; absence of a finding does not mean sa
 Anubis assists the operator. Its curl reproductions are evidence drafts; the
 pentester reproduces findings, decides impact, takes screenshots when required,
 and writes/submits the final report. No screenshot or report submission is automated.
+
+## What the built-in checks verify
+
+Verified (signature + soft-404 control + repeated identical response): Git
+`.git/HEAD` and `.git/config` disclosure, `.env` disclosure, `.DS_Store`
+disclosure, parameter-controlled external redirects, and JavaScript source-map
+disclosure. Disclosed bodies are never quoted into evidence because a leaked file
+may itself contain credentials; source maps report only a source count.
+
+Potential: unescaped HTML reflection (execution unverified, so never reported as
+XSS). Observations: cookie/header hygiene, static JavaScript sinks, and static
+JavaScript credential patterns (AWS key id, Google API credential, Stripe live
+credential, Slack token, private key block) with only a masked prefix in evidence.
+
+Coverage gates: an HTTP 200 page containing a login form, a body reporting a
+database connection failure, HTTP 401/403, or a non-2xx seed URL records an
+access/availability/coverage gap. Those gaps mark the scan `partial`; they are not
+vulnerabilities and an empty finding list never implies a clean application.
+
+The request budget has classes (`crawl`, `verify`, `tool`) and a reserved
+verifier tail, so discovery traffic cannot consume every request before the
+built-in checks run. The summary prints `Requests by stage: crawl=… verify=…`;
+`verify=0` means verification never executed.
 
 ## Authenticated requests
 

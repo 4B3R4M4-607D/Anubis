@@ -38,17 +38,21 @@ type Surface struct {
 }
 
 type Result struct {
-	ID             string            `json:"id"`
-	Status         string            `json:"status"`
-	Started        time.Time         `json:"started"`
-	Duration       time.Duration     `json:"duration_ns"`
-	Requests       int               `json:"requests"`
-	Retries        int               `json:"retries"`
-	Endpoints      []Endpoint        `json:"endpoints"`
-	Surfaces       []Surface         `json:"surfaces,omitempty"`
-	Findings       []Finding         `json:"findings"`
-	Issues         []Issue           `json:"issues"`
-	Toolchain      map[string]string `json:"toolchain"`
-	RequestHeaders []string          `json:"request_headers,omitempty"` // Names only.
-	HeaderOrigins  []string          `json:"header_origins,omitempty"`
+	ID       string        `json:"id"`
+	Status   string        `json:"status"`
+	Started  time.Time     `json:"started"`
+	Duration time.Duration `json:"duration_ns"`
+	Requests int           `json:"requests"`
+	Retries  int           `json:"retries"`
+	// RequestsByStage splits the request budget into crawl, tool-gateway and
+	// built-in verification traffic. Verification traffic is reserved, so a zero
+	// verify count means the deterministic checks were never exercised.
+	RequestsByStage map[string]int    `json:"requests_by_stage,omitempty"`
+	Endpoints       []Endpoint        `json:"endpoints"`
+	Surfaces        []Surface         `json:"surfaces,omitempty"`
+	Findings        []Finding         `json:"findings"`
+	Issues          []Issue           `json:"issues"`
+	Toolchain       map[string]string `json:"toolchain"`
+	RequestHeaders  []string          `json:"request_headers,omitempty"` // Names only.
+	HeaderOrigins   []string          `json:"header_origins,omitempty"`
 }

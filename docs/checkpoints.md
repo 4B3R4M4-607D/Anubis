@@ -31,6 +31,46 @@ Semgrep unavailable; do not treat as full adapter coverage).
 Next: reproducible six-app assessment, access/error-page coverage controls,
 regression cases for observed gaps. Current next steps live in `progress.md`.
 
+## CP-002 — Coverage gates, budget classes and disclosure verifiers (2026-10-31)
+
+Scope: finish the inherited access/coverage gate work, upgrade the labelled
+corpus harness, add request-budget classes with a reserved verifier tail, add
+verified file/source-map disclosure probes, add masked static-JavaScript
+credential observations, and fix three coverage defects found by live-lab scans
+(probes skipped after a root redirect, path-scoped targets never probed, wrong
+entrypoint silently empty).
+
+Validation (all executed on this host):
+
+- `make build` — OK.
+- `make check` (`go vet ./...`, `go test -race ./...`) — OK.
+- `./bin/anubis --home ./anubis-data lab benchmark` — 48 passed / 0 failed;
+  Verified TP=12 FP=0 FN=0 TN=22, Reflection TP=5 FP=0 FN=0 TN=4,
+  Coverage TP=2 FP=0 FN=0 TN=3.
+  Artifact: `anubis-data/artifacts/lab-benchmark-20261031T152255.415335941.json` (ignored).
+- Builtin-only bounded lab scans (ignored artifacts under `anubis-data/artifacts/`):
+  DVWA `44c45b94728e6d8536b287aa` (crawl=2 verify=4, login-form access gap,
+  no findings), Juice Shop `f501002f2d47d966cba3b67b` (crawl=10 verify=13,
+  11 surfaces), bWAPP `7dc1fb9e7ca51902dc4b11f4` (302 chain to `login.php`,
+  access gap), VulnNodeApp `b6ba4f2af6ad9118765601e9` (crawl=5 verify=11,
+  two verified source-map disclosures, severity low),
+  VulnerableApp `8acdc2718a6e01a13c1779b1` (crawl=5 verify=5, probes inside
+  `/VulnerableApp/`, origin-root path-scope gap recorded).
+- Manual confirmation of the VulnNodeApp source maps: HTTP 200 with JSON
+  `mappings`/`sources` (76 213 B and 311 949 B), soft-404 control path 404;
+  `/.env` and `/.git/config` 404 with the same body as the control, so they were
+  correctly not reported.
+
+Gaps carried forward: no browser XSS verification, no verified credential impact,
+no authenticated baseline in this checkpoint (operator session required), SPA
+discovery for VulnerableApp/WebGoat still limited, per-stage reporting for tool
+gateway traffic still JSON-only.
+
+Measured numbers and reasoning live in [hermes](hermes.md); this entry records
+source state and reproducible verification only. Source commit for this
+checkpoint: subject `feat: coverage gates, budget classes and verified disclosure
+probes` (resolve with `git log --oneline --grep='verified disclosure probes'`).
+
 ## Creating the next checkpoint
 
 ```sh

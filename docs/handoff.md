@@ -1,9 +1,10 @@
 # Developer handoff
 
-Read this first, then [progress](progress.md), [plan](anubis-plan.md),
-[architecture](architecture.md), and the latest [checkpoint](checkpoints.md).
-The README is the operator entrypoint. Keep those documents synchronized when
-behavior changes. A completed development checkpoint is not a resumable scan.
+Read this first, then [progress](progress.md), the latest session log
+[hermes](hermes.md), [plan](anubis-plan.md), [architecture](architecture.md), and
+the latest [checkpoint](checkpoints.md). The README is the operator entrypoint.
+Keep those documents synchronized when behavior changes. A completed development
+checkpoint is not a resumable scan.
 
 ## Product contract
 
@@ -86,6 +87,18 @@ Do not reset databases, run `down -v`, prune images, or change other host servic
   True queue/checkpoint resume is not implemented.
 - Private program exports under `lab/Yeswehack/` and operator input `lab/target`
   are excluded from Git. No live bug-bounty assessment is a default lab step.
+
+## Verdict discipline
+
+A detector may create a verified finding only with a positive signature, a control
+request that behaves differently (soft-404, relative-value control) and a repeated
+identical observation. Everything else stays potential or observation. HTTP 200
+login pages, DB-failure bodies and non-2xx seeds are coverage gaps, not clean
+results and not findings. Disclosed file bodies and credential values must never
+be reproduced in evidence; corpus canaries (`ForbidInResult`) enforce that.
+Verification traffic has its own budget class: if `verify=0` in
+`requests_by_stage`, the built-in checks never ran and the scan's silence means
+nothing.
 
 ## How to continue
 

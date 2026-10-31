@@ -114,7 +114,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method/side-effect policy denied", 403)
 		return
 	}
-	res, err := g.engine.http.get(r.Context(), raw)
+	res, err := g.engine.http.tool(r.Context(), raw)
 	if err != nil {
 		g.issue(raw, err.Error())
 		http.Error(w, "Anubis gateway: request denied or upstream failure", 502)
@@ -261,4 +261,16 @@ func (e *Engine) HTTPStats() (int, int) {
 	e.http.mu.Lock()
 	defer e.http.mu.Unlock()
 	return e.http.requests, e.http.retries
+}
+
+// StageStats reports how the request budget was spent per class, so a scan can
+// show whether verification traffic was actually exercised.
+func (e *Engine) StageStats() map[string]int {
+	e.http.mu.Lock()
+	defer e.http.mu.Unlock()
+	out := make(map[string]int, len(e.http.stages))
+	for stage, n := range e.http.stages {
+		out[stage] = n
+	}
+	return out
 }

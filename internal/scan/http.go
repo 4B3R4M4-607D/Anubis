@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -17,6 +18,32 @@ import (
 
 const maxBody = 2 << 20
 
+// Budget outcomes are distinguishable: a reserved-budget denial means crawl or
+// tool traffic stopped early so deterministic verifiers still had room to run.
+// Neither error may be reported as a vulnerability or as a clean scan.
+var (
+	errBudgetExhausted = errors.New("request budget exhausted")
+	errReservedBudget  = errors.New("request budget reserved for built-in verification")
+)
+
+// Request stages keep the budget auditable. Verification traffic (built-in
+// checks) may spend the reserved tail; crawl and tool traffic may not.
+const (
+	stageCrawl  = "crawl"
+	stageVerify = "verify"
+	stageTool   = "tool"
+)
+
+// reservedBudget keeps a deterministic verifier tail inside the total budget.
+// A page budget that consumes every request leaves no room for the built-in
+// checks, which would silently turn verifier coverage into a false negative.
+func reservedBudget(maxRequests int) int {
+	if maxRequests < 16 {
+		return 0
+	}
+	return min(max(maxRequests/4, 4), 50)
+}
+
 type response struct {
 	Status    int
 	Header    http.Header
@@ -31,6 +58,8 @@ type fetcher struct {
 	next                           time.Time
 	interval                       time.Duration
 	requests, retries, maxRequests int
+	reserved                       int
+	stages                         map[string]int
 	headers                        http.Header
 	headerOrigins                  map[string]bool
 }
@@ -92,7 +121,7 @@ func newFetcher(p scope.Policy, opts Options) *fetcher {
 			origins[o] = true
 		}
 	}
-	return &fetcher{slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, headers: opts.Headers, headerOrigins: origins}
+	return &fetcher{slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reservedBudget(opts.MaxRequests), stages: map[string]int{}, headers: opts.Headers, headerOrigins: origins}
 }
 
 func pause(ctx context.Context, d time.Duration) error {
@@ -105,7 +134,24 @@ func pause(ctx context.Context, d time.Duration) error {
 		return nil
 	}
 }
+
+// get issues crawl/discovery traffic, which may not spend the reserved tail.
 func (f *fetcher) get(ctx context.Context, raw string) (response, error) {
+	return f.do(ctx, raw, stageCrawl)
+}
+
+// verify issues built-in verification traffic: it may spend the whole budget so a
+// discovery queue cannot starve the deterministic checks.
+func (f *fetcher) verify(ctx context.Context, raw string) (response, error) {
+	return f.do(ctx, raw, stageVerify)
+}
+
+// tool issues external-scanner gateway traffic, which is discovery-grade.
+func (f *fetcher) tool(ctx context.Context, raw string) (response, error) {
+	return f.do(ctx, raw, stageTool)
+}
+
+func (f *fetcher) do(ctx context.Context, raw, stage string) (response, error) {
 	if ok, reason := f.policy.Allows(raw); !ok {
 		return response{}, fmt.Errorf("scope blocked: %s", reason)
 	}
@@ -124,9 +170,16 @@ func (f *fetcher) get(ctx context.Context, raw string) (response, error) {
 				return response{}, ctx.Err()
 			}
 			f.mu.Lock()
-			if f.requests >= f.maxRequests {
+			limit := f.maxRequests
+			if stage != stageVerify {
+				limit -= f.reserved
+			}
+			if f.requests >= limit {
 				f.mu.Unlock()
-				return response{}, fmt.Errorf("request budget exhausted")
+				if f.requests >= f.maxRequests {
+					return response{}, errBudgetExhausted
+				}
+				return response{}, errReservedBudget
 			}
 			now := time.Now()
 			delay := time.Until(f.next)
@@ -139,6 +192,7 @@ func (f *fetcher) get(ctx context.Context, raw string) (response, error) {
 			}
 			f.next = now.Add(f.interval)
 			f.requests++
+			f.stages[stage]++
 			if attempt > 0 {
 				f.retries++
 			}

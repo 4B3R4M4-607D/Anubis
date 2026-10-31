@@ -36,6 +36,15 @@ the same IP is dialed, avoiding a second resolver pass. Private addresses requir
 `--allow-private`. Redirects are handled as explicit subsequent scoped requests.
 The fetcher enforces concurrency, RPS, request budget, bounded retry and body size.
 
+The budget has classes. `crawl` (page fetch and discovered seeds) and `tool`
+(gateway traffic from Katana/Nuclei/Dalfox) may not spend the reserved verifier
+tail, which is `max/4` clamped to 4..50 requests once the budget reaches 16;
+`verify` (built-in checks, disclosure probes, source maps) may spend the whole
+budget. When crawl reaches the reserve it stops queueing pages, records one
+`budget` gap and lets verification of already-fetched pages run. Per-scan
+`requests_by_stage` makes the split auditable; `verify=0` means the deterministic
+checks never ran.
+
 Header values are cloned into runtime state and applied only to explicit target
 URL origins. The external-tool gateway uses that same fetcher, so credentials do
 not enter subprocess arguments/environment. The gateway handles HTTP and HTTPS
@@ -49,11 +58,22 @@ JavaScript API/module references. It inventories unsupported inputs as surfaces
 and records why they were skipped. Dynamic SPA expressions and browser execution
 are not generally resolved. Eligibility never means that an input was tested.
 
-Built-in Git HEAD and HTTP redirect verifiers use repeated requests/controls.
-Unescaped HTML reflection stays potential. Cookie/header/static-sink observations
-are informational. Tool matches and static taint matches remain potential until
-independent verification. Authenticated evidence describes that request context;
-it does not establish anonymous exposure or authorization bypass.
+Built-in Git HEAD/config, `.env`, `.DS_Store` and source-map verifiers use a
+positive signature, a soft-404 control path in the same directory, and a repeated
+identical response. Probe paths are derived from the directory that served the
+first HTML page of each origin (plus the origin root when the operator's path
+scope allows it), so path-scoped applications are still probed but never outside
+scope. Disclosed bodies are never quoted into evidence; source maps report only a
+source count. Unescaped HTML reflection stays potential. Cookie/header/static-sink
+and JavaScript-credential observations are informational. Tool matches and static
+taint matches remain potential until independent verification. Authenticated
+evidence describes that request context; it does not establish anonymous exposure
+or authorization bypass.
+
+HTTP 200 is not evidence of assessment: pages containing a login form record an
+`access` gap, bodies reporting a database failure record an `availability` gap,
+and a non-2xx seed records a `coverage` gap instead of an unexplained empty
+result.
 
 ## Persistence boundary
 

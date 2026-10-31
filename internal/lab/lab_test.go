@@ -45,13 +45,17 @@ func TestLabelledCorpus(t *testing.T) {
 	if err != nil {
 		for _, c := range b.Cases {
 			if !c.Passed {
-				t.Errorf("%s: expected verified=%d potential=%d; got verified=%d potential=%d", c.Case.ID, c.Case.ExpectedVerified, c.Case.ExpectedPotential, c.Verified, c.Potential)
+				t.Errorf("%s: expected verified=%d potential=%d, got %d/%d: %s", c.Case.ID, c.Case.ExpectedVerified, c.Case.ExpectedPotential, c.Verified, c.Potential, strings.Join(c.Failures, "; "))
 			}
 		}
 		t.Fatal(err)
 	}
-	if b.Passed != 28 {
-		t.Fatal("unexpected corpus count", b.Passed)
+	if b.Passed != len(Cases()) || b.Failed != 0 {
+		t.Fatalf("corpus count %d/%d, want %d", b.Passed, b.Passed+b.Failed, len(Cases()))
+	}
+	// A labelled corpus with no negative controls would prove nothing.
+	if b.Verified.TN == 0 || b.Reflection.TN == 0 || b.Coverage.TN == 0 {
+		t.Fatalf("corpus lacks patched controls: %+v", b)
 	}
 }
 
