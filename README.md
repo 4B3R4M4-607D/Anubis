@@ -189,16 +189,22 @@ Explicit form requests can be supplied using `--request-file private/requests.js
 These requests require normal target scope and route policy. POST requests are
 not automatically retried after network/rate errors. Urlencoded fields receive
 bounded HTML-reflection probes; results remain potential. `--post-form URL`
-authorizes automatic submission of one exact discovered POST form action, once;
-forms containing credentials/tokens remain manual. This is not general login
-bypass or CSRF verification. Request files can contain secrets: keep them private.
+authorizes automatic submission only when Anubis discovers one non-sensitive POST
+form for that action. If multiple forms share an action, none is auto-submitted;
+use one exact `--request-file` body instead. External-tool POSTs are constrained
+to the discovered form's urlencoded field names; unknown fields, ambiguous actions,
+and credential/token forms are blocked. This is not general login bypass or CSRF
+verification. Request files can contain secrets: keep them private.
 
 For explicitly selected POST requests with `Content-Type: application/json`,
 Anubis tries each top-level scalar field independently and preserves sibling
 fields. Nested objects, arrays and null fields are skipped. JSON response bodies
 are parsed before a reflected value is recorded as a **potential** input signal;
-this does not establish browser execution or injection impact. Generated curl
-evidence retains the JSON content type and body.
+the engine also performs bounded single-quote/error and boolean-differential SQLi
+controls on these scalars. A repeated, controlled database-error signature may
+produce a verified error-based SQLi; boolean differentials remain potential.
+Neither path establishes browser execution or full injection impact. Generated
+curl evidence retains the JSON content type and body.
 
 An explicit request can ask for a path traversal canary comparison:
 

@@ -1,5 +1,132 @@
 # Hermes development log
 
+## Follow-up — current source validation and seven-app rerun (2026-11-01)
+
+`make build check` passed: build, `go vet`, and all Go tests under the race detector.
+The labelled lab benchmark passed 63/63 (verified detector metrics 17/0/0/32,
+reflection 5/0/0/4, coverage/access 2/0/0/3; synthetic corpus only). `doctor` now
+reports all managed tools detected, including Semgrep; its earlier `probe-failed`
+state did not reproduce.
+
+Reran `python3 scripts/train-seven.py` against the seven loopback apps using the
+built-in engine. All seven seeds reached; scan IDs, endpoints and per-app verdicts
+are in the [lab matrix](lab-coverage-matrix.md), with raw summary at
+`anubis-data/training/20261101T033215-curriculum/summary.json`. Every scan remains
+partial and still reports policy/coverage gaps; this run is not a clean bill of
+health. The VulnNodeApp LFI canary check again passed: pinned list hash matched,
+4/12 selected candidates were tried, one marker reproduced, and the finding stayed
+potential. No external target was contacted.
+
+Next local curriculum gap: Juice Shop write/API routes remain outside the GET
+profile. Explore one reversible, fixture-controlled request with explicit method,
+body and session semantics before adding any automated write-route discovery. The
+InstaDeep scope list remains unverified, so do not resume external assessment.
+
+## 2026-11-01: SecLists as the curated payload source
+
+Architecture now treats SecLists as the upstream source for reviewed payload and
+wordlist data, with future manifest entries grouped by use case (content/path
+discovery, LFI, and bounded parameter fuzzing). Each list must be pinned by
+commit/path/hash and license, with explicit selection/request budgets plus
+positive and negative lab coverage before it is enabled. Discovery matches remain
+leads; deterministic tools such as Dalfox/sqlmap provide separate verification
+evidence. Broad fuzzing is opt-in; credential brute force, spraying, web shells,
+evasion, destructive and DoS lists remain excluded from automatic profiles. The
+manager currently integrates only the pinned LFI list; the developer TODO records
+the next categories to evaluate.
+
+## Follow-up — safe policy for shared POST actions (2026-11-01)
+
+The bWAPP XSS page has three POST forms that share `/xss_post.php`: the reflected
+input form, security-level selector and bug menu. A `--post-form` exact action was
+therefore ambiguous and had produced an extra POST after an explicit request. The
+engine now counts POST forms per page/action, marks shared actions as coverage gaps
+and does not auto-submit them. An explicit request-file body still runs normally.
+
+The external HTTP gateway now allows POST only when the operator authorized the
+exact action, Anubis discovered one unique non-sensitive form for it, content type
+is urlencoded and every submitted field name belongs to that form. Unknown fields,
+ambiguous actions, oversized bodies and sensitive forms are blocked before upstream.
+Regression tests exercise valid field forwarding, unknown-field rejection, shared
+action rejection and explicit request behavior.
+
+Retested bWAPP with the current binary: low `d0b2561bdd198fabee5fa22e` (20
+requests, 2 POST reflection potentials, no automatic form POST) and high
+`f89ba86614394d44be2df753` (20 requests, zero potentials, no automatic form POST).
+The session remained at low. `make build check` and 63-case corpus passed. The
+seven-app curriculum was rerun afterward at
+`anubis-data/training/20261101T032750-curriculum/`. All seven seeds reached and all
+scans remain partial. Scan IDs: Juice Shop `462544ef240a3c879eebfeff`, DVWA
+`40d828e4f864126a94307900`, VulnerableApp `55eeda95afbdbf7cbbcd9bb5`, WebGoat
+`c6db8fedcb59013a2051b11b`, WebWolf `f5e33279081135e854a53323`, bWAPP
+`c406a4debc990194b7c8e5f6`, VulnNodeApp `27139fb13957ca16e3c02033`. The pinned
+LFI canary assertion passed. No external target ran.
+
+## Follow-up — explicit JSON SQLi replay and POST candidate dedup (2026-11-01)
+
+The explicit request-file path previously parsed JSON scalar fields for reflection
+but skipped SQLi controls. Added bounded JSON replay for single-quote/error and
+boolean-differential checks, preserving `Content-Type`, target scalar replacement,
+and sibling JSON fields. A new synthetic SQL error control returns a database
+signature only for the quote probe; Anubis produced a verified SQLi with a JSON
+curl PoC preserving the other field. Boolean differential findings remain
+potential. Full `make build check` (including race) and the 63-case synthetic
+benchmark passed.
+
+Training on VulnNodeApp authenticated `/blind-sqli` with JSON
+`{"username":"anubis-json-control"}`: scan `31ba44e2cc1527af022ec41b`, 17
+requests, HTTP 200 POST, no repeated DB error or qualifying boolean differential,
+zero findings. Separate direct response controls (baseline, quote, benign suffix,
+truthy and falsy) all returned HTTP 200 without a DB error signature. This tests
+JSON transport and preserves an inconclusive blind SQLi gap; it does not show the
+route is safe. The current app page returns HTML rather than JSON.
+
+bWAPP `/xss_post.php` low scan `9d71e7bb4d9397c64b95b8df` originally produced four
+potential records because the request-file POST and authorized crawler form replay
+tested the same action in separate contexts. The scanner now suppresses the
+automatic form replay if an explicit POST request targets the exact same URL. New
+regression test confirms no submit-button replay. Retest low: `e675678b3993e2882dc0b48d`,
+20 requests, 2 potential reflections (`firstname`, `lastname`); high patched
+control: `a73234e77d0ff814cdb315e0`, 20 requests, 0 potential; the temporary bWAPP
+session was restored to low. XSS remains potential; browser execution not tested.
+
+The full seven-app curriculum was rerun after these changes; latest summary is
+`anubis-data/training/20261101T032750-curriculum/summary.json`. The earlier
+`20261101T031757-curriculum` run is retained as the immediately preceding source
+baseline. No external target was scanned.
+
+## Follow-up — exact Nuclei template controls and current seven-app rerun (2026-11-01)
+
+The managed toolchain now detects all nine registered binaries. The pinned Nuclei
+template snapshot is 14,126 files / 73 MB with SHA-256
+`ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`. Added
+`--nuclei-template-id` (up to ten exact syntax-validated IDs; no path or wildcard)
+to run a narrow, reproducible template selection. The official
+`owasp-juice-shop-detect` template matched the local Juice Shop in one Nuclei
+request (`38e31cf45b02fccd018765be`) and did not match the DVWA login page in one
+request (`c37d1f76100a67d3ff14a48c`). This is a technology fingerprint control,
+not vulnerability detector accuracy. Earlier broad Nuclei runs were partial and
+spent quota on disallowed methods. Tool phase allocation is recomputed after crawl
+to remove Nuclei without targets and verifiers without candidates.
+
+Then `scripts/train-seven.py` was rerun against the seven local services using the
+current source. All seven seeds were reached; all runs remained partial (coverage
+is not clean). Summary: `anubis-data/training/20261101T030720-curriculum/summary.json`.
+Juice Shop `050093defa2e868c617de7d6` (63 requests, 1 verified SQLi), DVWA low
+`05970f143fdd58c7513a47f3` (117 requests, 2 verified, 1 potential), VulnerableApp
+`fd1c4b1e51c138dd6624a59c` (69 requests, 4 observations), WebGoat
+`9f1bbd03a2692f1151ca3fd6` (38 requests, 7 observations), WebWolf
+`5846a054837847e21eacb1ba` (38 requests, 9 observations), bWAPP
+`c2d26caa61c046154717429b` (101 requests, 4 potential reflections), VulnNodeApp
+`cb30da24f53a86c16ca057d4` (258 requests, 2 verified, 2 potential). The LFI
+wordlist still had pinned hash, 4/12 candidates tried, marker reproduced, and 8
+untried. Credential/canary leak assertions passed.
+
+Validation after template selector and dynamic budget-plan changes: `make build
+check` passed, including race tests; benchmark 63/63 (synthetic corpus only).
+Next curriculum work: API/JSON routes on VulnerableApp or another service, then
+bWAPP POST XSS and a vulnerability-template positive/patched pair for Nuclei.
+
 ## Follow-up — method-aware API transport lesson (2026-11-01)
 
 The seven-app curriculum had exposed a method-profile gap, so I exercised one

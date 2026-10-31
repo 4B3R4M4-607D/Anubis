@@ -44,6 +44,48 @@ func TestGatewayScopeMethodAndSideEffects(t *testing.T) {
 	}
 }
 
+func TestGatewayPostRequiresUniqueAuthorizedDiscoveredFields(t *testing.T) {
+	action := "http://lab.example/search"
+	calls := 0
+	e, err := New(Options{Include: []string{"http://lab.example"}, PostForms: []string{action}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 10, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		calls++
+		body, _ := io.ReadAll(r.Body)
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/x-www-form-urlencoded" || string(body) != "q=probe" {
+			t.Fatalf("unexpected upstream POST: %s %q %q", r.Method, r.Header.Get("Content-Type"), body)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.registerPostFormSchemas([]discoveredForm{{URL: action, Method: http.MethodPost, Body: "q=&submit=yes"}})
+	g := &Gateway{engine: e}
+	for _, tc := range []struct {
+		body   string
+		status int
+	}{{"q=probe", http.StatusOK}, {"q=probe&admin=true", http.StatusForbidden}} {
+		req := httptest.NewRequest(http.MethodPost, action, strings.NewReader(tc.body))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, req.WithContext(context.Background()))
+		if w.Code != tc.status {
+			t.Fatalf("body %q: status %d, want %d", tc.body, w.Code, tc.status)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("gateway sent a POST outside the discovered field schema: %d upstream requests", calls)
+	}
+	if e.AllowToolPost(action, "application/x-www-form-urlencoded", "q=probe") != true {
+		t.Fatal("valid authorized form field was denied")
+	}
+	ambiguous := "http://lab.example/ambiguous"
+	e.options.PostForms = append(e.options.PostForms, ambiguous)
+	e.registerPostFormSchemas([]discoveredForm{{URL: ambiguous, Method: http.MethodPost, Body: "q="}, {URL: ambiguous, Method: http.MethodPost, Body: "security_level=0"}})
+	if e.AllowToolPost(ambiguous, "application/x-www-form-urlencoded", "q=probe") {
+		t.Fatal("ambiguous same-action forms were allowed through gateway")
+	}
+}
+
 func TestGatewayBudgetStopsActiveToolContext(t *testing.T) {
 	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 3, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil

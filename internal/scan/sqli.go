@@ -63,8 +63,8 @@ func databaseError(body []byte) string {
 	return ""
 }
 
-// sqlTarget is one replayable parameter context: a GET query parameter or a
-// urlencoded POST form field.
+// sqlTarget is one replayable parameter context: a GET query parameter,
+// urlencoded POST form field, or top-level scalar in an explicit JSON POST.
 type sqlTarget struct {
 	ContextID     string
 	Method        string
@@ -73,6 +73,7 @@ type sqlTarget struct {
 	TokenSource   string
 	TokenField    string
 	Values        url.Values
+	JSONBody      string
 	Key           string
 	Baseline      response
 	BaselineKnown bool
@@ -82,6 +83,17 @@ type sqlTarget struct {
 // else (method, body fields, headers, token preflight) is preserved so the
 // comparison isolates the parameter.
 func (e *Engine) replayWith(ctx context.Context, t sqlTarget, value string) (response, error) {
+	if t.JSONBody != "" {
+		body, ok := replaceJSONField(t.JSONBody, t.Key, value)
+		if !ok {
+			return response{}, fmt.Errorf("cannot replace JSON scalar %q", t.Key)
+		}
+		headers := http.Header{}
+		for k, vs := range t.Headers {
+			headers[k] = append([]string(nil), vs...)
+		}
+		return e.http.request(ctx, RequestSpec{URL: t.URL, Method: "POST", Headers: headers, Body: body, TokenSourceURL: t.TokenSource, TokenField: t.TokenField}, stageVerify)
+	}
 	values := url.Values{}
 	for k, vs := range t.Values {
 		values[k] = append([]string(nil), vs...)
@@ -312,6 +324,14 @@ func (e *Engine) addSQLFinding(t sqlTarget, status, severity, title, target, pay
 	f := &e.result.Findings[len(e.result.Findings)-1]
 	f.Method = "POST"
 	base, _, _ := strings.Cut(e.CurlPoC(t.URL), " -- ")
+	if t.JSONBody != "" {
+		body, ok := replaceJSONField(t.JSONBody, t.Key, payload)
+		if !ok {
+			return
+		}
+		f.PoC = base + " --request POST -H 'Content-Type: application/json' --data-raw " + redactShell(e.Scrub(body)) + " -- " + redactShell(e.Scrub(redact.URL(t.URL)))
+		return
+	}
 	f.PoC = base + " --request POST -H 'Content-Type: application/x-www-form-urlencoded' --data-raw " + redactShell(e.Scrub(values.Encode())) + " -- " + redactShell(e.Scrub(redact.URL(t.URL)))
 }
 

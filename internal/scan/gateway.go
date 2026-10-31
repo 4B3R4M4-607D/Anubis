@@ -155,13 +155,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "absolute proxy URL required", 400)
 		return
 	}
-	allowedPOST := false
-	for _, action := range g.engine.options.PostForms {
-		if raw == action {
-			allowedPOST = true
-		}
-	}
-	if (r.Method != "GET" && !(r.Method == "POST" && allowedPOST)) || !safeRoute(u) {
+	if (r.Method != http.MethodGet && r.Method != http.MethodPost) || !safeRoute(u) {
 		g.issue(raw, "method/side-effect policy denied: "+r.Method)
 		http.Error(w, "method/side-effect policy denied", 403)
 		return
@@ -169,6 +163,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 65537))
 	if err != nil || len(body) > 65536 {
 		http.Error(w, "body limit exceeded", 413)
+		return
+	}
+	if r.Method == http.MethodPost && !g.engine.AllowToolPost(raw, r.Header.Get("Content-Type"), string(body)) {
+		g.issue(raw, "method/side-effect policy denied: POST form not a unique authorized discovered action/field set")
+		http.Error(w, "method/side-effect policy denied", 403)
 		return
 	}
 	headers := http.Header{}

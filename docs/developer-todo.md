@@ -1,7 +1,8 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Source checkpoint saat ini: commit `5d1334f`;
-sesi terbaru dicatat di [hermes.md](hermes.md).
+Terakhir diperbarui: 2026-11-01. Base commit sesi ini: `83b99f5`; perubahan POST
+ambiguity/JSON SQLi dan validasi terbaru sedang disiapkan sebagai checkpoint.
+Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
 
@@ -13,8 +14,8 @@ Legenda: `[x]` selesai dan diverifikasi pada sesi 2026-11-01, `[~]` sebagian,
 - [x] Baca [handoff](handoff.md), [progress](progress.md), lalu
   [kontrak fitur terbaru](provenance-workflow-resume.md). `hermes.md` dan review lama
   adalah riwayat.
-- [x] Periksa `git status --short` dan `git log -5 --oneline`. Working tree bersih
-  saat mulai; tidak ada reset.
+- [x] Periksa `git status --short` dan `git log -5 --oneline`. Working tree berisi
+  perubahan sesi sebelumnya; tidak ada reset dan perubahan dipertahankan.
 - [x] Pastikan Go 1.24+, C compiler dan Python 3 tersedia (Go 1.26.5, gcc 15.3.0,
   Python 3.14.6). Cache lokal dipakai via `GOMODCACHE`/`GOCACHE`; tanpa sudo.
 - [x] Periksa Docker: 7 service + edge up, WebGoat `unhealthy` karena healthcheck
@@ -68,8 +69,12 @@ Port lab 38101–38107.
   dan stop reason di result JSON, Markdown summary, serta CLI.
 - [x] Curriculum VulnNodeApp memakai SecLists dengan filter `etc/passwd`, batas
   12 kandidat, marker lab `root:x:0:0`; scan positif dan provenance tercatat.
-- [ ] Tambah manifest curated untuk kategori lain (content discovery, XSS, SQLi)
-  hanya setelah payload dan safe-use profile ditinjau.
+- [ ] Tambah manifest curated untuk content/path discovery dan kelas fuzzing
+  parameter yang low-impact; untuk tiap daftar pin commit/path/hash/lisensi,
+  tetapkan batas request dan jalankan kasus positif serta negatif di lab.
+- [ ] Evaluasi daftar SecLists khusus XSS/SQLi sebagai sumber kandidat saja;
+  teruskan kandidat ke Dalfox/sqlmap atau verifier deterministik terkait, jangan
+  anggap kecocokan payload sebagai finding.
 - [x] Wordlist jobs di-schedule round-robin: satu kandidat per entry per putaran;
   regression test membuktikan urutan A1,B1,A2,B2.
 - [ ] Pertahankan provenance: manifest memuat pin commit upstream, path, SHA-256,
@@ -111,9 +116,15 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] Temuan dari SQLmap yang terus mencoba setelah budget ditolak direproduksi:
   gateway sekarang membatalkan konteks subprocess pada penolakan budget; satu
   regression test memastikan proses tool berhenti.
-- [ ] Lanjutkan coverage: bWAPP XSS module (page budget), VulnNodeApp JSON endpoint,
-  dan Juice Shop write endpoints. Pertimbangkan parsing katalog API/JSON links
-  tanpa mengirim write request otomatis.
+- [~] bWAPP XSS GET dan POST sudah punya low/high targeted controls; POST low kini
+  menghasilkan 2 kandidat unik (bukan 4 duplikat), high 0, tetapi eksekusi browser
+  tetap manual dan crawl penuh masih dibatasi page budget.
+- [~] VulnNodeApp `/blind-sqli` menerima JSON POST eksplisit; parser dan bounded
+  SQLi JSON replay bekerja, tetapi lab response tidak menghasilkan DB-error atau
+  differential yang lolos threshold. Blind/time-based SQLi belum ada.
+- [ ] Juice Shop write endpoints belum dijalankan. Lanjutkan dengan request yang
+  reversible dan session fixture; parsing katalog API/JSON link tetap read-only
+  sampai endpoint/method mendapat kontrol lab yang jelas.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:
   (a) header injection lewat interpolasi, (b) probe SQL kehilangan token preflight,
   (c) form GET yang butuh nilai tombol submit. Ketiganya punya uji regresi.

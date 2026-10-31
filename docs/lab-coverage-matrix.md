@@ -12,9 +12,14 @@ curriculum ran on 2026-11-01 with fixture login for DVWA, bWAPP, WebGoat, WebWol
 and VulnNodeApp. WebGoat and WebWolf seeds were reached. All scans are partial;
 the table records exercised coverage, not a clean result.
 
-Artifacts: latest rerun `anubis-data/training/20261101T021642-curriculum/`, previous
+Artifacts: latest rerun `anubis-data/training/20261101T033215-curriculum/`, previous
 round-robin baseline `anubis-data/training/20261101T020856-curriculum/`, plus the DVWA
 impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
+
+Latest seven-app scan IDs: Juice Shop `8c7625546ec8c874a3588c1d`, DVWA low
+`0b507639603c0eefbcea56dd`, VulnerableApp `5be9c3651359f2d7f8765c84`, WebGoat
+`fa988e536af1b164a968d6f5`, WebWolf `91ad9c136752ce03d4028d9a`, bWAPP
+`a97eabab75d52d9c627cba1c`, and VulnNodeApp `c2e0d6cbd5487857d08b3d7b`.
 
 ## Session and method matrix
 
@@ -33,15 +38,17 @@ impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 
 | Module / endpoint | Method | Expected control | Observed | Verdict | Scan ID |
 | --- | --- | --- | --- | --- | --- |
-| Juice Shop `/rest/products/search?q=` | GET | SQLi present in the shipped app | `Error-based SQL injection` (high) on `q`, verified by signature + control + repeat | correct positive | `3bf461d67ba8a8c6777e1d4e` |
-| DVWA `/vulnerabilities/sqli/` (low) | GET | SQLi present at low security | `Error-based SQL injection` (high) on `id`; MySQL/MariaDB signature via HTTP 500 fatal-error body | correct positive | `83b6bd341e19f8379f7998e9` |
+| Juice Shop `/rest/products/search?q=` | GET | SQLi present in the shipped app | `Error-based SQL injection` (high) on `q`, verified by signature + control + repeat | correct positive | `462544ef240a3c879eebfeff` |
+| DVWA `/vulnerabilities/sqli/` (low) | GET | SQLi present at low security | `Error-based SQL injection` (high) on `id`; MySQL/MariaDB signature via HTTP 500 fatal-error body | correct positive | `40d828e4f864126a94307900` |
 | DVWA `/vulnerabilities/sqli/` (impossible) | GET | parameterised, must not fire | no SQLi finding, no reflection candidate; two-step nonce workflow passed | correct negative | `bcec3f6eaeb77da98e735527` |
 | DVWA `/vulnerabilities/open_redirect/` | GET | open redirect present | `Parameter-controlled external HTTP redirect` (verified) with relative-value control | correct positive | `83b6bd341e19f8379f7998e9` |
 | DVWA `/vulnerabilities/xss_r/?name=` (low) | GET | raw reflection, escaped control at `impossible` | potential reflection at `low`; 0 candidates at `impossible` | correct, XSS stays potential | `83b6bd341e19f8379f7998e9`, `bcec3f6eaeb77da98e735527` |
-| VulnNodeApp `/error-based-sqli?id=` | GET | SQLi present | `Error-based SQL injection` (high) | correct positive | `4b3224feeb69d60f468aa8a5` |
-| VulnNodeApp `/idor?id=` | GET | numeric identifier reused in a query | `Error-based SQL injection` (high); the same `id` also drives an object lookup, so the IDOR question is separate and unresolved | positive detection, IDOR/BOLA unassessed | `4b3224feeb69d60f468aa8a5` |
-| VulnNodeApp `/arbitrary-file-retrieval?filename=` | GET | file read via explicit SecLists candidate + marker | pinned LFI list, filter `etc/passwd`, maximum 12; 4 tried, marker repeated once, 8 selected entries untried | positive canary control; potential only, impact remains operator review | `4b3224feeb69d60f468aa8a5` |
+| VulnNodeApp `/error-based-sqli?id=` | GET | SQLi present | `Error-based SQL injection` (high) | correct positive | `27139fb13957ca16e3c02033` |
+| VulnNodeApp `/idor?id=` | GET | numeric identifier reused in a query | `Error-based SQL injection` (high); the same `id` also drives an object lookup, so the IDOR question is separate and unresolved | positive detection, IDOR/BOLA unassessed | `27139fb13957ca16e3c02033` |
+| VulnNodeApp `/arbitrary-file-retrieval?filename=` | GET | file read via explicit SecLists candidate + marker | pinned LFI list, filter `etc/passwd`, maximum 12; 4 tried, marker repeated once, 8 selected entries untried | positive canary control; potential only, impact remains operator review | `27139fb13957ca16e3c02033` |
 | bWAPP `/xss_get.php` | GET | raw reflection in two parameters | 4 potential reflections (`firstname`, `lastname`) | correct, XSS stays potential | `8ad939df8db604ce4f4a87d6` |
+| bWAPP `/xss_post.php` low | explicit POST + authenticated form | raw reflected inputs in POST body | 20 requests, 2 unique potential reflection candidates (`firstname`, `lastname`); three same-action forms were marked ambiguous and no crawler POST was sent | positive reflection signal; execution remains unverified; no duplicate automatic form action | `d0b2561bdd198fabee5fa22e` |
+| bWAPP `/xss_post.php` high | explicit POST + authenticated form | patched output encoding | 20 requests, 0 potential reflections, 2 header observations; three same-action forms were not auto-submitted | correct negative for reflection detector; scan remains partial and session was restored low | `f89ba86614394d44be2df753` |
 | bWAPP `/xss_get.php` low + Dalfox v3 | GET | reflected XSS on two parameters | Built-in made 2 potential reflections; Dalfox v3.2.4 produced 4 additional potential records across two inputs (2 matches/input), with exact in-scope payload URLs and curl PoCs. 62 tool requests at 2 rps; unsupported methods/out-of-scope variants were blocked by gateway. | deterministic tool evidence added; all remain potential pending operator reproduction | `f0e9847ba379801bce18363e` |
 | bWAPP `/xss_get.php` high + explicit Dalfox | GET | patched XSS negative control, directly run Dalfox despite no built-in reflection candidate | `--dalfox-target` authorized the exact scoped URL; 89 tool requests, no Dalfox finding and no built-in potential | negative control observed; scan remains partial for generic coverage/toolchain issues | `6c5ade04a20d48852f5a552c` |
 | bWAPP SQLi lessons | GET/POST | SQLi present | not reached: crawler hit the page budget before those modules; no request budget left for their parameters | gap | `682b86c039a0c8b63c6ad7c0` |
@@ -54,11 +61,12 @@ impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 | bWAPP `/sqli_6.php` low | explicit POST form | SQLi present in SQL Injection (POST/Search) lesson | exact `--post-form` action authorized once; POST returned 200, built-in verifier confirmed error signature/control/repeat on `title`; PoC uses curl POST and redacts cookie | correct positive; 6 requests | `b1bf74a01ce097b84b1d32dc` |
 | bWAPP `/sqli_6.php` high | explicit POST form | patched control at high level | 8 requests; 0 verified/potential findings; POST route still returned 200 | correct negative for POST SQLi detector | `53cf71c6be8cd59f10a35e04` |
 | bWAPP SQLi + sqlmap | GET | deterministic tool corroboration, low level | managed sqlmap 1.10.11 reached 33-request tool allowance; gateway denied the next request and terminated the subprocess. No sqlmap finding before budget; built-in SQLi finding remained verified. | tool corroboration inconclusive, budget limit correctly enforced | `1e7df4dbba3705f003d5ae58` |
-| WebGoat `/WebGoat/` and WebWolf `/WebWolf/` seeds | GET | authenticated learning apps | 38 and 38 requests, 12 and 11 endpoints; 7 and 9 observations, no verified/potential findings | access reached, lesson-specific authenticated workflows remain unassessed | `4dec421b3693410d5ba3b0b3`, `a909069c60fbc0eb58490f4f` |
-| VulnerableApp `/VulnerableApp/*` | GET/JSON/POST | many lessons | 60 endpoints fetched, 9 verify requests: module routes are path-based with POST/JSON bodies, which GET-only profile does not schedule | gap (method profile) | `e34937303b1ae125b792b463` |
+| WebGoat `/WebGoat/` and WebWolf `/WebWolf/` seeds | GET | authenticated learning apps | 38 and 38 requests, 12 and 11 endpoints; 7 and 9 observations, no verified/potential findings | access reached, lesson-specific authenticated workflows remain unassessed | `c6db8fedcb59013a2051b11b`, `f5e33279081135e854a53323` |
+| VulnerableApp `/VulnerableApp/*` | GET/JSON/POST | many lessons | 60 endpoints fetched, 9 verify requests: module routes are path-based with POST/JSON bodies, which GET-only profile does not schedule | gap (method profile) | `55eeda95afbdbf7cbbcd9bb5` |
 | VulnerableApp Authentication LEVEL_8 | POST form → JSON | explicit request-file transport control; dummy credentials | POST returned HTTP 200 JSON `Invalid credentials`; GET to the same POST-only route returned 405. Anubis records both methods and no longer treats this expected 405 as a failed seed when the explicit method succeeded. No vulnerability verdict claimed. | method/API transport control passed | `b523d9ceb8148a534e9ad859` |
 | VulnerableApp Authentication LEVEL_9 | POST form → JSON | secure generic-error negative control | nonexistent `anubis-invalid-user` and known test username `admin_weak` both returned the same generic `Invalid credentials`; Anubis produced 0 potential/verified findings. Username-enumeration detector is not implemented, so this validates the control response and request path only. | negative control observed; detector gap remains | `2784465e9d90e538d0ceb271` |
-| Juice Shop `/api/*` writes, basket, reviews | POST/PUT | not scheduled | recorded as surfaces with `method not scheduled by GET-only profile` | gap (policy) | `a6b47ef3f8948e9b09149468` |
+| VulnNodeApp `/blind-sqli` | explicit authenticated JSON POST | JSON body parsed; bounded SQLi controls preserve JSON sibling fields | POST returned HTTP 200 HTML, 17 requests; no error signature/differential, 0 findings. Direct lab controls (baseline, quote, benign suffix, truthy/falsy) all returned 200 with no DB error. | transport verified; blind SQLi remains inconclusive for the current response-based checks | `31ba44e2cc1527af022ec41b` |
+| Juice Shop `/api/*` writes, basket, reviews | POST/PUT | not scheduled | latest curriculum remains GET-oriented; write routes are not covered | gap (policy) | `8c7625546ec8c874a3588c1d` |
 
 ## Gap reasons, kept separate from detector false negatives
 

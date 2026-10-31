@@ -23,6 +23,7 @@ func TestGatewayExplicitPostPreservesBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.registerPostFormSchemas([]discoveredForm{{URL: "http://lab.example/search", Method: http.MethodPost, Body: "q="}})
 	req := httptest.NewRequest("POST", "http://lab.example/search", strings.NewReader("q=fixture"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	w := httptest.NewRecorder()
@@ -82,6 +83,79 @@ func TestPostRequestReflectionAndPoC(t *testing.T) {
 	}
 }
 
+func TestExplicitPostRequestSuppressesDuplicateAuthorizedFormReplay(t *testing.T) {
+	formPosts := 0
+	endpoint := "http://lab.example/search"
+	e, err := New(Options{Include: []string{endpoint}, PostForms: []string{endpoint}, Requests: []RequestSpec{{URL: endpoint, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}, Body: "q=baseline&submit=yes"}}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 20, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		body := `<form action="/search" method="POST"><input name="q"><button name="submit" value="yes">Search</button></form>`
+		if r.Method == "POST" {
+			b, _ := io.ReadAll(r.Body)
+			values, _ := url.ParseQuery(string(b))
+			if values.Get("submit") == "yes" && values.Get("q") == "" {
+				formPosts++
+			}
+			body = "<p>" + values.Get("q") + "</p>"
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := e.Run(context.Background())
+	if formPosts != 0 {
+		t.Fatalf("explicit POST was duplicated by form discovery: %d automatic form replays", formPosts)
+	}
+	reflections := 0
+	for _, finding := range result.Findings {
+		if finding.Title == "Unescaped POST HTML input reflection" {
+			reflections++
+		}
+	}
+	if reflections != 1 {
+		t.Fatalf("expected one context's POST reflection candidate, got %d", reflections)
+	}
+}
+
+func TestExplicitPostFormCoverageRequiresAllFields(t *testing.T) {
+	form := discoveredForm{URL: "http://lab.example/search", Method: "POST", Body: "q=&submit=yes"}
+	if hasExplicitPostRequest([]RequestSpec{{URL: form.URL, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}, Body: "q=baseline"}}, form) {
+		t.Fatal("incomplete explicit POST incorrectly suppressed form coverage")
+	}
+	if !hasExplicitPostRequest([]RequestSpec{{URL: form.URL, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}, Body: "q=baseline&submit=yes"}}, form) {
+		t.Fatal("complete explicit POST did not suppress exact duplicate form replay")
+	}
+}
+
+func TestMultipleFormsWithSameAuthorizedActionRequireExplicitRequest(t *testing.T) {
+	posts := 0
+	page := "http://lab.example/page"
+	action := "http://lab.example/submit"
+	body := `<form action="/submit" method="POST"><input name="q"><button name="form" value="submit">Search</button></form>` +
+		`<form action="/submit" method="POST"><select name="security_level"><option value="2">high</option></select><button name="form_security_level" value="submit">Set</button></form>`
+	e, err := New(Options{Include: []string{page}, PostForms: []string{action}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 10, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "POST" {
+			posts++
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := e.Run(context.Background())
+	if posts != 0 {
+		t.Fatalf("ambiguous same-action forms were automatically submitted %d times", posts)
+	}
+	foundGap := false
+	for _, issue := range result.Issues {
+		if strings.Contains(issue.Reason, "multiple POST forms share authorized action") {
+			foundGap = true
+		}
+	}
+	if !foundGap {
+		t.Fatal("ambiguous POST forms did not produce an operator-action coverage issue")
+	}
+}
+
 func TestSuccessfulExplicitPostExplainsSeed405(t *testing.T) {
 	const endpoint = "http://lab.example/api/login"
 	e, err := New(Options{Include: []string{endpoint}, Requests: []RequestSpec{{URL: endpoint, Method: http.MethodPost, Headers: http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}, Body: "username=training-user&password=dummy"}}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 20, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
@@ -136,7 +210,8 @@ func TestJSONRequestSpecReflectionKeepsJSONBody(t *testing.T) {
 		b, _ := io.ReadAll(r.Body)
 		var req map[string]any
 		_ = json.Unmarshal(b, &req)
-		if r.Header.Get("Content-Type") != "application/json" || !(req["count"] == float64(2) || req["count"] == marker || strings.HasPrefix(fmt.Sprint(req["count"]), "anubis")) {
+		countValue := fmt.Sprint(req["count"])
+		if r.Header.Get("Content-Type") != "application/json" || !(req["count"] == float64(2) || req["count"] == marker || strings.HasPrefix(countValue, "anubis") || countValue == "2'" || countValue == "20") {
 			t.Fatalf("JSON request shape changed: ct=%q body=%s", r.Header.Get("Content-Type"), b)
 		}
 		if req["query"] == "original" {
@@ -163,6 +238,45 @@ func TestJSONRequestSpecReflectionKeepsJSONBody(t *testing.T) {
 	if !found {
 		t.Fatalf("JSON reflection candidate/PoC missing: %+v", e.result.Findings)
 	}
+}
+
+func TestJSONRequestSpecErrorSQLiUsesJSONControlsAndPoC(t *testing.T) {
+	calls := 0
+	endpoint := "http://lab.example/api/search"
+	e, err := New(Options{Include: []string{"http://lab.example"}, Requests: []RequestSpec{{URL: endpoint, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/json"}}, Body: `{"username":"alice","limit":5}`}}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 20, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.Method != "POST" || r.Header.Get("Content-Type") != "application/json" {
+			t.Fatalf("JSON SQLi replay changed method or content type: %s %q", r.Method, r.Header.Get("Content-Type"))
+		}
+		body, _ := io.ReadAll(r.Body)
+		var input map[string]any
+		if json.Unmarshal(body, &input) != nil {
+			t.Fatalf("JSON sibling field lost: %s", body)
+		}
+		if input["username"] != "alice" && input["limit"] != float64(5) {
+			t.Fatalf("probing username changed sibling JSON field: %s", body)
+		}
+		if strings.Contains(fmt.Sprint(input["username"]), "'") {
+			return &http.Response{StatusCode: 500, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader("You have an error in your SQL syntax"))}, nil
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(strings.Repeat("<p>stable baseline content</p>", 12)))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.runRequestSpecs(context.Background(), e.options.Requests)
+	if calls != 9 { // baseline plus two fields, each with reflection and bounded SQLi controls.
+		t.Fatalf("unexpected bounded request count: %d", calls)
+	}
+	for _, finding := range e.result.Findings {
+		if finding.Title == "Error-based SQL injection" {
+			if finding.Status != "verified" || finding.Method != "POST" || !strings.Contains(finding.PoC, "Content-Type: application/json") || !strings.Contains(finding.PoC, `"limit":5`) {
+				t.Fatalf("JSON SQLi evidence/PoC is incomplete: %+v", finding)
+			}
+			return
+		}
+	}
+	t.Fatalf("JSON error-based SQLi not reproduced: %+v", e.result.Findings)
 }
 
 func TestExplicitPathTraversalCanaryRequiresBaselineAndRepeat(t *testing.T) {

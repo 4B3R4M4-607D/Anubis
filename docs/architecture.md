@@ -52,6 +52,11 @@ URL origins. The external-tool gateway uses that same fetcher, so credentials do
 not enter subprocess arguments/environment. The gateway handles HTTP and HTTPS
 with an ephemeral local CA. It forwards allowed GET routes and explicitly authorized bounded POST form
 actions; tools that ignore proxy settings are outside its containment guarantees.
+An external POST also must match a discovered, unique, non-sensitive form action,
+use urlencoded content, and contain only that form's field names. Multiple forms
+sharing one action, hidden credentials/tokens, unknown fields or oversized bodies
+are denied. Explicit request-file POSTs are operator-authored core requests and do
+not open the external-tool gateway to arbitrary form bodies.
 Each external scanner subprocess runs under a gateway-linked context. When the
 gateway denies a request because that phase/request budget is spent, it cancels
 the active subprocess so the tool cannot keep generating requests that will only
@@ -81,12 +86,22 @@ same-origin URL. The browser is not launched by Anubis.
 
 ### Wordlist and payload provenance
 
-The Anubis wordlist manager currently contains one curated SecLists LFI list. It
-pins the upstream commit and each file's path, SHA-256, category, purpose,
-license/attribution and size in a manifest. Lists are installed and re-fetched
-explicitly under the user's Anubis data home (no sudo), verified before use, and
-never fetched from a moving branch during a scan. A scan records the exact list
-hash and version so a candidate run can be reproduced.
+SecLists is Anubis's source for reviewed payload and wordlist data; we should not
+hand-maintain duplicate payload collections. The manager currently contains one
+curated LFI list. Each entry pins the upstream commit and file path, SHA-256,
+category, purpose, license/attribution and size. Lists are installed and
+re-fetched explicitly under the user's Anubis data home (no sudo), verified
+before use, and never fetched from a moving branch during a scan. A scan records
+the exact list hash and version so a candidate run can be reproduced.
+
+Add lists by reviewed detector/use case, rather than downloading or enabling all
+of SecLists: examples include content/path discovery, LFI, and bounded parameter
+or input fuzzing. Each list needs a documented selection policy, request budget,
+expected evidence, and lab positive/negative coverage before it is enabled in a
+scan profile. Keep discovery lists distinct from exploit-verification lists: a
+matching path or reflected string is a lead, not a finding. Prefer a deterministic
+verifier such as Dalfox or sqlmap where appropriate, and report its evidence
+separately from the candidate list that produced the lead.
 
 The path traversal verifier can consume this list only through an explicit
 request-file entry naming the endpoint, scalar parameter, substring filter,
@@ -101,7 +116,9 @@ concurrency, timeout and request budgets govern every request. The module does n
 auto-select discovered parameters and keeps findings potential;
 the operator reviews file sensitivity and impact. The automatic profile excludes
 credential brute force/password spraying, web shells, evasion, destructive payloads
-and denial-of-service lists. SecLists upstream:
+and denial-of-service lists. It also does not run broad fuzzing lists by default:
+the operator/profile must explicitly select a supported class, and global scope,
+rate, concurrency, timeout and request budgets still apply. SecLists upstream:
 [repository](https://github.com/danielmiessler/SecLists) and
 [license](https://github.com/danielmiessler/SecLists/blob/00f80ec9cc39bed63ee40cf6805a6b1b77e87644/LICENSE).
 The installer stores the upstream license notice with the list. `wordlists update`
@@ -136,6 +153,11 @@ control did not produce and a repeat request reproduces, on a matching status or
 report a database error are rejected. Boolean differential detection stays
 `potential`. Both run through the same scoped fetcher, keep the request's token
 preflight, and stop early to leave budget for the remaining verifiers.
+For an explicitly supplied JSON POST request, each top-level scalar is replayed
+as JSON while preserving sibling values and content type; nested objects/arrays,
+multipart and automatic JSON API discovery are not covered. JSON error-based curl
+PoCs preserve the request body. Blind SQLi that creates no stable response oracle
+remains unassessed; no timing-based probes are run.
 
 HTTP 200 is not evidence of assessment: pages containing a login form record an
 `access` gap, bodies reporting a database failure record an `availability` gap,

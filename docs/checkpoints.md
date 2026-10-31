@@ -1,5 +1,67 @@
 # Development checkpoints
 
+## Build/race verification and seven-app curriculum rerun — 2026-11-01
+
+The current POST schema guard and JSON POST SQLi replay changes passed
+`make build check` (build, vet, race tests) and the labelled benchmark (63/63).
+`doctor` detects Semgrep and all other managed tools. The seven-app harness reached
+all seven seeds again; latest raw results are in the ignored
+`anubis-data/training/20261101T033215-curriculum/summary.json`, and scan IDs plus
+per-app counts are in [lab coverage matrix](lab-coverage-matrix.md). The scans
+remain partial. VulnNodeApp's pinned SecLists canary check reproduced as expected
+with 4/12 candidates tried; the result remains potential. No external target was
+contacted. Changes are local and must be committed after diff review.
+
+## Same-action POST ambiguity and gateway field allowlist — 2026-11-01
+
+Lab review showed bWAPP's `/xss_post.php` has three POST forms sharing one action.
+`--post-form` alone could otherwise make a crawler choose and submit a security
+selector or navigation form. The scanner now suppresses automatic submission when
+one page has multiple POST forms for an authorized action, records a coverage gap,
+and directs the operator to a specific request-file body.
+
+The external gateway now requires a POST to match an exact operator-authorized
+action and an Anubis-discovered unique/non-sensitive form schema; content type must
+be urlencoded and field names must be in the discovered schema. Ambiguous actions,
+sensitive forms, arbitrary fields and oversized bodies are blocked. Explicit
+request-file POSTs remain operator-authored core requests. Race tests cover the
+accepted field set and blocked unknown/ambiguous cases.
+
+bWAPP retest: low `d0b2561bdd198fabee5fa22e` (20 requests, 2 unique potential
+reflections, no automatic POST); high `f89ba86614394d44be2df753` (20 requests, 0
+potential, no automatic POST). Session level remained low. `make build check` and
+benchmark 63/63 passed. Latest seven-app curriculum `20261101T031757-curriculum`
+was rerun after this gateway change: `anubis-data/training/20261101T032750-curriculum/`.
+All seven seeds reached; all scans remain partial and the VulnNodeApp LFI canary
+assertion passed. Details: [Hermes](hermes.md), [matrix](lab-coverage-matrix.md).
+
+## JSON POST SQLi controls and duplicate form replay suppression — 2026-11-01
+
+Explicit request-file JSON POST scalar fields now use bounded SQL error and
+boolean-differential controls while preserving sibling values and JSON content
+type. Replay uses the exact JSON body model; error-based finding PoCs retain the
+JSON body and Content-Type. A synthetic positive test verifies baseline, quote,
+benign control and repeat behavior; boolean-only results remain potential. The
+VulnNodeApp `/blind-sqli` lesson was exercised with an authenticated JSON POST
+fixture (`31ba44e2cc1527af022ec41b`): transport worked, 17 requests, no repeatable
+database-error or stable differential, zero findings. This is an inconclusive
+blind-SQLi result and not a negative control.
+
+The same bWAPP `/xss_post.php` action had been tested via request-file and then
+replayed by authorized form discovery, duplicating two parameter candidates.
+Crawler form submission now skips an exact action already covered by an explicit
+POST request. Regression test ensures explicit request input still receives its
+own bounded tests and the form is not automatically replayed. bWAPP low result
+`e675678b3993e2882dc0b48d`: 2 unique POST reflection potentials (previously 4);
+high patched session `a73234e77d0ff814cdb315e0`: 0 candidates. Session restored to
+low after the negative control. Both are partial; XSS execution is not verified.
+
+Validation: targeted scan/request regressions, full `make build check` (vet + race)
+and benchmark 63/63 passed. Full seven-app curriculum after these changes reached
+all seven seeds: `anubis-data/training/20261101T031757-curriculum/`; all scans remain
+partial. See [Hermes](hermes.md), [matrix](lab-coverage-matrix.md) and [progress](progress.md).
+See [Hermes](hermes.md), [matrix](lab-coverage-matrix.md) and [progress](progress.md).
+
 ## Exact Nuclei template selection and lab controls — 2026-11-01
 
 Added repeatable `--nuclei-template-id ID` (maximum ten). Anubis accepts only

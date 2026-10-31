@@ -49,6 +49,8 @@ type Engine struct {
 	options          Options
 	policy           scope.Policy
 	http             *fetcher
+	postFormMu       sync.RWMutex
+	postFormSchemas  map[string]postFormSchema
 	result           model.Result
 	seenFindings     map[string]bool
 	JavaScript       map[string][]byte
@@ -70,6 +72,81 @@ type Engine struct {
 type page struct {
 	url, source string
 	depth       int
+}
+
+type postFormSchema struct {
+	fields    map[string]bool
+	ambiguous bool
+	sensitive bool
+}
+
+func (e *Engine) registerPostFormSchemas(forms []discoveredForm) {
+	counts := map[string]int{}
+	for _, form := range forms {
+		if form.Method == http.MethodPost {
+			counts[form.URL]++
+		}
+	}
+	e.postFormMu.Lock()
+	defer e.postFormMu.Unlock()
+	for _, form := range forms {
+		if form.Method != http.MethodPost {
+			continue
+		}
+		schema, exists := e.postFormSchemas[form.URL]
+		if !exists {
+			schema = postFormSchema{fields: map[string]bool{}}
+		} else {
+			schema.ambiguous = true
+		}
+		if counts[form.URL] > 1 || form.Sensitive {
+			schema.ambiguous = schema.ambiguous || counts[form.URL] > 1
+			schema.sensitive = schema.sensitive || form.Sensitive
+		}
+		values, err := url.ParseQuery(form.Body)
+		if err != nil {
+			schema.ambiguous = true
+		} else {
+			for name := range values {
+				schema.fields[name] = true
+			}
+		}
+		e.postFormSchemas[form.URL] = schema
+	}
+}
+
+// AllowToolPost constrains external-tool POSTs to one unambiguous, discovered,
+// operator-authorized urlencoded form action and to that form's field names.
+// Explicit request-file POSTs use the core request path and do not use this API.
+func (e *Engine) AllowToolPost(rawURL, contentType, body string) bool {
+	authorized := false
+	for _, action := range e.options.PostForms {
+		if action == rawURL {
+			authorized = true
+			break
+		}
+	}
+	if !authorized || !strings.HasPrefix(strings.ToLower(contentType), "application/x-www-form-urlencoded") || len(body) > 65536 {
+		return false
+	}
+	values, err := url.ParseQuery(body)
+	if err != nil || len(values) == 0 {
+		return false
+	}
+	e.postFormMu.RLock()
+	schema, ok := e.postFormSchemas[rawURL]
+	if !ok || schema.ambiguous || schema.sensitive {
+		e.postFormMu.RUnlock()
+		return false
+	}
+	for name := range values {
+		if !schema.fields[name] {
+			e.postFormMu.RUnlock()
+			return false
+		}
+	}
+	e.postFormMu.RUnlock()
+	return true
 }
 
 var gitHEAD = regexp.MustCompile(`^(ref: refs/heads/[A-Za-z0-9._/-]+|[a-f0-9]{40}|[a-f0-9]{64})\r?\n?$`)
@@ -148,7 +225,7 @@ func New(opts Options) (*Engine, error) {
 	if _, e = rand.Read(id); e != nil {
 		return nil, e
 	}
-	return &Engine{options: opts, policy: p, http: newFetcher(p, opts), secrets: secrets, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}}, nil
+	return &Engine{options: opts, policy: p, http: newFetcher(p, opts), secrets: secrets, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
 }
 
 func (e *Engine) ID() string              { return e.result.ID }
@@ -378,22 +455,42 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				if doc.Limited {
 					e.issue("coverage", o.p.url, "HTML discovery limit reached")
 				}
+				e.registerPostFormSchemas(doc.Forms)
+				postActions := map[string]int{}
 				for _, form := range doc.Forms {
+					if form.Method == "POST" {
+						postActions[form.URL]++
+					}
+				}
+				for _, form := range doc.Forms {
+					actionAuthorized := false
 					for _, allowed := range e.options.PostForms {
-						if form.Method == "POST" && form.URL == allowed && !form.Sensitive {
-							key := "POST-executed:" + form.URL
-							if !e.seenSurfaces[key] {
-								e.seenSurfaces[key] = true
-								e.runRequestSpecs(ctx, []RequestSpec{{URL: form.URL, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}, Body: form.Body}})
-							}
+						if form.Method == "POST" && form.URL == allowed {
+							actionAuthorized = true
 						}
 					}
 					reason := ""
 					if form.Sensitive {
 						reason = "credential/token-bearing form not scheduled"
 					}
+					if actionAuthorized && postActions[form.URL] > 1 {
+						reason = "multiple POST forms share authorized action; use explicit request-file"
+					} else if actionAuthorized && !form.Sensitive && !e.AllowToolPost(form.URL, "application/x-www-form-urlencoded", form.Body) {
+						reason = "POST action or fields are ambiguous; use explicit request-file"
+					}
+					if actionAuthorized && postActions[form.URL] == 1 && !form.Sensitive && !hasExplicitPostRequest(e.options.Requests, form) && e.AllowToolPost(form.URL, "application/x-www-form-urlencoded", form.Body) {
+						key := "POST-executed:" + form.URL
+						if !e.seenSurfaces[key] {
+							e.seenSurfaces[key] = true
+							e.runRequestSpecs(ctx, []RequestSpec{{URL: form.URL, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}, Body: form.Body}})
+						}
+					}
 					if o.p.depth >= e.options.MaxDepth {
-						reason = "crawl depth reached"
+						if reason == "" {
+							reason = "crawl depth reached"
+						} else {
+							reason += "; crawl depth reached"
+						}
 					}
 					if e.surface(form.Method, form.URL, "html-form", form.Inputs, reason) {
 						push(form.URL, "html-form", o.p.depth+1)
@@ -480,6 +577,33 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	sort.Slice(e.result.Findings, func(i, j int) bool { return e.result.Findings[i].ID < e.result.Findings[j].ID })
 	e.SanitizeResult(&e.result)
 	return e.result
+}
+
+func hasExplicitPostRequest(specs []RequestSpec, form discoveredForm) bool {
+	formValues, err := url.ParseQuery(form.Body)
+	if err != nil || len(formValues) == 0 {
+		return false
+	}
+	for _, spec := range specs {
+		if spec.Method != "POST" || spec.URL != form.URL || !strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/x-www-form-urlencoded") {
+			continue
+		}
+		explicitValues, err := url.ParseQuery(spec.Body)
+		if err != nil {
+			continue
+		}
+		covered := true
+		for key := range formValues {
+			if _, ok := explicitValues[key]; !ok {
+				covered = false
+				break
+			}
+		}
+		if covered {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Engine) explicitMethodSucceeded(raw string) bool {

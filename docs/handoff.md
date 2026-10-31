@@ -9,12 +9,18 @@ Current continuation (2026-11-01):
 [hermes.md](hermes.md) is the latest session log: list-driven, hash-pinned SecLists
 LFI canary verifier; method-aware API coverage; managed Dalfox v3 with an explicit
 scoped target mode; gateway-enforced subprocess cancellation; targeted bWAPP
-positive/patched controls; and the full seven-app curriculum. The earlier SQL
+positive/patched controls; managed Nuclei exact-template selection; bounded JSON
+POST SQLi replay; duplicate explicit/form POST suppression; and the latest seven-app
+curriculum. The earlier SQL
 injection verifier, disclosure probes, workflow/form hardening and historical
 InstaDeep integration remain in that log.
 [lab-coverage-matrix.md](lab-coverage-matrix.md) records per-module expected versus
 observed behaviour, scan IDs and gaps; it supersedes the older aggregate tables for
 current detector claims.
+External-tool POSTs now require an operator-authorized exact action, one discovered
+non-sensitive form schema and only its urlencoded field names. If a page has
+multiple forms sharing the same action, the crawler records a gap and does not
+auto-submit; use a private request-file entry for the specific body.
 [provenance-workflow-resume.md](provenance-workflow-resume.md) documents the earlier
 features, schema compatibility, measured runs and remaining acceptance work.
 [Reference review](reference-review.md) records read-only THORN/BLACK-RECON

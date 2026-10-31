@@ -33,6 +33,31 @@ func replaceJSONField(body, key, value string) (string, bool) {
 	return string(out), err == nil
 }
 
+func jsonScalarValues(body string) url.Values {
+	var object map[string]json.RawMessage
+	if json.Unmarshal([]byte(body), &object) != nil || object == nil {
+		return nil
+	}
+	values := url.Values{}
+	for key, raw := range object {
+		var value any
+		decoder := json.NewDecoder(strings.NewReader(string(raw)))
+		decoder.UseNumber()
+		if decoder.Decode(&value) != nil {
+			continue
+		}
+		switch v := value.(type) {
+		case string:
+			values[key] = []string{v}
+		case json.Number:
+			values[key] = []string{v.String()}
+		case bool:
+			values[key] = []string{fmt.Sprint(v)}
+		}
+	}
+	return values
+}
+
 func jsonContainsString(body []byte, want string) bool {
 	var value any
 	if json.Unmarshal(body, &value) != nil {
@@ -341,13 +366,10 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 		}
 		values, err := url.ParseQuery(spec.Body)
 		if jsonBody {
-			var object map[string]json.RawMessage
-			if json.Unmarshal([]byte(spec.Body), &object) != nil || object == nil {
+			values = jsonScalarValues(spec.Body)
+			if values == nil {
 				e.issue("request", spec.URL, "invalid JSON object body")
 				continue
-			}
-			for key := range object {
-				values[key] = []string{"json-scalar"}
 			}
 		}
 		if spec.Method == "GET" {
@@ -403,8 +425,12 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			for k, vs := range spec.Headers {
 				headers[k] = append([]string(nil), vs...)
 			}
-			if !jsonBody && (spec.PathTraversal == nil || key != spec.PathTraversal.Parameter) {
-				e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: spec.Method, URL: spec.URL, Headers: headers, TokenSource: spec.TokenSourceURL, TokenField: spec.TokenField, Values: values, Key: key, Baseline: r, BaselineKnown: true})
+			if spec.PathTraversal == nil || key != spec.PathTraversal.Parameter {
+				target := sqlTarget{ContextID: contextID, Method: spec.Method, URL: spec.URL, Headers: headers, TokenSource: spec.TokenSourceURL, TokenField: spec.TokenField, Values: values, Key: key, Baseline: r, BaselineKnown: true}
+				if jsonBody {
+					target.JSONBody = spec.Body
+				}
+				e.sqlInjection(ctx, target)
 			}
 			reflected := strings.Contains(string(response.Body), marker) || jsonBody && jsonContainsString(response.Body, marker)
 			baselineHas := strings.Contains(string(r.Body), marker) || jsonBody && jsonContainsString(r.Body, marker)

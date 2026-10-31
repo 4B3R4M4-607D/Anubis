@@ -23,13 +23,19 @@ own source versions and must not override this board.
 - HTML/forms/static JS discovery including clicked submit controls, opt-in
   robots/sitemaps, explicit GET/POST request files and exact POST form-action
   authorization. Sensitive forms stay manual.
+- POST safety: action shared by multiple discovered forms is a coverage gap and is
+  never auto-submitted. External-tool POSTs require a unique non-sensitive
+  discovered form, operator-authorized exact action, urlencoded body, and only
+  known field names; gateway rejects unknown fields. bWAPP XSS POST low/high
+  retests yielded 2/0 potentials with no automatic POST replay.
 - Fresh form nonce preflight for selected requests; typed sequential workflows
   with assertions, bounded extraction (`input:` and `json:` dotted paths), encoded
   interpolation including JSON string values, and post-interpolation header/scope
   revalidation. Failed workflows stop; POST is not automatically retried; extracted
   values become runtime secrets. Explicit request files now probe top-level scalar
-  JSON POST fields and parse JSON reflection as potential; no automatic API-form
-  discovery, nested scalar traversal, multipart or SQLi JSON replay yet.
+  JSON POST fields, parse JSON reflection as potential, and preserve JSON shape for
+  bounded error-based/boolean SQLi controls; synthetic positive replay and curl PoC
+  tests pass. No automatic API-form discovery, nested scalar traversal or multipart.
 - Built-in detection: verified Git (`HEAD`, `config`, `logs/HEAD`), dotenv
   (`.env`, `.env.local`, `.env.production`), `.DS_Store`, `.htpasswd`, PEM private
   key and source-map disclosure; verified parameter-controlled open redirect;
@@ -71,7 +77,8 @@ Build, vet and race tests pass. Labelled corpus: 63/63 cases; verified TP/FP/FN/
 17/0/0/32, reflection 5/0/0/4, coverage gates 2/0/0/3. These are corpus metrics, not
 real-world accuracy estimates.
 
-All seven applications are running. Latest full curriculum (built-in engine only)
+All seven applications are running. Latest full curriculum (built-in engine only,
+rerun 2026-11-01 after the POST gateway and JSON SQLi changes)
 reached all seven: Juice Shop 63/30 (1 verified SQLi), VulnerableApp 69/60 (4
 observations; method-profile gap), DVWA low 117/54 (2 verified, 1 potential),
 DVWA impossible 114/56 (0 findings; fresh-token workflow 2/2 passed), VulnNodeApp
@@ -79,7 +86,8 @@ DVWA impossible 114/56 (0 findings; fresh-token workflow 2/2 passed), VulnNodeAp
 (4 potential reflections), WebGoat 38/12 (7 observations), and WebWolf 38/11
 (9 observations). All scans are partial. Per-module expected-versus-observed detail
 and scan IDs: [lab coverage matrix](lab-coverage-matrix.md). Latest raw summary is
-under ignored `anubis-data/training/20261101T021642-curriculum/`; the dedicated
+under ignored `anubis-data/training/20261101T033215-curriculum/`; latest scan IDs
+are listed in [lab coverage matrix](lab-coverage-matrix.md). The dedicated
 DVWA impossible control is from `20261101T014128-curriculum/`.
 
 Real-target integration check (InstaDeep, one explicitly scoped wildcard, GET-only,
@@ -99,6 +107,15 @@ generic-error control (two username variants, 0 findings; scan
 the seven-app curriculum; these are targeted follow-up scans, not full lesson
 coverage. A regression check for expected GET 405 plus successful explicit POST
 passed. Details are in `docs/hermes.md` and the [lab matrix](lab-coverage-matrix.md).
+
+Targeted follow-up also exercised bWAPP POST XSS low/high controls and VulnNodeApp
+JSON POST parsing. Request-file POST and crawler-discovered submission of the same
+exact action were duplicating XSS candidates; crawler now suppresses its replay
+when that action already has an explicit POST request. bWAPP low dropped from 4
+duplicate potentials to 2 unique input candidates, and the high session remained
+at 0. VulnNodeApp JSON blind-SQLi route accepted the explicit JSON request but
+returned no repeatable database-error or boolean differential; this is an
+inconclusive blind-SQLi coverage gap, not a negative security claim.
 
 ## Latest continuation (2026-11-01)
 
