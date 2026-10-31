@@ -71,6 +71,10 @@ def main():
             command=[str(ROOT/'bin/anubis'),'--home',str(home/name),'scan','--builtin-only','--no-update','--allow-private','--robots','--sitemap','--threads','2','--rate','10','--max-pages','60','--depth','3','--max-requests','500','--duration','90s']
             if login:command+=['--cookies-file',str(cookie)]
             if seed:command+=['--seed',base+seed]
+            if login=='dvwa' and os.environ.get('ANUBIS_DVWA_SECURITY')=='impossible':
+                requests=temp/'requests.json'
+                requests.write_text(json.dumps([{'url':base+seed,'method':'GET','token_source_url':base+'/vulnerabilities/xss_r/','token_field':'user_token'}]))
+                command+=['--request-file',str(requests)]
             if login=='node':
                 requests=temp/'requests.json'
                 requests.write_text(json.dumps([{'url':base+'/blind-sqli','method':'POST','headers':{'Content-Type':['application/x-www-form-urlencoded']},'body':'username=labuser'}]))
@@ -95,7 +99,7 @@ def main():
             if login=='dvwa':
                 row['reflection_candidates']=sum(f['status']=='potential' and f.get('parameter')=='name' and '/xss_r/' in f['url'] for f in result['findings'])
                 row['security_level']=os.environ.get('ANUBIS_DVWA_SECURITY','low')
-                if row['security_level']=='impossible':row['control_verdict']='inconclusive: token workflow not refreshed; not a detector true negative'
+                if row['security_level']=='impossible':row['control_verdict']='fresh-token request-file verification executed; ordinary crawling remains token-unaware'
                 if row['security_level']=='impossible':assert row['reflection_candidates']==0,'encoded negative control produced reflection candidate'
                 else:assert row['reflection_candidates']>0,'DVWA reflection positive control missed'
             summary.append(row);print(json.dumps(row),flush=True)

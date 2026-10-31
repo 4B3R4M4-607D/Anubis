@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 
 	"anubis/internal/model"
@@ -13,13 +14,21 @@ import (
 
 // RequestSpec is a runtime request. Private request files are operator-owned.
 type RequestSpec struct {
-	URL     string      `json:"url"`
-	Method  string      `json:"method"`
-	Headers http.Header `json:"headers,omitempty"`
-	Body    string      `json:"body,omitempty"`
+	TokenSourceURL string      `json:"token_source_url,omitempty"`
+	TokenField     string      `json:"token_field,omitempty"`
+	URL            string      `json:"url"`
+	Method         string      `json:"method"`
+	Headers        http.Header `json:"headers,omitempty"`
+	Body           string      `json:"body,omitempty"`
 }
 
 func validateRequest(s RequestSpec) error {
+	if s.TokenSourceURL != "" {
+		source, err := url.Parse(s.TokenSourceURL)
+		if err != nil || origin(s.TokenSourceURL) != origin(s.URL) || !safeRoute(source) || s.TokenField == "" {
+			return fmt.Errorf("token source must be same-origin scoped safe URL with an explicit field")
+		}
+	}
 	if s.Method != "GET" && s.Method != "POST" {
 		return fmt.Errorf("request method must be GET or POST")
 	}
@@ -62,16 +71,25 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			e.issue("access", spec.URL, "explicit request denied")
 			continue
 		}
-		if spec.Method != "POST" || !strings.HasPrefix(spec.Headers.Get("Content-Type"), "application/x-www-form-urlencoded") {
+		if spec.Method == "POST" && !strings.HasPrefix(spec.Headers.Get("Content-Type"), "application/x-www-form-urlencoded") {
 			continue
 		}
 		values, err := url.ParseQuery(spec.Body)
+		if spec.Method == "GET" {
+			u, _ := url.Parse(spec.URL)
+			values = u.Query()
+		}
 		if err != nil {
 			e.issue("request", spec.URL, "invalid form encoding")
 			continue
 		}
+		keys := []string{}
 		for key := range values {
-			if sensitiveInput(key) {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if sensitiveInput(key) || key == spec.TokenField {
 				continue
 			}
 			probe := url.Values{}
@@ -82,6 +100,12 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			probe.Set(key, marker)
 			test := spec
 			test.Body = probe.Encode()
+			if spec.Method == "GET" {
+				u, _ := url.Parse(spec.URL)
+				u.RawQuery = probe.Encode()
+				test.URL = u.String()
+				test.Body = ""
+			}
 			response, err := e.http.request(ctx, test, stageVerify)
 			if err != nil {
 				e.fetchIssue("parameter", spec.URL, err)
@@ -91,11 +115,19 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 				continue
 			}
 			before := len(e.result.Findings)
-			e.add("potential", "medium", "Unescaped POST HTML input reflection", spec.URL, key, "Unique form-body marker reflected in HTML; execution and exploitability require operator verification.")
+			title := "Unescaped POST HTML input reflection"
+			if spec.Method == "GET" {
+				title = "Unescaped HTML input reflection"
+			}
+			e.add("potential", "medium", title, test.URL, key, "Unique form-body marker reflected in HTML; execution and exploitability require operator verification.")
 			if len(e.result.Findings) == before {
 				continue
 			}
 			f := &e.result.Findings[len(e.result.Findings)-1]
+			if spec.Method == "GET" {
+				f.PoC = e.CurlPoC(test.URL)
+				continue
+			}
 			base, _, _ := strings.Cut(e.CurlPoC(spec.URL), " -- ")
 			for name, vs := range spec.Headers {
 				if strings.EqualFold(name, "Content-Type") {

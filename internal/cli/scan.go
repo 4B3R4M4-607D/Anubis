@@ -33,7 +33,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	requestFile := fs.String("request-file", "", "private JSON array of explicitly authorized GET/POST requests")
 	var postForms values
 	fs.Var(&postForms, "post-form", "authorize one exact POST form action URL; repeatable; credential forms remain manual")
+	skipDalfox := fs.Bool("skip-dalfox", false, "reserve tool budget for other targeted verifiers")
 	skipKatana := fs.Bool("skip-katana", false, "skip external crawl; preserve budget for candidate verifiers")
+	var sqlmapTargets values
+	fs.Var(&sqlmapTargets, "sqlmap-target", "explicit scoped GET URL for detection-only sqlmap; repeat up to 3")
+	sqlmapParam := fs.String("sqlmap-parameter", "", "explicit query parameter for sqlmap")
 	var initialSeeds values
 	cookiesFile := fs.String("cookies-file", "", "import Netscape cookie file; runtime only")
 	fs.StringVar(cookiesFile, "cookie-jar", "", "alias for --cookies-file (input only)")
@@ -57,6 +61,12 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	builtinOnly := fs.Bool("builtin-only", false, "run only the built-in HTTP checks, without network scanner subprocesses")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *builtinOnly && len(sqlmapTargets) > 0 {
+		return fmt.Errorf("sqlmap requires external tools; remove --builtin-only")
+	}
+	if len(sqlmapTargets) > 3 || (len(sqlmapTargets) > 0 && *sqlmapParam == "") {
+		return fmt.Errorf("sqlmap requires a parameter and at most 3 targets")
 	}
 	includes = append(includes, fs.Args()...)
 	var specs []scan.RequestSpec
@@ -272,6 +282,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				case "nuclei":
 					findings, runErr = network.Nuclei(ctx, targets)
 				case "dalfox":
+					if *skipDalfox {
+						continue
+					}
 					candidates := []string{}
 					seen := map[string]bool{}
 					for _, candidate := range result.Findings {
@@ -292,6 +305,13 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 					fmt.Fprintln(errOut, message)
 					issues = append(issues, model.Issue{Stage: tool, Reason: message})
 				}
+			}
+		}
+		for _, target := range sqlmapTargets {
+			findings, err := network.SQLMap(ctx, target, *sqlmapParam)
+			result.Findings = append(result.Findings, findings...)
+			if err != nil {
+				issues = append(issues, model.Issue{Stage: "sqlmap", Reason: e.Scrub(err.Error())})
 			}
 		}
 		result.Issues = append(result.Issues, gateway.Issues()...)

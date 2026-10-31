@@ -60,6 +60,7 @@ type fetcher struct {
 	requests, retries, maxRequests int
 	reserved                       int
 	stages                         map[string]int
+	dynamicSecrets                 []string
 	cookies                        *SessionCookies
 	headers                        http.Header
 	headerOrigins                  map[string]bool
@@ -160,6 +161,14 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (
 	raw := spec.URL
 	if ok, reason := f.policy.Allows(raw); !ok {
 		return response{}, fmt.Errorf("scope blocked: %s", reason)
+	}
+	if spec.TokenSourceURL != "" {
+		updated, err := f.withFreshToken(ctx, spec, stage)
+		if err != nil {
+			return response{}, err
+		}
+		spec = updated
+		raw = spec.URL
 	}
 	if ctx.Err() != nil {
 		return response{}, ctx.Err()

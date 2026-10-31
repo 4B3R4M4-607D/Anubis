@@ -1,5 +1,19 @@
 # Current progress
 
+Selected request token refresh is now implemented with `token_source_url` and
+`token_field` on RequestSpec. Fresh preflight is repeated for each GET/POST
+baseline/probe, under the same origin/scope/session/budget. A one-use-token fixture
+checks sequencing and runtime redaction; DVWA impossible request-file run
+`7611bd96ea2b403369add6b6` exercised it (81 requests, zero reflection candidates).
+This is neither session-cookie renewal nor a general CSRF state-change verifier.
+
+Verifier continuation: sqlmap 1.10.11 and Interactsh client v1.4.1 install through
+the managed toolchain. `--sqlmap-target` / `--sqlmap-parameter` provide opt-in
+detection-only GET verification; managed DVWA returned tool SQLi evidence.
+`oast listen --server HOST` collects provider callbacks without inbound laptop
+ports; only unavailable-provider behavior has been exercised, not real callback
+correlation/SSRF verification. See `training-continuation.md` and README.
+
 Current continuation adds explicit POST RequestSpec/replay, bounded form-body
 reflection probes, exact-action POST form opt-in, corresponding gateway forwarding,
 stronger disclosure controls, tool quota, candidate-driven Dalfox, and a repaired

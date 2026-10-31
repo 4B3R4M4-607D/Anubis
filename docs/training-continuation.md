@@ -80,7 +80,47 @@ After source-map reclassification: corpus 48/48 passed; verified-detector matrix
 11/0/0/23, reflection 5/0/0/4, coverage 2/0/0/3. One previous verified positive is
 now an expected observation; this is a label correction, not an accuracy gain.
 
-## Remaining limits
+## Managed SQLi verifier and OAST collector follow-up
+
+The current RequestSpec also supports `token_source_url` / `token_field`.
+Each selected baseline/probe obtains a new form token first; preflight uses the
+same scoped fetcher and budget. A synthetic one-use-token server asserts both
+submissions use fresh values, and the values join the runtime scrubber. DVWA
+impossible run `7611bd96ea2b403369add6b6` exercised the selected GET request
+workflow (81 requests, 54 endpoints, zero reflection candidates). Earlier notes
+about missing request-file token refresh below are historical; ordinary crawl
+and external verifiers remain token-unaware unless configured separately.
+
+Managed sqlmap 1.10.11 and Interactsh client v1.4.1 were installed successfully.
+The official sqlmap project documents pip installation:
+https://github.com/sqlmapproject/sqlmap/wiki/Download-and-update . Interactsh's
+multi-component release required selecting the client-specific archive before
+checksum verification; the generic archive selector initially selected the server.
+
+Sqlmap detection-only DVWA scan `5f6a84da0424b54782b4087a` completed in 16.584s:
+201 requests = 12 crawl + 182 tool + 7 verify, one built-in HTML-reflection
+candidate plus one sqlmap SQLi evidence record. Explicit target parameter `id`,
+level/risk 1, boolean/error techniques, one thread, no enumeration/dump/takeover.
+The cookie stayed behind the gateway; the lab helper's leakage check passed.
+Sqlmap payload is represented in its finding URL/curl proof and sanitized.
+
+`oast listen --server HOST --duration 2m` now wraps the managed client, isolates
+configuration/session files, requires explicit provider selection, disables HTTP
+fallback/update checks, and produces bounded event summaries. A test against
+`invalid.localhost` reported registration failure and no callback conclusion.
+Real callback collection and automatic SSRF/blind-XSS correlation have not been
+validated. No public provider was silently selected for a target assessment.
+
+Installed Dalfox v2.13.0 source (`pkg/scanning/headless.go`) uses a separate
+chromedp context without configuring the proxy in its allocator. Enabling its
+headless flag alone would not establish Anubis request-boundary enforcement.
+Headless remains disabled; operator browser reproduction is supported instead.
+This resolves the preference for an HTTP-first tool workflow without claiming
+automated DOM-XSS confirmation.
+
+Remaining roadmap items below must be read with this follow-up: sqlmap adapter
+and OAST collector are now present, but full POST/token-aware sqlmap, automatic
+OAST probe correlation and browser-managed verification are still not implemented.
 
 Additional DVWA control study: `high` still reflects the HTML marker because its
 source filters script-like text rather than encoding all HTML. `impossible`
@@ -102,7 +142,7 @@ denied POST to a different action, no retry on ambiguous POST transport failure,
 and preservation of the POST curl proof after redaction.
 
 The selected POST action model is conservative: it is not a full browser form
-implementation, session refresh, CSRF state-change verifier or login-bypass
-engine. Multipart/JSON mutation, token refresh, role comparison, sqlmap adapter,
-browser-managed verification and OAST remain unimplemented. The plan in
+implementation, session-cookie refresh, CSRF state-change verifier or login-bypass
+engine. Multipart/JSON mutation, generalized token/role workflows, POST-aware sqlmap,
+browser-managed verification and automatic OAST probe correlation remain unimplemented. The plan in
 `review-next-plan.md` remains the backlog; this document does not mark it complete.

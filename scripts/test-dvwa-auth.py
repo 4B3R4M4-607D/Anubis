@@ -57,6 +57,8 @@ def main():
         with os.fdopen(fd, "w") as stream:
             stream.write("Cookie: " + cookies + "\n")
         command = [str(root / "bin/anubis"), "--home", str(home), "scan", "--no-update", "--allow-private", "--threads", "2", "--rate", "15", "--max-pages", "12", "--max-requests", "900" if args.managed else "100", "--duration", "180s" if args.managed else "90s", "--headers-file", str(header_file), "--seed", seed]
+        if args.managed and os.environ.get('ANUBIS_TRAIN_SQLMAP'):
+            command+=['--skip-dalfox','--sqlmap-parameter','id','--sqlmap-target',base+'/vulnerabilities/sqli/?id=1&Submit=Submit']
         if not args.managed:
             command.append("--builtin-only")
         else:

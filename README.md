@@ -163,6 +163,23 @@ authorizes automatic submission of one exact discovered POST form action, once;
 forms containing credentials/tokens remain manual. This is not general login
 bypass or CSRF verification. Request files can contain secrets: keep them private.
 
+A selected request can refresh a form nonce with `token_source_url` and
+`token_field`. Before each baseline/probe the engine fetches that same-origin,
+in-scope page, extracts exactly one matching input, and inserts its fresh value
+into the GET query or urlencoded POST body. Example:
+
+```json
+[{"url":"http://127.0.0.1:38102/vulnerabilities/xss_r/?name=probe",
+  "method":"GET",
+  "token_source_url":"http://127.0.0.1:38102/vulnerabilities/xss_r/",
+  "token_field":"user_token"}]
+```
+
+Nonce preflight uses the normal session, limiter and budget. Token values remain
+in memory and join the scrubber. This refreshes a selected form token, not the
+login session, and does not by itself verify CSRF exploitability. Ordinary crawl
+and external tools do not inherit this request-file-specific nonce policy.
+
 `--skip-katana` skips external crawling for targeted verification runs. Dalfox
 now receives built-in reflection candidates rather than every query URL. Tool
 traffic has a quota inside the total request budget to leave room for crawling.
@@ -218,6 +235,40 @@ Browser execution, business-logic and authorization verification remain separate
 capabilities.
 
 ## Managed tools
+
+The registry now also supports managed `sqlmap` and `interactsh-client` installs:
+
+```sh
+./bin/anubis --home ./anubis-data tools install sqlmap interactsh-client
+# Detection-only SQLi verifier: explicitly select target and parameter.
+./bin/anubis --home ./anubis-data scan --no-update --skip-katana --skip-dalfox \
+  --sqlmap-target 'https://app.example.com/search?id=1' --sqlmap-parameter id \
+  https://app.example.com/
+```
+
+sqlmap runs level/risk 1, boolean/error techniques, one thread, no enumeration,
+dump or takeover flags. It uses the shared HTTP gateway/session. Tool evidence
+remains potential and includes the emitted payload; independently reproduce it.
+`--skip-dalfox` reserves tool budget when running a targeted SQLi experiment.
+Sqlmap and Semgrep use private Python venvs; Python/venv must be available.
+
+OAST collection is explicit and outbound-only:
+
+```sh
+./bin/anubis --home ./anubis-data oast listen --server YOUR_PROVIDER_HOST --duration 2m
+```
+
+The collector prints a private payload-file path created after registration.
+Use its callback URL only in an authorized test. It polls the selected provider,
+keeps private session state, and writes protocol/ID/timestamp summaries. It does
+not automatically inject SSRF/blind-XSS probes or promote callbacks to findings.
+Provider unavailability and zero callbacks are not negative vulnerability results.
+Public-provider callback collection has not been end-to-end validated here.
+
+Headless Dalfox remains disabled: source inspection of installed v2.13.0 shows
+its Chromium path constructs a separate context without the Anubis proxy allocator.
+Operator browser reproduction remains the supported path until browser egress,
+session and scope controls are independently validated.
 
 `doctor` inspects only `<data>/tools/<name>/current/<name>`, avoiding collisions
 with unrelated executables on `PATH`. A successful version probe means

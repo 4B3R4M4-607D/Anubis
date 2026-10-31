@@ -51,7 +51,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return e
 	}
 	switch args[0] {
-	case "init", "doctor", "scans", "scan", "serve", "lab", "tools", "templates":
+	case "init", "doctor", "scans", "scan", "serve", "lab", "tools", "templates", "oast":
 	default:
 		return fmt.Errorf("unknown or not implemented command %q; run anubis help", args[0])
 	}
@@ -70,6 +70,8 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 	defer db.Close()
 	switch args[0] {
+	case "oast":
+		return oastCommand(ctx, args[1:], paths, out, errOut)
 	case "templates":
 		return templatesCommand(ctx, args[1:], paths, out, errOut)
 	case "tools":
@@ -204,6 +206,7 @@ Commands:
   doctor        Inspect the managed toolchain (--json for structured output)
   tools         Install, update, import, inspect or roll back managed binaries
   templates     Update, import or inspect Nuclei template snapshots
+  oast listen   Collect callbacks from an explicit Interactsh provider
   scope check   Evaluate URL scope without making network requests
   scans list    List stored scans as JSON
   scan          Run the built-in scoped web profile (flags before targets)

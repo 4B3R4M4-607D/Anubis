@@ -39,7 +39,7 @@ type release struct {
 }
 type Lock struct{ Name, Version, SHA256, Source string }
 
-var repos = map[string]string{"subfinder": "projectdiscovery/subfinder", "dnsx": "projectdiscovery/dnsx", "httpx": "projectdiscovery/httpx", "katana": "projectdiscovery/katana", "nuclei": "projectdiscovery/nuclei", "dalfox": "hahwul/dalfox"}
+var repos = map[string]string{"subfinder": "projectdiscovery/subfinder", "dnsx": "projectdiscovery/dnsx", "httpx": "projectdiscovery/httpx", "katana": "projectdiscovery/katana", "nuclei": "projectdiscovery/nuclei", "dalfox": "hahwul/dalfox", "interactsh-client": "projectdiscovery/interactsh"}
 var versionPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$`)
 
 func (m Manager) client() *http.Client {
@@ -118,6 +118,9 @@ func findTool(name string) (Tool, error) {
 }
 
 func (m Manager) Install(ctx context.Context, name string) (Lock, error) {
+	if name == "sqlmap" {
+		return m.installPythonTool(ctx, name)
+	}
 	if name == "semgrep" {
 		return m.installSemgrep(ctx)
 	}
@@ -154,6 +157,9 @@ func (m Manager) Install(ctx context.Context, name string) (Lock, error) {
 		isPlatform := (strings.Contains(l, runtime.GOOS+"_"+runtime.GOARCH) || strings.Contains(l, runtime.GOOS+"-"+runtime.GOARCH))
 		if runtime.GOARCH == "amd64" {
 			isPlatform = isPlatform || strings.Contains(l, runtime.GOOS+"-x86_64")
+		}
+		if name == "interactsh-client" && !strings.HasPrefix(l, "interactsh-client_") {
+			isPlatform = false
 		}
 		if isPlatform && (strings.HasSuffix(l, ".zip") || strings.HasSuffix(l, ".tar.gz")) {
 			archive = a

@@ -1,5 +1,14 @@
 # Development checkpoints
 
+## Managed SQLi/OAST tools and selected nonce workflow — 2026-10-31
+
+Commit subject: `feat: add managed SQLi evidence and scoped token preflight`.
+Sqlmap and Interactsh client managed install verified; detection-only SQLi
+evidence obtained from DVWA; selected-request nonce refresh tested on one-use
+fixture and DVWA. OAST unavailable-provider behavior tested; real callback
+correlation and browser containment remain unvalidated. Complete results and
+version details: [training-continuation.md](training-continuation.md).
+
 ## Authenticated curriculum and explicit POST — 2026-10-31
 
 Commit subject: `feat: replay scoped POST requests and train authenticated lab workflows`.
