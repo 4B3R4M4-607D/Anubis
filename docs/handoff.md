@@ -13,7 +13,10 @@ positive/patched controls; managed Nuclei exact-template selection; bounded JSON
 POST SQLi replay; duplicate explicit/form POST suppression; and the latest seven-app
 curriculum. A pinned Nuclei `git-config` template was also checked against a
 synthetic loopback positive/patched fixture (potential on positive, no match on
-404 control); this is adapter evidence only. The earlier SQL
+404 control); this is adapter evidence only. Semgrep's per-rule timeout is now ten
+seconds; a fresh-home Juice Shop run completed with no rule timeout, and a
+synthetic source-to-sink positive/patched fixture passed. One >1 MiB bundle remains
+skipped. The earlier SQL
 injection verifier, disclosure probes, workflow/form hardening and historical
 InstaDeep integration remain in that log.
 [lab-coverage-matrix.md](lab-coverage-matrix.md) records per-module expected versus
@@ -128,15 +131,14 @@ Do not reset databases, run `down -v`, prune images, or change other host servic
   selected home before scans; scan artifacts record the exact tool/template locks.
 - Nuclei training scan `81e6445ca73baeb91f9e1c28` on DVWA's login path was partial
   after the per-tool budget; 15 POST attempts were stopped by the method policy.
-  Use `--skip-nuclei` when reserving budget for an explicit verifier. Add a Nuclei
-  positive/patched lab pair before treating template-backed coverage as calibrated.
+  Use `--skip-nuclei` when reserving budget for an explicit verifier.
   A second scan, Juice Shop `01254e7503f6c955f0ab89e1`, spent 100 bounded Nuclei
   requests and 9 built-in requests; 27 POST, 2 HEAD and one out-of-scope CONNECT
   were blocked. A later narrow selection of `owasp-juice-shop-detect` matched the
   Juice Shop title in one request and did not match DVWA's login page in one
-  request (`38e31cf45b02fccd018765be` / `c37d1f76100a67d3ff14a48c`). This only
-  calibrates technology fingerprint routing, not vulnerability templates. Add a
-  positive/patched vulnerability-template pair before asserting Nuclei efficacy.
+  request (`38e31cf45b02fccd018765be` / `c37d1f76100a67d3ff14a48c`). A safe exact
+  `git-config` template also passed one synthetic positive/patched fixture pair;
+  broader vulnerability-template efficacy is not established.
 - Raw API tools must honor the gateway; it is not an OS egress sandbox. Avoid
   treating the registry as permission to run arbitrary binaries/templates.
 - Scan interruption persists partial results and stale-running recovery exists.

@@ -133,6 +133,12 @@ inventories unsupported inputs as surfaces and records why they were skipped.
 Dynamic SPA expressions and browser execution are not generally resolved.
 Eligibility never means that an input was tested.
 
+Semgrep runs bundled local JavaScript data-flow rules on collected assets, without
+fetching rules or using AI. Each rule/file has a ten-second timeout and the complete
+process has a three-minute deadline. Tool-reported timeouts, parse errors and
+skipped large files remain explicit coverage gaps; a static source-to-sink match
+is only a potential candidate until runtime behavior is reproduced.
+
 Built-in Git HEAD/config/reflog, `.env`/`.env.local`/`.env.production`, `.DS_Store`,
 `.htpasswd`, private-key and source-map verifiers use a positive signature, a
 soft-404 control path in the same directory, and a repeated identical response.

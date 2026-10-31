@@ -12,14 +12,14 @@ curriculum ran on 2026-11-01 with fixture login for DVWA, bWAPP, WebGoat, WebWol
 and VulnNodeApp. WebGoat and WebWolf seeds were reached. All scans are partial;
 the table records exercised coverage, not a clean result.
 
-Artifacts: latest rerun `anubis-data/training/20261101T033215-curriculum/`, previous
+Artifacts: latest rerun `anubis-data/training/20261101T034659-curriculum/`, previous
 round-robin baseline `anubis-data/training/20261101T020856-curriculum/`, plus the DVWA
 impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 
-Latest seven-app scan IDs: Juice Shop `8c7625546ec8c874a3588c1d`, DVWA low
-`0b507639603c0eefbcea56dd`, VulnerableApp `5be9c3651359f2d7f8765c84`, WebGoat
-`fa988e536af1b164a968d6f5`, WebWolf `91ad9c136752ce03d4028d9a`, bWAPP
-`a97eabab75d52d9c627cba1c`, and VulnNodeApp `c2e0d6cbd5487857d08b3d7b`.
+Latest seven-app scan IDs: Juice Shop `9b4aecfa6f42c1feac4cdefd`, DVWA low
+`0d5065d2d0ac714c7241ee30`, VulnerableApp `b913dc32eae4b6cf9305046f`, WebGoat
+`8a7a39a5393d041320ab0d1f`, WebWolf `0b8eb1042661c6cf77e9ddcd`, bWAPP
+`415829fa8b3dc0e953389069`, and VulnNodeApp `c1b677490d5cef9c12901b97`.
 
 ## Session and method matrix
 
@@ -60,6 +60,8 @@ Latest seven-app scan IDs: Juice Shop `8c7625546ec8c874a3588c1d`, DVWA low
 | Juice Shop `/` + selected Nuclei ID `owasp-juice-shop-detect` | GET/tool | exact official technology fingerprint matches Juice Shop title | one Nuclei request, template matched, one info-severity potential record; total 11 requests including 9 built-in | positive template-routing control; technology fingerprint only, not a vulnerability | `38e31cf45b02fccd018765be` |
 | DVWA `/login.php` + selected Nuclei ID `owasp-juice-shop-detect` | GET/tool | Juice Shop fingerprint should not match DVWA login page | one Nuclei request, no Nuclei record; two built-in header observations | negative template-routing control; detector scope limited to this template and fixture pair | `c37d1f76100a67d3ff14a48c` |
 | Synthetic loopback fixture `/.git/config` + Nuclei ID `git-config` | GET/tool | exposed Git config positive, then same fixture returns 404 as patched control | pinned snapshot `ed8b2937…`; one Nuclei request per run; positive emitted `Git Configuration - Detect` as potential, patched emitted no Nuclei finding; built-in detector independently verified positive only | positive/patched Nuclei routing and parser control passed; Nuclei verdict stays potential; not an app-level accuracy claim | `51e604facc3a6460551cfd3d`, `7d079ed13ab816e0cf8a7fa5` |
+| Synthetic loopback JavaScript source-to-sink + Semgrep | GET/JS | `location.hash -> innerHTML` positive, `DOMPurify.sanitize` patched control | One Semgrep potential on `/vuln.js`; none on `/safe.js`; 2 JS files scanned, zero analysis errors | positive/patched static-flow control passed; result remains potential pending runtime validation | `1628570711042cb5a95ec1ca` |
+| Juice Shop frontend bundle + managed Semgrep | GET/JS | managed SAST runtime, bounded parsing on bundled assets | 24 total requests, 8 endpoints, 6 JS files analyzed, 0 findings/errors after 10-second rule timeout; 1 bundle >1 MiB skipped by Semgrep | runtime passes; large-file coverage remains partial, not a negative security result | `23ae71c0cde140c172e77119` |
 | bWAPP `/sqli_6.php` low | explicit POST form | SQLi present in SQL Injection (POST/Search) lesson | exact `--post-form` action authorized once; POST returned 200, built-in verifier confirmed error signature/control/repeat on `title`; PoC uses curl POST and redacts cookie | correct positive; 6 requests | `b1bf74a01ce097b84b1d32dc` |
 | bWAPP `/sqli_6.php` high | explicit POST form | patched control at high level | 8 requests; 0 verified/potential findings; POST route still returned 200 | correct negative for POST SQLi detector | `53cf71c6be8cd59f10a35e04` |
 | bWAPP SQLi + sqlmap | GET | deterministic tool corroboration, low level | managed sqlmap 1.10.11 reached 33-request tool allowance; gateway denied the next request and terminated the subprocess. No sqlmap finding before budget; built-in SQLi finding remained verified. | tool corroboration inconclusive, budget limit correctly enforced | `1e7df4dbba3705f003d5ae58` |

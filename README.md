@@ -400,7 +400,9 @@ Subfinder, Katana, Nuclei, Dalfox and Semgrep adapters are present. HTTP probing
 DNS dialing currently use the built-in guarded transport rather than dnsx/httpx
 subprocesses. Nuclei uses its imported/updated HTTP templates, or a single bundled
 Git HEAD template when that corpus is missing. Semgrep uses bundled local rules;
-no LLM/API token is required. Browser execution is not implemented. Existing
+no LLM/API token is required. Semgrep allows up to ten seconds per rule/file and
+three minutes for the whole subprocess; Semgrep-reported skipped files or analysis
+errors remain coverage gaps. Browser execution is not implemented. Existing
 authenticated sessions are supported through the headers above.
 
 External HTTP scanners receive an ephemeral HTTP/HTTPS proxy that applies scope,

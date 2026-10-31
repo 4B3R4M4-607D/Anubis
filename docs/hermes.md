@@ -1,6 +1,6 @@
 # Hermes development log
 
-## Follow-up — current source validation and seven-app rerun (2026-11-01)
+## Follow-up — Semgrep rule timeout and clean-home toolchain validation (2026-11-01)
 
 `make build check` passed: build, `go vet`, and all Go tests under the race detector.
 The labelled lab benchmark passed 63/63 (verified detector metrics 17/0/0/32,
@@ -8,10 +8,29 @@ reflection 5/0/0/4, coverage/access 2/0/0/3; synthetic corpus only). `doctor` no
 reports all managed tools detected, including Semgrep; its earlier `probe-failed`
 state did not reproduce.
 
+On the fresh data home `anubis-data/training/clean-install-20261101`,
+`tools install all` installed all nine registered binaries without invoking sudo;
+`doctor --json` returned `detected` for 9/9. `templates update` installed 14,126
+templates at SHA-256
+`ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`. A Nuclei
+scan on a local synthetic Git-config fixture used one request and emitted one
+potential finding (`b541a6244471823be3a0fa72`). This is a fresh data-home check on
+this host, not a clean OS/host portability claim.
+
+The first real Semgrep Juice Shop run reported one default 5-second per-rule
+timeout on a 368 KB bundle. The adapter now passes `--timeout 10`, keeping its
+existing three-minute whole-process deadline. Re-run `23ae71c0cde140c172e77119`
+completed with exit 0, one Semgrep execution log, zero analysis errors/findings;
+Semgrep itself skipped one >1 MiB file. A loopback source-flow control
+`1628570711042cb5a95ec1ca` produced exactly one potential on `location.hash ->
+innerHTML` and none on the `DOMPurify.sanitize` control (2 files, 0 Semgrep errors).
+These validate runtime, output parsing and one source/sink rule; the candidate
+remains potential, and skipped bundles still create a coverage limitation.
+
 Reran `python3 scripts/train-seven.py` against the seven loopback apps using the
 built-in engine. All seven seeds reached; scan IDs, endpoints and per-app verdicts
 are in the [lab matrix](lab-coverage-matrix.md), with raw summary at
-`anubis-data/training/20261101T033215-curriculum/summary.json`. Every scan remains
+`anubis-data/training/20261101T034659-curriculum/summary.json`. Every scan remains
 partial and still reports policy/coverage gaps; this run is not a clean bill of
 health. The VulnNodeApp LFI canary check again passed: pinned list hash matched,
 4/12 selected candidates were tried, one marker reproduced, and the finding stayed
@@ -31,9 +50,10 @@ patched run returned 404 and emitted no Nuclei finding. Scan IDs are
 template snapshot `ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`.
 The built-in Git verifier independently confirmed only the positive. Both scans
 were partial, so this validates adapter routing/parsing and this fixture pair only,
-not general Nuclei recall or accuracy. An initial attempt with an isolated home
-without installed tools did not run Nuclei; the valid pair used the configured
-managed home. No external target was contacted.
+not general Nuclei recall or accuracy. An initial `--no-update` attempt in an
+empty data home correctly did not run Nuclei; the successful pair used the
+configured managed home. A subsequent fresh-home install and Nuclei run passed,
+as detailed in the newest entry above. No external target was contacted.
 
 Targeted Juice Shop auth-route control: direct POST to `/rest/user/login` with
 deliberately invalid dummy credentials returned 401 and the generic login error.

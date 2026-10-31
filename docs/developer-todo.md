@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint `ff9defc`; Nuclei fixture pair
-dan dokumentasi hasilnya sedang di working tree.
+Terakhir diperbarui: 2026-11-01. Base checkpoint `878ac67`; Semgrep timeout fix,
+fresh-home toolchain validation, dan curriculum terbaru sedang di working tree.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -140,6 +140,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   positive mengeluarkan satu potential, patched 404 tidak mengeluarkan Nuclei
   finding, masing-masing satu tool request. Adapter/provenance teruji; app-level
   template positif/patched pair dan akurasi lebih luas masih perlu.
+- [x] Semgrep managed adapter diuji pada fixture JS positif/patched: source
+  `location.hash -> innerHTML` menghasilkan satu potential, `DOMPurify.sanitize`
+  tidak. Timeout rule dinaikkan dari default 5 ke 10 detik; regression argument
+  test lulus. Retest Juice Shop selesai tanpa timeout/analysis error; file bundle
+  >1 MiB tetap di-skip oleh Semgrep dan dicatat oleh stderr.
 - [ ] Kurangi request Dalfox yang ditolak policy dengan meninjau method/path probes;
   pastikan semua penolakan tetap dicatat dan bukan dikirim upstream.
 - [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai
@@ -170,8 +175,14 @@ mengarang satu akan melanggar batas privasi target.
 
 ## 6. Portabilitas dan recovery lanjutan
 
-- [ ] Uji clean install di environment Linux terisolasi, user non-root.
+- [~] Fresh data home pada host Linux, user UID 1000, `tools install all` selesai
+  tanpa menjalankan sudo; `doctor --json` mendeteksi 9/9 tool. `templates update`
+  menghasilkan snapshot 14.126 file dengan hash terkunci, dan scan Nuclei pada
+  fixture lokal berhasil. Ini belum membuktikan portabilitas OS/host yang terisolasi.
 - [ ] Ukur waktu, CPU/RAM/disk dan request spend pada baseline tetap.
+- [~] Semgrep fresh-home scan Juice Shop 24 request/8 endpoint berjalan 35.6 detik;
+  setelah timeout 10 detik tidak ada analysis error, tetapi bundle >1 MiB tidak
+  dianalisis. Ukuran/resource coverage lintas aplikasi belum diukur.
 - [x] Tes isolasi cache, redacted frontier, origin/port fairness dan quota tool tetap
   lolos (`python3 scripts/test-checkpoint-resume.py`, suite race).
 - [ ] Desain fingerprint stage-artifact untuk resume tool stage.

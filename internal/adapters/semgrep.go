@@ -47,7 +47,7 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 	if e = os.WriteFile(rules, []byte(jsRules), 0600); e != nil {
 		return nil, e
 	}
-	r, e := runner.Run(ctx, runner.Request{Binary: binary, Args: []string{"scan", "--oss-only", "--config", rules, "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", sourceDir}, Dir: dir, Env: []string{"HOME=" + dir, "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0"}, Timeout: 3 * time.Minute, OutputLimit: 8 << 20})
+	r, e := runner.Run(ctx, runner.Request{Binary: binary, Args: semgrepArguments(rules, sourceDir), Dir: dir, Env: []string{"HOME=" + dir, "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0"}, Timeout: 3 * time.Minute, OutputLimit: 8 << 20})
 	if auditErr := audit(scratch, "semgrep", lock.Version, binary, []string{"scan", "--oss-only", "--config", "bundled-rules", "--json", "--metrics=off"}, r, scrub...); auditErr != nil {
 		return nil, auditErr
 	}
@@ -93,6 +93,13 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 		return findings, fmt.Errorf("Semgrep reported %d parse/analysis errors; static coverage is partial", len(output.Errors))
 	}
 	return findings, nil
+}
+
+func semgrepArguments(rules, sourceDir string) []string {
+	// Semgrep's default five-second per-rule timeout can expire on ordinary
+	// minified application bundles. Keep the raised per-file rule limit bounded;
+	// the subprocess still has a three-minute overall deadline above.
+	return []string{"scan", "--oss-only", "--config", rules, "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", sourceDir}
 }
 
 const jsRules = `rules:

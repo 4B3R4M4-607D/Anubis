@@ -1,5 +1,25 @@
 # Development checkpoints
 
+## Semgrep bundle timeout and fresh data-home toolchain — 2026-11-01
+
+Semgrep defaulted to a five-second per-rule timeout and reported one timeout on a
+368 KB Juice Shop bundle. The adapter now explicitly uses a bounded ten-second
+per-rule timeout, while the whole subprocess remains capped at three minutes. A
+regression test locks the CLI argument; `make build check` and the 63-case corpus
+pass. The fresh-home Juice Shop scan `23ae71c0cde140c172e77119` completed with zero
+Semgrep analysis errors; one bundle >1 MiB was skipped and remains a coverage gap.
+A synthetic JS taint pair `1628570711042cb5a95ec1ca` yielded one potential on the
+unsafe sink and none after `DOMPurify.sanitize` (2 files, no analysis errors).
+
+Fresh user-local tool install at ignored
+`anubis-data/training/clean-install-20261101`: `tools install all` completed for
+9/9 tools without invoking sudo; `doctor --json` detected 9/9. `templates update`
+installed 14,126 hash-locked templates, and a fresh-home Nuclei scan
+`b541a6244471823be3a0fa72` produced the expected single potential from the local
+Git-config fixture. This tests a fresh data home on this machine, not a separate
+OS/host. Latest seven-app built-in rerun: `20261101T034659-curriculum`; all seeds
+reached, all scans partial. No external targets were contacted.
+
 ## Nuclei `git-config` positive/patched fixture pair — 2026-11-01
 
 Managed Nuclei v3.11.1 ran the exact pinned template ID `git-config` through the

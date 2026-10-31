@@ -62,6 +62,12 @@ own source versions and must not override this board.
   patched 404 control (one request each); Nuclei findings remain potential. This
   validates the adapter on one fixture pair, not vulnerability-template accuracy
   across the deployed apps.
+- Semgrep's per-rule timeout is now 10 seconds (up from its 5-second default) with
+  the adapter's existing 3-minute subprocess ceiling. Fresh-home Juice Shop scan
+  completed with zero Semgrep errors; Semgrep skipped one bundle >1 MiB. A synthetic
+  JS flow fixture produced one potential on `location.hash -> innerHTML` and no
+  finding when sanitized by DOMPurify. Both results remain bounded static coverage,
+  not runtime XSS confirmation.
 - Evidence IDs and method/context-aware correlation without automatic promotion;
   fair origin queue, adapter quotas, repeated-issue summaries.
 - Sanitized per-batch GET frontier checkpoints and builtin-only continuation into
@@ -80,7 +86,7 @@ Build, vet and race tests pass. Labelled corpus: 63/63 cases; verified TP/FP/FN/
 real-world accuracy estimates.
 
 All seven applications are running. Latest full curriculum (built-in engine only,
-rerun 2026-11-01 after the POST gateway and JSON SQLi changes)
+rerun 2026-11-01 after the Semgrep timeout change)
 reached all seven: Juice Shop 63/30 (1 verified SQLi), VulnerableApp 69/60 (4
 observations; method-profile gap), DVWA low 117/54 (2 verified, 1 potential),
 DVWA impossible 114/56 (0 findings; fresh-token workflow 2/2 passed), VulnNodeApp
@@ -88,7 +94,7 @@ DVWA impossible 114/56 (0 findings; fresh-token workflow 2/2 passed), VulnNodeAp
 (4 potential reflections), WebGoat 38/12 (7 observations), and WebWolf 38/11
 (9 observations). All scans are partial. Per-module expected-versus-observed detail
 and scan IDs: [lab coverage matrix](lab-coverage-matrix.md). Latest raw summary is
-under ignored `anubis-data/training/20261101T033215-curriculum/`; latest scan IDs
+under ignored `anubis-data/training/20261101T034659-curriculum/`; latest scan IDs
 are listed in [lab coverage matrix](lab-coverage-matrix.md). The dedicated
 DVWA impossible control is from `20261101T014128-curriculum/`.
 
