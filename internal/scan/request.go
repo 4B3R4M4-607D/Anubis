@@ -218,7 +218,7 @@ func (e *Engine) verifyPathTraversal(ctx context.Context, contextID string, spec
 		}
 		probe.PathTraversal = nil
 		first, err := e.http.request(ctx, probe, stageVerify)
-		if coverageIndex >= 0 && !errors.Is(err, errBudgetExhausted) {
+		if coverageIndex >= 0 && !errors.Is(err, errBudgetExhausted) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
 			e.result.WordlistRuns[coverageIndex].Tried++
 		}
 		if err != nil {
@@ -229,6 +229,8 @@ func (e *Engine) verifyPathTraversal(ctx context.Context, contextID string, spec
 				run.StopReason = "request-failed"
 				if run.BudgetLimited {
 					run.StopReason = "request-budget-exhausted"
+				} else if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+					run.StopReason = "scan-cancelled"
 				}
 			}
 			return
@@ -245,6 +247,8 @@ func (e *Engine) verifyPathTraversal(ctx context.Context, contextID string, spec
 				run.StopReason = "request-failed"
 				if run.BudgetLimited {
 					run.StopReason = "request-budget-exhausted"
+				} else if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+					run.StopReason = "scan-cancelled"
 				}
 			}
 			return

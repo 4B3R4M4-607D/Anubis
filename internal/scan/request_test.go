@@ -280,3 +280,32 @@ func TestWordlistTraversalPatchedControlProducesNoFinding(t *testing.T) {
 		t.Fatalf("patched-control accounting incorrect: %+v", w)
 	}
 }
+
+func TestWordlistTraversalCancellationReportsUntriedCandidate(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	candidateCalls := 0
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 30,
+		WordlistSource: fixtureWordlist{candidates: []string{"../../one", "../../two"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/read?filename=public.txt", Method: "GET", PathTraversal: &PathTraversalSpec{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "etc", MaxCandidates: 2, Marker: "fixture-marker"}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path == "/read" && r.URL.Query().Get("filename") != "public.txt" {
+				candidateCalls++
+				cancel() // Cancel immediately after the first candidate request is served.
+			}
+			return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ordinary"))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(ctx)
+	if r.Status != "cancelled" {
+		t.Fatalf("expected cancelled scan, got %s", r.Status)
+	}
+	if len(r.WordlistRuns) != 1 {
+		t.Fatalf("wordlist accounting missing: %+v", r.WordlistRuns)
+	}
+	w := r.WordlistRuns[0]
+	if candidateCalls != 1 || w.Tried != 1 || w.Untried != 1 || w.BudgetLimited || w.StopReason != "scan-cancelled" {
+		t.Fatalf("cancellation accounting incorrect: calls=%d run=%+v", candidateCalls, w)
+	}
+}
