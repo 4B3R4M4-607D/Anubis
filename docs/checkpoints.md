@@ -4,12 +4,14 @@
 
 Replaced the eight-byte `Bud1` prefix check with bounded structural validation of
 the header, allocator bounds, block table, `DSDB` directory record, and DSDB master
-block. The 64-case corpus now has a structurally consistent synthetic positive and
-a 96-byte magic-prefixed malformed negative. This is not a full parser for Finder
-records. The layout follows the documented reverse-engineered field structure in
+block. The 67-case corpus now has a structurally consistent synthetic positive and
+four malformed controls (magic-only blob, out-of-bounds allocator, missing DSDB,
+invalid page size), in addition to the text decoy. This is not a full parser for
+Finder records. The layout follows the documented reverse-engineered field structure in
 [Debian Hachoir's parser](https://sources.debian.org/src/hachoir/3.1.0%2Bdfsg-5/hachoir/parser/misc/dsstore.py/).
 
-Validation: `make build check`, 64/64 corpus (verified TP/FP/FN/TN 15/0/0/35), and
+Validation: `make build check`; 67/67 corpus (verified TP/FP/FN/TN 15/0/0/38),
+result `anubis-data/artifacts/lab-benchmark-20261031T222958.583495209.json`; and
 full seven-app curriculum; latest summary
 `anubis-data/training/20261101T052732-curriculum/summary.json` (ignored). All seeds
 were reached. VulnNodeApp's pinned LFI canary still reproduced after 4/12 selected

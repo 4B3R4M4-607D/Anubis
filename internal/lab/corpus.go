@@ -114,6 +114,9 @@ func Cases() []Case {
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: ".DS_Store disclosure"}}, Variant: "dsstore"},
 		{ID: "dsstore-text-decoy", Category: "file-exposure", Description: "Text file starts with Bud1 but lacks the binary magic", Variant: "dsstore-decoy"},
 		{ID: "dsstore-malformed-header", Category: "file-exposure", Description: "Magic-prefixed blob has invalid allocator structure", Variant: "dsstore-malformed"},
+		{ID: "dsstore-allocator-oob", Category: "file-exposure", Description: "Allocator offset points outside the response", Variant: "dsstore-allocator-oob"},
+		{ID: "dsstore-no-dsdb", Category: "file-exposure", Description: "Allocator directory has no DSDB master block", Variant: "dsstore-no-dsdb"},
+		{ID: "dsstore-invalid-master", Category: "file-exposure", Description: "DSDB master block has an invalid page size", Variant: "dsstore-invalid-master"},
 		{ID: "sourcemap-exposed", Category: "file-exposure", Description: "JavaScript source map is public; impact unverified", ExpectedVerified: 0,
 			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "source map disclosure"}},
 			ForbidInResult: []string{"lab-source-canary"}, Variant: "sourcemap"},
@@ -279,10 +282,21 @@ func (c Case) serveExposure(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/.DS_Store" && c.Variant == "dsstore-decoy":
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprint(w, "Bud1 is not a real Finder header\n")
-	case r.URL.Path == "/.DS_Store" && c.Variant == "dsstore-malformed":
+	case r.URL.Path == "/.DS_Store" && strings.HasPrefix(c.Variant, "dsstore-") && c.Variant != "dsstore-decoy":
 		w.Header().Set("Content-Type", "application/octet-stream")
-		body := make([]byte, 96)
-		copy(body, []byte{0, 0, 0, 1, 'B', 'u', 'd', '1'})
+		body := labDSStoreFixture()
+		switch c.Variant {
+		case "dsstore-malformed":
+			body = make([]byte, 96)
+			copy(body, []byte{0, 0, 0, 1, 'B', 'u', 'd', '1'})
+		case "dsstore-allocator-oob":
+			binary.BigEndian.PutUint32(body[8:12], ^uint32(0))
+			binary.BigEndian.PutUint32(body[16:20], ^uint32(0))
+		case "dsstore-no-dsdb":
+			copy(body[36+8+256*4+4+1:36+8+256*4+4+5], "NOPE")
+		case "dsstore-invalid-master":
+			binary.BigEndian.PutUint32(body[4+4096+4+16:4+4096+4+20], 0x1234)
+		}
 		w.Write(body)
 	case r.URL.Path == "/.git/logs/HEAD" && c.Variant == "gitlogs-decoy":
 		fmt.Fprint(w, "<html><body>Example: 0000 aaaa refs/heads/main mentions a reflog</body></html>")

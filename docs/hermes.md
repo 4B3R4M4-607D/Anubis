@@ -10,8 +10,8 @@ positive builds these fields; a 96-byte magic-prefixed malformed control is
 rejected. The implementation follows the reverse-engineered layout parsed in
 [Debian Hachoir](https://sources.debian.org/src/hachoir/3.1.0%2Bdfsg-5/hachoir/parser/misc/dsstore.py/).
 
-`make build check` passed, then the corpus passed 64/64 with verified TP/FP/FN/TN
-15/0/0/35, reflection 5/0/0/4, coverage 2/0/0/3. The full seven-app curriculum
+`make build check` passed, then the corpus passed 67/67 with verified TP/FP/FN/TN
+15/0/0/38, reflection 5/0/0/4, coverage 2/0/0/3. The full seven-app curriculum
 reached all seeds with the updated binary; VulnNodeApp reproduced one pinned LFI
 canary after 4/12 selected entries (8 untried). Summary:
 `anubis-data/training/20261101T052732-curriculum/summary.json`. No external target

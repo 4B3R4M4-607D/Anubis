@@ -164,7 +164,7 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] `.DS_Store` probe menolak magic-only blob; kini memeriksa header, batas
   allocator, block table, entri `DSDB`, dan master block sebelum observasi exposure.
   Fixture positif terstruktur dan kontrol malformed diuji; validasi `make build check`,
-  corpus 64/64, serta tujuh lab lulus. Bukan parser penuh record Finder.
+  corpus 67/67, serta tujuh lab lulus. Bukan parser penuh record Finder.
 
 - [x] Matriks aplikasi/modul, session, method, kontrol positif, kontrol patched,
   expected/observed, scan ID, evidence path dan alasan gap:

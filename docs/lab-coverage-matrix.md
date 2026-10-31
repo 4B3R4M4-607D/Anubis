@@ -95,7 +95,7 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 | --- | --- | --- | --- |
 | Dotenv positive `env-exposed` and redirect-entry `env-after-redirect` | Repeated, control-distinct configuration retrieval, but no live-secret assessment | Both return `Environment configuration file exposed` as info observation; `lab-canary-value` is absent from results | Signature and impact classification separated; corpus cases pass |
 | Dotenv controls `env-patched-404`, HTML decoy, and soft-404 | No artifact observation | No dotenv observation | Negative controls pass |
-| `.DS_Store` structured fixture vs. magic-only malformed control | Allocator bounds and `DSDB` master block required | Structured synthetic file passes; 96-byte magic-prefixed blob does not | 64-case corpus positive/negative controls pass; this is not a complete file decoder |
+| `.DS_Store` structured fixture vs. malformed controls | Allocator bounds and `DSDB` master block required | Structured synthetic file passes; 96-byte magic-only blob, out-of-bounds allocator, missing `DSDB`, and invalid page size do not | 67-case corpus positive/negative controls pass; this is not a complete file decoder |
 
 | Module / endpoint | Method | Expected control | Observed | Verdict | Scan ID |
 | --- | --- | --- | --- | --- | --- |
