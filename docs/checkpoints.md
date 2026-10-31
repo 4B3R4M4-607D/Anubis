@@ -136,3 +136,14 @@ kill/restart fixture and schema migration preservation. Existing labs were left
 running. All lab scans remain partial; source-map observations and potential tool
 matches are not counted as verified vulnerabilities. Private runtime evidence is
 ignored and requires separate transfer. No external assessment or remote push.
+
+## 2026-11-01 — developer takeover checklist
+
+Implementation baseline resolved to `05d7dec`. Added
+[developer-todo.md](developer-todo.md) with ordered takeover commands, workflow/form
+controls, module-level lab curriculum, OAST/browser acceptance gates, portability,
+recovery and return-handoff checklist. Linked from README, handoff and progress.
+
+Documentation-only checkpoint; local documentation links and `git diff --check`
+passed. No engine changes, lab reruns or new scan coverage claims. Commit subject:
+`docs: add ordered developer takeover and acceptance checklist`.

@@ -1,6 +1,7 @@
 # Current progress
 
 Updated 2026-11-01. Status: experimental alpha; release validation incomplete.
+Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [provenance/workflow/recovery](provenance-workflow-resume.md) and
 [training continuation](training-continuation.md). Historical logs describe their

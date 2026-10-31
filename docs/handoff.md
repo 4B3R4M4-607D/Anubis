@@ -1,5 +1,10 @@
 # Developer handoff
 
+Mulai dari [TODO developer berikutnya](developer-todo.md): urutan takeover,
+baseline commands, prioritas implementasi, kriteria selesai dan checklist sebelum
+serah terima. Baseline kode terakhir: `05d7dec`. Dokumen ini melengkapi TODO dengan
+konteks lingkungan dan batas desain.
+
 Current continuation (2026-11-01):
 [provenance/workflow/recovery](provenance-workflow-resume.md) documents the latest
 features, schema compatibility, measured runs and remaining acceptance work.

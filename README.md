@@ -23,6 +23,7 @@ by an operator are independent of the zero-AI-token design.
 | [Workflow and recovery guide](docs/provenance-workflow-resume.md) | Workflow JSON, evidence IDs, GET resume, cache and measured validation |
 | [Current progress](docs/progress.md) | Completed work, active batch, known gaps and next tasks |
 | [Developer handoff](docs/handoff.md) | Setup, lab access, constraints and continuation instructions |
+| [Developer TODO](docs/developer-todo.md) | Ordered takeover checklist, priorities and acceptance criteria |
 | [Checkpoints](docs/checkpoints.md) | Source checkpoints, evidence references and verification workflow |
 | [Implementation history](docs/implementation-status.md) | Earlier milestones and measured integration results |
 | [Labelled labs](docs/labs.md) | Benchmark interpretation and reproducible detector cases |
