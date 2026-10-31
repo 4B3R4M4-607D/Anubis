@@ -191,9 +191,11 @@ process has a three-minute deadline. Tool-reported timeouts, parse errors and
 skipped large files remain explicit coverage gaps; a static source-to-sink match
 is only a potential candidate until runtime behavior is reproduced.
 
-Built-in Git HEAD/config/reflog, `.env`/`.env.local`/`.env.production`, `.DS_Store`,
-`.htpasswd`, private-key and source-map verifiers use a positive signature, a
-soft-404 control path in the same directory, and a repeated identical response.
+Built-in Git HEAD/config/reflog, `.DS_Store`, `.htpasswd`, private-key, dotenv
+configuration and source-map checks use a positive signature, a soft-404 control
+path in the same directory, and a repeated identical response. Dotenv retrieval is
+an info observation: format and filename do not prove that values are live secrets.
+Source-map retrieval is also an observation until source sensitivity is reviewed.
 Probe paths are derived from the directory that served the first HTML page of each
 origin (plus the origin root when the operator's path scope allows it), so
 path-scoped applications are still probed but never outside scope. Disclosed bodies

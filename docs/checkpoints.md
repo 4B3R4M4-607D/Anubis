@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## Dotenv observation classification — 2026-11-01
+
+Changed `.env`, `.env.local` and `.env.production` probes from `verified/high` to
+info observations. The detector still confirms repeatable retrieval against a
+distinct control but does not infer secret sensitivity or validity from filename
+and syntax. Regression corpus positive and redirect-entry cases expect the
+observation; patched 404, HTML decoy, soft-404 and canary-redaction controls pass.
+
+Validation: `make build check`; 63/63 labelled cases (verified TP/FP/FN/TN
+15/0/0/34); full seven-app curriculum, all seeds reached. Latest artifacts:
+`anubis-data/artifacts/lab-benchmark-20261031T222524.937351384.json` and
+`anubis-data/training/20261101T052309-curriculum/summary.json` (both ignored).
+VulnNodeApp again produced one potential pinned-LFI canary signal; 4/12 selected
+entries were tried, 8 untried. No external targets were contacted.
+
 ## WebWolf local callback receiver control — 2026-11-01
 
 Added `scripts/test-webwolf-callback.py`. It sends a single host-originated GET to

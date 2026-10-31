@@ -24,6 +24,10 @@ synthetic source-to-sink positive/patched fixture passed. One >1 MiB bundle rema
 skipped. The earlier SQL
 injection verifier, disclosure probes, workflow/form hardening and historical
 InstaDeep integration remain in that log.
+[.env retrieval](architecture.md) is now classified as an info observation until
+the operator confirms sensitive live values. Latest seven-app curriculum after
+that change: `anubis-data/training/20261101T052309-curriculum/summary.json`; 63-case
+corpus and `make build check` passed.
 [lab-coverage-matrix.md](lab-coverage-matrix.md) records per-module expected versus
 observed behaviour, scan IDs and gaps; it supersedes the older aggregate tables for
 current detector claims.

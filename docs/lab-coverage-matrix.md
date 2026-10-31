@@ -22,6 +22,16 @@ candidates with no route difference; VulnerableApp's controls were unstable, so 
 sent 0 and recorded 3 untried. Twelve of 15 matching paths were limited. This is a
 small sample and does not establish missing routes. Full counters appear below.
 
+Latest full curriculum after the dotenv classification change ran on all seven apps:
+`anubis-data/training/20261101T052309-curriculum/summary.json`. All seeds were
+reached; all scans remained partial. Scan IDs: Juice Shop `89a79981dc72c66bb0fef154`,
+DVWA `4d26efb17087302e3a7f82df`, VulnerableApp `ece01d6fd8615e640e6c0a10`,
+WebGoat `29eededdc74389bd571d5e1f`, WebWolf `6347b297bf0c5bcce31ddf91`,
+bWAPP `cb547a03324405f8762d3d97`, VulnNodeApp `36c53fa785e1c1930a1888e1`.
+The pinned LFI lesson again reproduced one canary match on VulnNodeApp after 4 of
+12 selected candidates; 8 remained untried. These are coverage measurements, not
+accuracy claims.
+
 The first parameter-name lesson used SecLists `burp-parameter-names.txt`, filtered
 to three `Search` names at each root except Juice Shop's known search API, where
 the exact name `q` was selected. Juice Shop produced a stable parameter lead and
@@ -71,6 +81,11 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 | WebWolf `38105` | fixture authenticated | yes | 38 (11/27) | 11 | 3 | 9 observations |
 
 ## Per-module expected versus observed
+
+| Synthetic control | Expected | Observed | Verdict |
+| --- | --- | --- | --- |
+| Dotenv positive `env-exposed` and redirect-entry `env-after-redirect` | Repeated, control-distinct configuration retrieval, but no live-secret assessment | Both return `Environment configuration file exposed` as info observation; `lab-canary-value` is absent from results | Signature and impact classification separated; corpus cases pass |
+| Dotenv controls `env-patched-404`, HTML decoy, and soft-404 | No artifact observation | No dotenv observation | Negative controls pass |
 
 | Module / endpoint | Method | Expected control | Observed | Verdict | Scan ID |
 | --- | --- | --- | --- | --- | --- |

@@ -146,12 +146,14 @@ and writes/submits the final report. No screenshot or report submission is autom
 ## What the built-in checks verify
 
 Verified (signature + control + repeated identical response): Git `.git/HEAD`,
-`.git/config` and `.git/logs/HEAD` disclosure, `.env`/`.env.local`/
-`.env.production` disclosure, `.DS_Store` disclosure, `.htpasswd` hash files,
-PEM private keys at `/id_rsa`, parameter-controlled external redirects, and
-error-based SQL injection. Disclosed bodies are never quoted into evidence
-because a leaked file may itself contain credentials; source maps report only a
-source count and the driver message of a SQL error is never reproduced.
+`.git/config` and `.git/logs/HEAD` disclosure, `.DS_Store` disclosure,
+`.htpasswd` hash files, PEM private keys at `/id_rsa`, parameter-controlled
+external redirects, and error-based SQL injection. A dotenv-formatted `.env`,
+`.env.local` or `.env.production` that is repeatedly retrieved is an observation
+until an operator confirms that it contains sensitive, live values. Disclosed
+bodies are never quoted into evidence because a leaked file may itself contain
+credentials; source maps report only a source count and the driver message of a SQL
+error is never reproduced.
 
 Error-based SQL injection is verified only when a single-quote suffix produces a
 concrete driver signature (MySQL/MariaDB, PostgreSQL, MSSQL, Oracle, SQLite,

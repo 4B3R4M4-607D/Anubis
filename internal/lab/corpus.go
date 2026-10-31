@@ -19,7 +19,9 @@ import (
 // echoes a secret or credential into evidence fails the case.
 type ExpectFinding struct {
 	Status              string `json:"status"`
+	Severity            string `json:"severity,omitempty"`
 	TitleContains       string `json:"title_contains"`
+	EvidenceContains    string `json:"evidence_contains,omitempty"`
 	EvidenceNotContains string `json:"evidence_not_contains,omitempty"`
 }
 
@@ -95,14 +97,14 @@ func Cases() []Case {
 		{ID: "availability-db-timeout", Category: "coverage", Description: "Generic database timeout is not asserted as unavailable", ForbidIssueStages: []string{"availability"}, Variant: "db-timeout"},
 		// Verified file/source disclosures. Each positive needs a patched or decoy
 		// control so a signature change cannot turn 200-OK into a finding.
-		{ID: "env-exposed", Category: "file-exposure", Description: "Dotenv file is publicly readable", ExpectedVerified: 1,
-			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Environment file disclosure", EvidenceNotContains: "lab-canary-value"}},
+		{ID: "env-exposed", Category: "file-exposure", Description: "Dotenv-formatted file is readable; secret impact is not established", ExpectedVerified: 0,
+			ExpectFindings: []ExpectFinding{{Status: "observation", Severity: "info", TitleContains: "Environment configuration file exposed", EvidenceContains: "security impact were not established", EvidenceNotContains: "lab-canary-value"}},
 			ForbidInResult: []string{"lab-canary-value"}, Variant: "env"},
 		{ID: "env-patched-404", Category: "file-exposure", Description: "Dotenv file is not served", Variant: "env-patched"},
 		{ID: "env-html-decoy", Category: "file-exposure", Description: "HTML error page mentions KEY=value", Variant: "env-html-decoy"},
 		{ID: "env-soft404", Category: "file-exposure", Description: "Every path returns the same dotenv body", Variant: "env-soft404"},
-		{ID: "env-after-redirect", Category: "file-exposure", Description: "Root redirects to a landing page, dotenv stays exposed", ExpectedVerified: 1,
-			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Environment file disclosure", EvidenceNotContains: "lab-canary-value"}},
+		{ID: "env-after-redirect", Category: "file-exposure", Description: "Root redirects to a landing page, dotenv remains readable", ExpectedVerified: 0,
+			ExpectFindings: []ExpectFinding{{Status: "observation", Severity: "info", TitleContains: "Environment configuration file exposed", EvidenceContains: "security impact were not established", EvidenceNotContains: "lab-canary-value"}},
 			ForbidInResult: []string{"lab-canary-value"}, Variant: "env-redirect"},
 		{ID: "gitconfig-exposed", Category: "file-exposure", Description: "Git repository config is public", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Git config disclosure"}}, Variant: "gitconfig"},
@@ -571,7 +573,10 @@ func (c Case) Check(r model.Result) (bool, []string) {
 	for _, want := range c.ExpectFindings {
 		matched := false
 		for _, f := range r.Findings {
-			if f.Status != want.Status || !strings.Contains(f.Title, want.TitleContains) {
+			if f.Status != want.Status || want.Severity != "" && f.Severity != want.Severity || !strings.Contains(f.Title, want.TitleContains) {
+				continue
+			}
+			if want.EvidenceContains != "" && !strings.Contains(f.Evidence, want.EvidenceContains) {
 				continue
 			}
 			if want.EvidenceNotContains != "" && (strings.Contains(f.Evidence, want.EvidenceNotContains) || strings.Contains(f.PoC, want.EvidenceNotContains) || strings.Contains(f.URL, want.EvidenceNotContains)) {

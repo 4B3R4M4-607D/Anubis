@@ -19,7 +19,10 @@ type fileProbe struct {
 	title    string
 	severity string
 	evidence string
-	match    func([]byte) bool
+	// observationOnly means retrieval is reproducible, but the artifact's
+	// sensitivity or security impact is not established by its file signature.
+	observationOnly bool
+	match           func([]byte) bool
 	// detail adds bounded, non-secret facts (for example a source count) so the
 	// operator can judge value without reproducing file contents.
 	detail func([]byte) string
@@ -161,13 +164,13 @@ func fileProbes() []fileProbe {
 	return []fileProbe{
 		{path: "/.git/HEAD", title: "Git HEAD disclosure", severity: "medium", evidence: "Repeated GET returned a Git HEAD reference; a random nonexistent path returned different content. This verifies HEAD exposure in the current request context, not full repository download.", match: gitHeadsSignature},
 		{path: "/.git/config", title: "Git config disclosure", severity: "medium", evidence: "Repeated GET returned a Git repository config; a random nonexistent path returned different content. Repository metadata may disclose remotes, branches and paths. Contents are not reproduced here.", match: gitConfigSignature},
-		{path: "/.env", title: "Environment file disclosure", severity: "high", evidence: "Repeated GET returned a dotenv-formatted body of KEY=value assignments; a random nonexistent path returned different content. Review the file manually for live secrets; values are intentionally not reproduced.", match: dotenvSignature},
+		{path: "/.env", title: "Environment configuration file exposed", severity: "info", observationOnly: true, evidence: "Repeated GET returned a dotenv-formatted configuration file; a random nonexistent path returned different content. Values are intentionally withheld. File retrieval is confirmed, but sensitive values and security impact were not established.", match: dotenvSignature},
 		{path: "/.DS_Store", title: "macOS .DS_Store disclosure", severity: "low", evidence: "Repeated GET returned a Finder .DS_Store header; a random nonexistent path returned different content. Directory metadata may reveal file names.", match: dsStoreSignature},
 		{path: "/.git/logs/HEAD", title: "Git reflog disclosure", severity: "medium", evidence: "Repeated GET returned Git reflog entries (object ids plus committer identity); a random nonexistent path returned different content. Reflogs expose developer identities, hostnames and the history of a repository that may not be intended to be public.", match: gitReflogSignature},
 		{path: "/.htpasswd", title: "Apache htpasswd-format hash file disclosure", severity: "high", evidence: "Repeated GET returned htpasswd-formatted user:hash entries; a random nonexistent path returned different content. Password hashes are present but are not reproduced here. Whether they are crackable depends on the hash scheme, which requires manual review.", match: htpasswdSignature},
 		{path: "/id_rsa", title: "Private key disclosure (id_rsa)", severity: "high", evidence: "Repeated GET returned a PEM private key block; a random nonexistent path returned different content. The key material is not reproduced here. Treat the key as compromised pending operator review.", match: privateKeySignature},
-		{path: "/.env.local", title: "Environment file disclosure (.env.local)", severity: "high", evidence: "Repeated GET returned a dotenv-formatted body of KEY=value assignments; a random nonexistent path returned different content. Review the file manually for live secrets; values are intentionally not reproduced.", match: dotenvSignature},
-		{path: "/.env.production", title: "Environment file disclosure (.env.production)", severity: "high", evidence: "Repeated GET returned a dotenv-formatted body of KEY=value assignments; a random nonexistent path returned different content. Review the file manually for live secrets; values are intentionally not reproduced.", match: dotenvSignature},
+		{path: "/.env.local", title: "Environment configuration file exposed (.env.local)", severity: "info", observationOnly: true, evidence: "Repeated GET returned a dotenv-formatted configuration file; a random nonexistent path returned different content. Values are intentionally withheld. File retrieval is confirmed, but sensitive values and security impact were not established.", match: dotenvSignature},
+		{path: "/.env.production", title: "Environment configuration file exposed (.env.production)", severity: "info", observationOnly: true, evidence: "Repeated GET returned a dotenv-formatted configuration file; a random nonexistent path returned different content. Values are intentionally withheld. File retrieval is confirmed, but sensitive values and security impact were not established.", match: dotenvSignature},
 	}
 }
 
@@ -245,7 +248,9 @@ func (e *Engine) probeTarget(ctx context.Context, target string, probe fileProbe
 	}
 	status := "verified"
 	severity := probe.severity
-	if probe.title == "JavaScript source map disclosure" {
+	if probe.observationOnly {
+		status = "observation"
+	} else if probe.title == "JavaScript source map disclosure" {
 		status = "observation"
 		severity = "info"
 		evidence += " Retrieval is confirmed, but public source maps may be intentional; vulnerability impact is unverified."

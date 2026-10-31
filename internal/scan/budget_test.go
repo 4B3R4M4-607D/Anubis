@@ -123,7 +123,7 @@ func TestPathScopedExposureProbes(t *testing.T) {
 	r := e.Run(context.Background())
 	found := false
 	for _, f := range r.Findings {
-		if f.Status == "verified" && strings.Contains(f.Title, "Environment file disclosure") {
+		if f.Status == "observation" && strings.Contains(f.Title, "Environment configuration file exposed") {
 			found = true
 		}
 	}

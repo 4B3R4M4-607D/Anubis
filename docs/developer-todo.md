@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint `8d034fd`; parameter discovery
+Terakhir diperbarui: 2026-11-01. Base checkpoint `f16be6f`; parameter discovery
 sudah diimplementasikan dan divalidasi di tujuh lab. Lanjutkan TODO endpoint-specific.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
@@ -155,6 +155,12 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 
 
 ## 3. Latihan lab per modul — matriks dibuat, sebagian modul masih gap
+
+- [x] Dotenv retrieval kini info observation, bukan `verified/high`, sampai operator
+  memeriksa sensitivitas dan validitas nilai. Positive dan redirect-entry tetap
+  mereproduksi file, sementara patched/HTML/soft-404 controls tidak memberi dotenv
+  observation. Secret canary tidak bocor. `make build check`, corpus 63/63, dan
+  curriculum tujuh app lulus; summary `20261101T052309-curriculum`.
 
 - [x] Matriks aplikasi/modul, session, method, kontrol positif, kontrol patched,
   expected/observed, scan ID, evidence path dan alasan gap:

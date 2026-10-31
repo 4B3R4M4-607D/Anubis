@@ -1,5 +1,23 @@
 # Hermes development log
 
+## Follow-up — separate dotenv retrieval from vulnerability impact (2026-11-01)
+
+The exposure matcher previously treated a repeated dotenv-formatted response as a
+`verified/high` vulnerability based on syntax alone, even though values are withheld
+from evidence and may be placeholders. It now records `Environment configuration
+file exposed` as an informational observation; control and repeat still establish
+that the artifact is retrievable, while the operator must assess whether values are
+sensitive and live. `.env`, `.env.local`, and `.env.production` share this policy.
+
+The synthetic positive and redirect-entry controls still capture the observation;
+patched 404, HTML-decoy and soft-404 controls do not. Canary `lab-canary-value`
+remains absent from results. `make build check` passed, and the 63-case corpus passed
+with verified TP/FP/FN/TN 15/0/0/34, reflection 5/0/0/4, coverage 2/0/0/3.
+The full seven-app curriculum then reached all seeds (all results partial by known
+coverage gaps); summary `anubis-data/training/20261101T052309-curriculum/`.
+VulnNodeApp reproduced one pinned SecLists LFI canary after 4/12 selected entries;
+8 remained untried. No external target was contacted.
+
 ## Architecture decision — SecLists as curated corpus source (2026-11-01)
 
 Confirmed SecLists as the preferred upstream for suitable fuzzing and scanner

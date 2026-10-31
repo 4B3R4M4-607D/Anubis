@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (fourteenth update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (fifteenth update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -8,6 +8,19 @@ and [training continuation](training-continuation.md). Historical logs describe 
 own source versions and must not override this board.
 
 ## Implemented
+
+- Dotenv file retrieval no longer becomes a `verified/high` vulnerability based only
+  on two `KEY=value` lines. Repeated retrieval with a distinct not-found control is
+  recorded as an info observation until an operator establishes sensitive live
+  values. Positive, redirect-entry, patched-404, HTML-decoy and soft-404 fixtures
+  pass; the secret canary stays redacted. This corrects the evidence/impact boundary
+  identified in the prior review.
+- Validation after this change: `make build check` passed; labelled corpus 63/63,
+  verified TP/FP/FN/TN 15/0/0/34, reflection 5/0/0/4, coverage 2/0/0/3. Full
+  seven-app rerun reached all seeds, with results in
+  `anubis-data/training/20261101T052309-curriculum/summary.json`; VulnNodeApp again
+  reproduced the pinned LFI canary after 4/12 selected entries (8 untried). The
+  corpus metrics are not real-world accuracy estimates.
 
 - Dalfox v3 explicit GET target mode passes only query parameter names from the
   selected URL and skips parameter discovery. This avoids POST attempts on unrelated
@@ -100,11 +113,13 @@ own source versions and must not override this board.
   JSON POST fields, parse JSON reflection as potential, and preserve JSON shape for
   bounded error-based/boolean SQLi controls; synthetic positive replay and curl PoC
   tests pass. No automatic API-form discovery, nested scalar traversal or multipart.
-- Built-in detection: verified Git (`HEAD`, `config`, `logs/HEAD`), dotenv
-  (`.env`, `.env.local`, `.env.production`), `.DS_Store`, `.htpasswd`, PEM private
-  key and source-map disclosure; verified parameter-controlled open redirect;
-  verified error-based SQL injection; potential unescaped HTML reflection and
-  boolean SQL differential; static JS credential/sink observations.
+- Built-in detection: verified Git (`HEAD`, `config`, `logs/HEAD`), `.DS_Store`,
+  `.htpasswd`, and PEM private-key disclosure; source-map retrieval is an observation;
+  parameter-controlled open redirect and error-based SQL injection are verified;
+  unescaped HTML reflection and boolean SQL differential stay potential; static JS
+  credential/sink checks are observations.
+  Dotenv-formatted `.env`/`.env.local`/`.env.production` retrieval is an info
+  observation until sensitive live values are manually established.
 - Managed Katana/Nuclei/Dalfox/Semgrep/sqlmap/Interactsh toolchain paths. Detection-only
   GET sqlmap is opt-in. Tool presence and template versions vary by data home: inspect
   doctor.
