@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint `caf9dc7`; parameter discovery
+Terakhir diperbarui: 2026-11-01. Base checkpoint `40b12f8`; parameter discovery
 sudah diimplementasikan dan divalidasi di tujuh lab. Lanjutkan TODO endpoint-specific.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
