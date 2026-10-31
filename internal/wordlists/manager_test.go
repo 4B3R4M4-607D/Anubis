@@ -114,12 +114,12 @@ func TestNormalizeContentPathRejectsPotentiallyMutatingRoutes(t *testing.T) {
 }
 
 func TestNormalizeParameterNameRejectsUnsafeSensitiveAndActionNames(t *testing.T) {
-	for _, candidate := range []string{"search", "safe_filter", "locale-2"} {
+	for _, candidate := range []string{"search", "safe_filter", "locale-2", "profile", "ProfileField", "author", "authorName", "monkey"} {
 		if got, ok := NormalizeParameterName(candidate); !ok || got != candidate {
 			t.Fatalf("safe parameter rejected: %q -> %q, %t", candidate, got, ok)
 		}
 	}
-	for _, candidate := range []string{"", "1x", "two words", "a&b", "delete", "isAdmin", "password", "csrfToken", "redirectUrl", "fileName", "amount", "apiKey", "userName", "destinationUrl", "command"} {
+	for _, candidate := range []string{"", "1x", "two words", "a&b", "delete", "deleteUser", "isAdmin", "password", "csrfToken", "redirectUrl", "fileName", "profileFile", "amount", "apiKey", "apikey", "userName", "user_id", "destinationUrl", "command", "transactionId", "myFile", "authorityType", "authorize"} {
 		if got, ok := NormalizeParameterName(candidate); ok {
 			t.Fatalf("unsafe parameter accepted: %q -> %q", candidate, got)
 		}

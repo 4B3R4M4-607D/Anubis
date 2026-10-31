@@ -278,6 +278,20 @@ func NormalizeContentPath(candidate string) (string, bool) {
 	return clean, true
 }
 
+var blockedParameterNameTokens = map[string]struct{}{
+	"action": {}, "delete": {}, "remove": {}, "destroy": {}, "reset": {}, "logout": {}, "logoff": {}, "signout": {},
+	"create": {}, "update": {}, "save": {}, "submit": {}, "send": {}, "publish": {}, "approve": {}, "enable": {},
+	"activate": {}, "confirm": {}, "execute": {}, "install": {}, "uninstall": {}, "upload": {}, "import": {},
+	"register": {}, "subscribe": {}, "vote": {}, "purchase": {}, "checkout": {}, "transfer": {}, "charge": {},
+	"drop": {}, "truncate": {}, "disable": {}, "deactivate": {}, "restart": {}, "reboot": {}, "shutdown": {},
+	"cancel": {}, "export": {}, "download": {}, "command": {}, "exec": {}, "shell": {}, "template": {}, "include": {},
+	"password": {}, "passwd": {}, "secret": {}, "token": {}, "csrf": {}, "auth": {}, "login": {}, "credential": {}, "key": {},
+	"session": {}, "cookie": {}, "admin": {}, "file": {}, "path": {}, "url": {}, "host": {}, "server": {}, "endpoint": {},
+	"proxy": {}, "target": {}, "source": {}, "destination": {}, "callback": {}, "email": {},
+	"phone": {}, "address": {}, "account": {}, "permission": {}, "amount": {}, "quantity": {}, "payment": {}, "cart": {},
+	"user": {}, "firstname": {}, "lastname": {}, "username": {}, "role": {}, "price": {}, "order": {}, "transaction": {},
+}
+
 func NormalizeParameterName(candidate string) (string, bool) {
 	if len(candidate) == 0 || len(candidate) > 64 || !((candidate[0] >= 'a' && candidate[0] <= 'z') || (candidate[0] >= 'A' && candidate[0] <= 'Z')) {
 		return "", false
@@ -287,26 +301,88 @@ func NormalizeParameterName(candidate string) (string, bool) {
 			return "", false
 		}
 	}
-	lower := strings.ToLower(candidate)
-	for _, blocked := range []string{
-		"action", "delete", "remove", "destroy", "reset", "logout", "logoff", "signout",
-		"create", "update", "save", "submit", "send", "publish", "approve", "enable",
-		"activate", "confirm", "execute", "install", "uninstall", "upload", "import",
-		"register", "subscribe", "vote", "purchase", "checkout", "transfer", "charge",
-		"drop", "truncate", "disable", "deactivate", "restart", "reboot", "shutdown",
-		"cancel", "export", "download", "command", "exec", "shell", "template", "include",
-		"password", "passwd", "secret", "token", "csrf", "auth", "login", "credential", "key",
-		"session", "cookie", "admin", "file", "path", "url", "host", "server", "endpoint",
-		"proxy", "target", "source", "destination", "callback", "email",
-		"phone", "address", "account", "permission", "amount", "quantity", "payment", "cart",
-		"user", "firstname", "lastname", "username", "role", "price", "order",
-	} {
-		if strings.Contains(lower, blocked) {
+	tokens := parameterNameTokens(candidate)
+	for _, token := range tokens {
+		if _, blocked := blockedParameterNameTokens[token]; blocked {
+			return "", false
+		}
+	}
+	// Keep rejecting compact lower-case compounds such as "adminpass" and
+	// "filename", which cannot be reliably split into words. Exempt only the
+	// three audited lexical collisions that the old substring filter rejected:
+	// profile/file, author/auth and monkey/key. A separately-tokenized risky
+	// component (for example profileFile) was already rejected above.
+	for term := range blockedParameterNameTokens {
+		if strings.Contains(strings.ToLower(candidate), term) && !safeParameterCollision(term, tokens) {
 			return "", false
 		}
 	}
 	return candidate, true
 }
+
+func safeParameterCollision(blocked string, tokens []string) bool {
+	if blocked == "file" {
+		for _, token := range tokens {
+			if token == "profile" {
+				return true
+			}
+		}
+	}
+	if blocked == "auth" {
+		for _, token := range tokens {
+			if token == "author" {
+				return true
+			}
+		}
+	}
+	if blocked == "key" {
+		for _, token := range tokens {
+			if token == "monkey" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// parameterNameTokens splits separators and common camelCase/acronym boundaries
+// so safety checks match semantic words without rejecting unrelated substrings
+// (for example, "profile" because it contains "file").
+func parameterNameTokens(name string) []string {
+	runes := []rune(name)
+	var tokens []string
+	start := 0
+	for i := 1; i < len(runes); i++ {
+		prev, current := runes[i-1], runes[i]
+		if prev == '_' || prev == '-' {
+			if start < i-1 {
+				tokens = append(tokens, strings.ToLower(string(runes[start:i-1])))
+			}
+			start = i
+			continue
+		}
+		if current == '_' || current == '-' {
+			if start < i {
+				tokens = append(tokens, strings.ToLower(string(runes[start:i])))
+			}
+			start = i + 1
+			continue
+		}
+		if isUpperASCII(current) && (isLowerASCII(prev) || (isUpperASCII(prev) && i+1 < len(runes) && isLowerASCII(runes[i+1]))) {
+			if start < i {
+				tokens = append(tokens, strings.ToLower(string(runes[start:i])))
+			}
+			start = i
+		}
+	}
+	if start < len(runes) {
+		tokens = append(tokens, strings.ToLower(string(runes[start:])))
+	}
+	return tokens
+}
+
+func isUpperASCII(r rune) bool { return r >= 'A' && r <= 'Z' }
+func isLowerASCII(r rune) bool { return r >= 'a' && r <= 'z' }
 
 // isEvasionCandidate omits encoded and obfuscated traversal variants from the
 // automatic profile. Plain path candidates remain available for explicit checks.

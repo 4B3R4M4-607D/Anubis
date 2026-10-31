@@ -99,20 +99,24 @@ Port lab 38101–38107.
   memberi positive; enam root lainnya memilih tiga kandidat `Search` dan tidak
   menunjukkan perbedaan. Run awal root-only juga tidak menemukan parameter.
   Ini bukan hasil clean: selain prefix Juice Shop, sampel sangat sempit. Summary:
-  `20261101T050545-parameter-discovery` (replay after collision guard); lesson ini dijalankan setelah safety
+  `20261101T050919-parameter-discovery` (replay after semantic-filter audit); lesson ini dijalankan setelah safety
   filter sensitif diperketat. Juice Shop menemukan `q` dan mengirimnya ke verifier;
   enam aplikasi lain hanya menguji tiga nama `Search` di root.
 - [~] Endpoint-specific authenticated lessons: DVWA `id` (control `Submit=Submit`,
   `candidate_value=1`), bWAPP `title`, dan VulnNodeApp `id` (`default=English`,
   `candidate_value=1`) masing-masing menghasilkan parameter observation dan SQLi
-  verified pada 2 rps, 1 thread. Summary `20261101T050519-auth-parameter-discovery` (latest replay; verified positives reconfirmed).
+  verified pada 2 rps, 1 thread. Summary `20261101T050855-auth-parameter-discovery` (latest replay; verified positives reconfirmed).
   Juice Shop `q` sudah menjadi positive sebelumnya. WebGoat, WebWolf dan VulnerableApp
   masih perlu endpoint-specific positive/patched controls.
 - [ ] Perluas parameter-name lesson ke tiga lab tersisa dan pasangkan kontrol negatif
   stabil per aplikasi; jangan simpulkan tidak ada parameter dari root/prefix terbatas.
-- [ ] Verifikasi keamanan semantic-name blocklist terhadap SecLists lengkap; tambahkan
-  unit fixtures untuk alias camelCase/underscore dan parameter yang sensitif tetapi
-  tidak mengandung token yang sekarang diblokir.
+- [x] Audit semantic-name blocklist terhadap seluruh 6.453 entry SecLists. Tokenizer
+  mengenali camelCase/acronym/underscore/hyphen dan compound berisiko tetap fail-closed;
+  tests menutup `csrfToken`, `user_id`, `apiKey`, `deleteUser`, `profileFile`, serta
+  positive `profile`, `authorName`, `monkey`. Dari pinned list, 9 nama yang tertolak
+  hanya karena collision substring kini diterima, tanpa kandidat lama yang diterima
+  berubah menjadi ditolak. Audit ini mengukur filter nama saja, bukan keamanan request
+  setiap parameter; unknown compound masih disaring konservatif.
 - [ ] Tambah dan uji daftar SecLists untuk kelas parameter fuzzing low-impact; pin
   commit/path/hash/lisensi dan perluas kandidat ke verifier tanpa menaikkan lead
   menjadi finding. Nama parameter kini tersedia; payload class masih belum.

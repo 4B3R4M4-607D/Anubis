@@ -1,5 +1,24 @@
 # Hermes development log
 
+## Follow-up — semantic parameter-name filter audit (2026-11-01)
+
+Replaced substring-only safety decisions with semantic token checks across camelCase,
+acronym, underscore and hyphen boundaries, retaining a conservative compact-name
+substring check to avoid admitting opaque compounds such as concatenated credentials.
+The full pinned SecLists list (6,453 entries) was compared against the previous filter:
+nine previously rejected lexical collisions (`Profile`, `ProfileField`, `ProfileForm`,
+`author`, `authorID`, `authorName`, `profile`, `profileId`, `strProfileData`) are now
+accepted; no previously accepted name became rejected. Regression coverage includes
+`profileFile`, `apiKey`, `apikey`, `csrfToken`, `user_id`, `deleteUser`, `authorityType`
+and `transactionId`. This audit measures filtering outcomes, not endpoint behavior.
+
+`make build check` passed. Latest authenticated replay reconfirmed DVWA `id`, bWAPP
+`title`, and VulnNodeApp `id` SQLi controls; cookies passed leak checks. Summary:
+`anubis-data/training/20261101T050855-auth-parameter-discovery/summary.json`. The
+seven-app parameter replay retained the Juice Shop `q` positive; six root-prefix runs
+were narrow/inconclusive. Summary: `anubis-data/training/20261101T050919-parameter-discovery/summary.json`.
+
+
 ## Follow-up — authenticated parameter controls and query preservation (2026-11-01)
 
 The bounded parameter-name mode now preserves explicit operator-supplied GET control
@@ -17,8 +36,8 @@ the numeric `id` baseline requires `1`; bWAPP's `title` and VulnNodeApp's numeri
 also reached their existing built-in SQLi verifiers. All three parameter leads were
 confirmed by SQL error signature + control + repeat (DVWA 19 requests, bWAPP 10,
 VulnNodeApp 19). The fixture harness checked stdout/stderr and artifact directories
-for cookie leakage. Summary:
-`anubis-data/training/20261101T050519-auth-parameter-discovery/summary.json`. Latest scan IDs: DVWA `b4c06f3c21fee3c0fdb353b5`, bWAPP `3bf781db63118578c65c7a0b`, VulnNodeApp `9640a879c1697750215ed758`. Replayed after the final code changes; all three still confirmed.
+for cookie leakage. Historical first replay summary:
+`anubis-data/training/20261101T050200-auth-parameter-discovery/summary.json`. Newer result is recorded at the top of this log.
 Scan IDs and remaining coverage are in the matrix. This materially improves the
 parameter-discovery-to-verifier path, but WebGoat, WebWolf and VulnerableApp still
 need endpoint-specific positive/patched lessons. No external target was contacted.
@@ -43,7 +62,7 @@ observation and the built-in SQL verifier confirmed the known SQLite error with 
 benign control and repeat: one high verified SQLi in 19 total requests (scan
 `5fda199390284a099a755298`). Six other app roots tested only three `Search` names
 each and showed no difference; these narrow prefixes are not negative coverage.
-Latest replay summary: `anubis-data/training/20261101T050545-parameter-discovery/summary.json`; Juice Shop positive scan `45939342b4ff33c41acd7db0`. The six root-only lessons remain narrow and inconclusive.
+Feature-checkpoint summary: `anubis-data/training/20261101T050326-parameter-discovery/summary.json`; the later replay is recorded at the top of this log. Six root-only lessons remain narrow and inconclusive.
 An initial all-roots lesson without the Juice Shop endpoint found no leads; the
 targeted known positive showed why root-only curriculum was insufficient. No
 external target was contacted. Next, expand endpoint-specific positive/patched

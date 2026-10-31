@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (tenth update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (eleventh update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -39,15 +39,24 @@ own source versions and must not override this board.
   built-in SQLi/reflection verification; leads themselves remain observations.
   Juice Shop `q` on `/rest/products/search` yielded one stable lead and one verified
   SQLi via existing error/control/repeat logic. Run `5fda199390284a099a755298`;
-  seven-app summary `20261101T050545-parameter-discovery` (replay after query-collision guard). Six app roots showed no
+  seven-app summary `20261101T050919-parameter-discovery` (replay after semantic-filter audit). Six app roots showed no
   difference for only three selected `Search` names each; this is narrow coverage,
   not evidence of absent parameters.
 - Authenticated follow-up covers DVWA SQLi `id` with `Submit=Submit` and benign
   `id=1`, bWAPP SQLi `title`, and VulnNodeApp SQLi `id` with `default=English` and
   `id=1`. All three produced a stable parameter observation and one built-in SQLi
   verified result; temporary fixture cookies passed leak checks. Summary:
-  `20261101T050519-auth-parameter-discovery` (latest replay; all three positives reconfirmed). WebGoat, WebWolf and VulnerableApp
+  `20261101T050855-auth-parameter-discovery` (latest replay; all three positives reconfirmed). WebGoat, WebWolf and VulnerableApp
   still need endpoint-specific controls.
+
+- Parameter-name safety filter now splits camelCase/acronyms and underscore/hyphen
+  names into semantic tokens, while retaining a conservative check for compact
+  compounds. Full pinned-list audit (6,453 entries) restored nine harmless substring
+  collisions (`Profile`, `ProfileField`, `ProfileForm`, `author`, `authorID`,
+  `authorName`, `profile`, `profileId`, `strProfileData`) and introduced no new
+  rejections. Alias and harmful-compound fixtures pass. Authenticated DVWA/bWAPP/
+  VulnNodeApp controls reconfirmed; seven-app replay retained Juice Shop `q` positive.
+  Summary paths and IDs: [lab matrix](lab-coverage-matrix.md).
 
 - Local deterministic Go CLI, SQLite schema 3, Markdown/JSON evidence and read-only
   localhost reader. Runtime has no LLM dependency.

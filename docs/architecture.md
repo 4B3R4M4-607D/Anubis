@@ -146,7 +146,11 @@ selected GET URL. It may include static control query values, which are preserve
 candidate names colliding with those values are skipped. The operator supplies one
 exact name or a case-sensitive substring and a 1..25 maximum. Names that look like
 credentials, personal data, state changes, SSRF destinations or sensitive resource
-selectors are filtered. The baseline is repeated and each candidate is requested
+selectors are filtered using case-insensitive word tokens across camelCase,
+acronym, underscore and hyphen boundaries, plus a conservative compact-compound
+check. Three audited harmless substring collisions (`profile`/`file`,
+`author`/`auth`, `monkey`/`key`) are allowed unless a separately tokenized risky
+component is present. The baseline is repeated and each candidate is requested
 twice; the default value is a plain alphanumeric marker, or an operator may supply a
 safe value from letters, digits, dot, underscore and hyphen when a typed parameter
 needs a valid baseline (for example `id=1`). Unstable or truncated responses fail

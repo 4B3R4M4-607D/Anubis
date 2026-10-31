@@ -265,7 +265,7 @@ candidate name already present in that query is skipped. Choose one case-sensiti
 substring filter or one exact name. Anubis repeats the baseline and each candidate
 request to suppress unstable responses, uses a plain alphanumeric marker unless a
 safe `candidate_value` is supplied, and filters sensitive or action-like parameter
-names. Stable differences become endpoint observations and are passed to built-in
+names using word boundaries plus a conservative compact-name check. Stable differences become endpoint observations and are passed to built-in
 deterministic checks; the wordlist match itself is never a finding. Each candidate
 costs two discovery requests, plus verifier traffic under the ordinary budget.
 Example for the local Juice Shop lab:

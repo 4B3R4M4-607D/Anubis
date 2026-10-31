@@ -27,14 +27,17 @@ the exact name `q` was selected. Juice Shop produced a stable parameter lead and
 the built-in SQL verifier confirmed its known SQLi. The other six root prefixes
 had no response differences; those six results do not establish that parameters
 are absent. Every run was partial and limited to 3 candidates (or one exact `q`).
-Latest replay (after query-collision guard): `anubis-data/training/20261101T050545-parameter-discovery/summary.json`. Juice Shop `45939342b4ff33c41acd7db0`; DVWA `397f471c9705dcd9bf901d33`; VulnerableApp `a054957b5582c61c81cf60ce`; WebGoat `70fb73e599ace1b5681bf969`; WebWolf `67e9fa062b2b0d39402fc1d5`; bWAPP `c61ad589e0e1c263459c2bec`; VulnNodeApp `6a4724853a3d2216fb42182e`.
+Latest replay (after semantic-filter audit): `anubis-data/training/20261101T050919-parameter-discovery/summary.json`. Juice Shop `0d2ab2de6864a511a4ab6d03`; DVWA `749b2659f387ff575561566e`; VulnerableApp `341610e0edca50992fa8a38f`; WebGoat `0610bc914101c09d12d24ee3`; WebWolf `3be5f16e16ec134aaba440ef`; bWAPP `acd61b12d307133ed15a2ded`; VulnNodeApp `7b99b5cbc02442efc344e351`.
+
+Full pinned-name-list audit restored nine benign substring collisions while retaining
+conservative rejection for compact sensitive names. Tests and a seven-lab replay passed.
 
 An authenticated endpoint-specific follow-up covered three additional known SQLi
 GET routes. The fixture login ran outside Anubis; temporary Netscape cookies were
 checked for leakage and not persisted. Query controls were kept in the URL and
 numeric `id` parameters used benign `candidate_value=1`. All three exact names were
 discovered and sent to the built-in SQL verifier. Summary:
-`anubis-data/training/20261101T050519-auth-parameter-discovery/summary.json`. Latest scans: DVWA `b4c06f3c21fee3c0fdb353b5`, bWAPP `3bf781db63118578c65c7a0b`, VulnNodeApp `9640a879c1697750215ed758`.
+`anubis-data/training/20261101T050855-auth-parameter-discovery/summary.json`. Latest scans: DVWA `21940f392ebc71ed48015991`, bWAPP `ed1073ed58f74136e6bedeea`, VulnNodeApp `287abdf29e26400a8e26cf92`.
 
 Artifacts: latest rerun `anubis-data/training/20261101T041050-curriculum/`, previous
 `20261101T034659-curriculum/`, earlier

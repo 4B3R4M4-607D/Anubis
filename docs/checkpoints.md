@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## Semantic parameter-name filtering audit — 2026-11-01
+
+The parameter-name filter now identifies tokens across camelCase, acronym, underscore
+and hyphen boundaries, then keeps a conservative substring check for compact names
+that cannot be safely tokenized. This avoids false negatives for nine harmless SecLists
+entries previously rejected only because `profile` contains `file`, `author` contains
+`auth`, or `monkey` contains `key`. A pinned-list audit covered all 6,453 entries:
+9 restored, 0 newly rejected. This count concerns selector behavior; it does not claim
+that every accepted parameter is safe to probe.
+
+Validation: `make build check` passed; authenticated positive controls reconfirmed on
+DVWA, bWAPP and VulnNodeApp (`20261101T050855-auth-parameter-discovery`). Seven-app
+parameter replay preserved the Juice Shop `q` SQLi positive; six root-only scans remain
+narrow. Summary: `20261101T050919-parameter-discovery`.
+
 ## Pinned SecLists parameter discovery — 2026-11-01
 
 Added `web-parameter-names`, pinned SecLists
@@ -19,16 +34,10 @@ Juice Shop exact `q` on `/rest/products/search` found one stable parameter and t
 built-in SQLi verifier confirmed the known SQLite signature with control and repeat
 (scan `5fda199390284a099a755298`, 19 requests, 1 verified SQLi). Six app roots had
 no differences in their selected `Search` prefix; this is limited coverage, not a
-negative security result. Summary:
-`anubis-data/training/20261101T050545-parameter-discovery/summary.json` (latest replay after collision guard; Juice Shop `45939342b4ff33c41acd7db0`).
+negative security result. Summary at this feature checkpoint:
+`anubis-data/training/20261101T050326-parameter-discovery/summary.json`.
 `make build check` and the labelled 63-case corpus passed. External targets were
-not contacted. Latest authenticated replay after the control-query collision guard: DVWA,
-bWAPP and VulnNodeApp all reconfirmed their known SQLi positive controls, with cookie
-leak checks passing (`20261101T050519-auth-parameter-discovery`). Latest seven-app
-parameter replay is `20261101T050545-parameter-discovery`; only the endpoint-specific
-Juice Shop `q` lesson found a positive among the narrow root samples. The final
-`make build check` and benchmark passed (63/63 labelled cases; synthetic-corpus metrics
-only).
+not contacted.
 
 The authenticated extension fixes two important use cases: preserving a static
 GET form control (`Submit=Submit`) and using benign numeric `candidate_value=1` so
@@ -36,9 +45,9 @@ the SQL verifier's baseline is valid. DVWA SQLi `id`, bWAPP SQLi `title`, and
 VulnNodeApp SQLi `id` all yielded a parameter observation and one verified built-in
 SQLi result. Temporary fixture cookies stayed outside Anubis artifacts and passed
 stdout/stderr leak checks. Summary:
-`anubis-data/training/20261101T050519-auth-parameter-discovery/summary.json`.
-Latest per-app scans: DVWA `b4c06f3c21fee3c0fdb353b5`, bWAPP
-`3bf781db63118578c65c7a0b`, VulnNodeApp `9640a879c1697750215ed758`.
+`anubis-data/training/20261101T050200-auth-parameter-discovery/summary.json`.
+Per-app scans at that checkpoint: DVWA `c3407f54b3def93466ce7a3c`, bWAPP
+`0572a15e6ea4d2139339882c`, VulnNodeApp `9c52d54a330a6a722bc11103`.
 
 ## Pinned SecLists content discovery — 2026-11-01
 
