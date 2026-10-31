@@ -63,8 +63,8 @@ func (s *Store) migrate(ctx context.Context) error {
 	if e = tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); e != nil {
 		return e
 	}
-	if version > 2 {
-		return fmt.Errorf("database schema %d is newer than supported schema 2", version)
+	if version > 3 {
+		return fmt.Errorf("database schema %d is newer than supported schema 3", version)
 	}
 	if version == 0 {
 		_, e = tx.ExecContext(ctx, `
@@ -115,6 +115,15 @@ PRAGMA user_version=1;
 			return e
 		}
 	}
+	if version < 3 {
+		if _, e = tx.ExecContext(ctx, `CREATE TABLE endpoints_v3 (
+ id INTEGER PRIMARY KEY, scan_id TEXT NOT NULL REFERENCES scans(id), context_id TEXT NOT NULL DEFAULT 'scan',
+ method TEXT NOT NULL, url TEXT NOT NULL, source TEXT NOT NULL, UNIQUE(scan_id,context_id,method,url));
+ INSERT INTO endpoints_v3(id,scan_id,context_id,method,url,source) SELECT id,scan_id,'scan',method,url,source FROM endpoints;
+ DROP TABLE endpoints; ALTER TABLE endpoints_v3 RENAME TO endpoints; PRAGMA user_version=3;`); e != nil {
+			return e
+		}
+	}
 	return tx.Commit()
 }
 
@@ -128,14 +137,14 @@ func (s *Store) SaveResult(ctx context.Context, r model.Result) error {
 		return e
 	}
 	defer tx.Rollback()
-	if _, e = tx.ExecContext(ctx, "UPDATE scans SET status=?, finished_at=? WHERE id=?", r.Status, time.Now().UTC().Format(time.RFC3339Nano), r.ID); e != nil {
+	if _, e = tx.ExecContext(ctx, "UPDATE scans SET status=?, finished_at=CASE WHEN ?='running' THEN NULL ELSE ? END WHERE id=?", r.Status, r.Status, time.Now().UTC().Format(time.RFC3339Nano), r.ID); e != nil {
 		return e
 	}
 	if _, e = tx.ExecContext(ctx, "INSERT INTO scan_results(scan_id,result_json) VALUES(?,?) ON CONFLICT(scan_id) DO UPDATE SET result_json=excluded.result_json", r.ID, string(b)); e != nil {
 		return e
 	}
 	for _, ep := range r.Endpoints {
-		if _, e = tx.ExecContext(ctx, "INSERT OR IGNORE INTO endpoints(scan_id,method,url,source) VALUES(?,'GET',?,?)", r.ID, ep.URL, ep.Source); e != nil {
+		if _, e = tx.ExecContext(ctx, "INSERT OR IGNORE INTO endpoints(scan_id,context_id,method,url,source) VALUES(?,?,?,?,?)", r.ID, endpointContext(ep.ContextID), endpointMethod(ep.Method), ep.URL, ep.Source); e != nil {
 			return e
 		}
 	}
@@ -203,4 +212,24 @@ func (s *Store) ListScans(ctx context.Context) ([]Scan, error) {
 		result = append(result, scan)
 	}
 	return result, rows.Err()
+}
+
+func endpointMethod(method string) string {
+	if method == "" {
+		return "GET"
+	}
+	return method
+}
+
+func (s *Store) ScanScope(ctx context.Context, id string) (json.RawMessage, error) {
+	var raw string
+	err := s.db.QueryRowContext(ctx, "SELECT scope_json FROM scans WHERE id=?", id).Scan(&raw)
+	return json.RawMessage(raw), err
+}
+
+func endpointContext(context string) string {
+	if context == "" {
+		return "scan"
+	}
+	return context
 }

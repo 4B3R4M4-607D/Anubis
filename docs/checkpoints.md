@@ -117,3 +117,22 @@ No Git remote is needed for local checkpoints. Append a checkpoint entry with
 tests, expected/actual outcomes, gaps and local evidence paths. A commit cannot
 contain its own SHA; find its SHA by subject and record it in the next checkpoint
 or handoff update.
+
+## 2026-11-01 — evidence, workflow and GET recovery checkpoint
+
+Source subject: `feat: correlate evidence and add bounded workflows and GET recovery`
+(resolve its SHA with `git log --oneline --grep='bounded workflows'`). Previous
+reference review checkpoint: `0eb9a37`; previous implementation: `c322a2d`.
+
+Implemented context/method-aware evidence IDs, typed sequential workflows, fair
+origin scheduling and tool quotas, repeated issue counts, sanitized GET frontier
+snapshots/resume, optional isolated static discovery cache and SQLite schema 3.
+No reference-project code was copied/executed. README, progress, architecture and
+handoff reflect the current contracts; [detailed evidence and next gates](provenance-workflow-resume.md).
+
+Validation: build/vet/race tests, 48/48 labelled corpus, seven-service curriculum,
+DVWA impossible workflow controls, managed sqlmap/Dalfox evidence, live GET resume,
+kill/restart fixture and schema migration preservation. Existing labs were left
+running. All lab scans remain partial; source-map observations and potential tool
+matches are not counted as verified vulnerabilities. Private runtime evidence is
+ignored and requires separate transfer. No external assessment or remote push.

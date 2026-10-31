@@ -38,6 +38,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	var sqlmapTargets values
 	fs.Var(&sqlmapTargets, "sqlmap-target", "explicit scoped GET URL for detection-only sqlmap; repeat up to 3")
 	sqlmapParam := fs.String("sqlmap-parameter", "", "explicit query parameter for sqlmap")
+	workflowFile := fs.String("workflow-file", "", "private JSON array of ordered workflows with response assertions")
+	resumeID := fs.String("resume-from", "", "continue saved pending GET frontier as a new builtin-only run")
+	var parent model.Result
+	resumeIncomplete := false
+	discoveryCache := fs.Bool("discovery-cache", false, "cache eligible static discovery assets within this run only")
 	var initialSeeds values
 	cookiesFile := fs.String("cookies-file", "", "import Netscape cookie file; runtime only")
 	fs.StringVar(cookiesFile, "cookie-jar", "", "alias for --cookies-file (input only)")
@@ -69,6 +74,58 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		return fmt.Errorf("sqlmap requires a parameter and at most 3 targets")
 	}
 	includes = append(includes, fs.Args()...)
+	if *resumeID != "" {
+		if len(includes) > 0 || len(excludes) > 0 || *input != "" || *oos != "" || *requestFile != "" || *workflowFile != "" || len(postForms) > 0 || len(sqlmapTargets) > 0 {
+			return fmt.Errorf("resume restores original scope and cannot replay explicit requests, workflows or external verifiers")
+		}
+		var err error
+		parent, err = db.Result(ctx, *resumeID)
+		if err != nil {
+			return fmt.Errorf("saved resume result unavailable: %w", err)
+		}
+		if parent.FrontierVersion != 1 {
+			return fmt.Errorf("result has no supported GET frontier checkpoint")
+		}
+		raw, err := db.ScanScope(ctx, *resumeID)
+		if err != nil {
+			return err
+		}
+		var saved struct {
+			Include []string `json:"include"`
+			Exclude []string `json:"exclude"`
+		}
+		if json.Unmarshal(raw, &saved) != nil {
+			return fmt.Errorf("saved scope is invalid")
+		}
+		includes = append(includes, saved.Include...)
+		excludes = append(excludes, saved.Exclude...)
+		count := 0
+		for _, task := range parent.Frontier {
+			if task.ResumeAllowed {
+				count++
+			}
+		}
+		resumeIncomplete = parent.FrontierLimited || count < len(parent.Frontier)
+		if count == 0 {
+			return fmt.Errorf("no safe pending GET requests; redacted URLs require fresh operator input")
+		}
+		*builtinOnly = true
+		*noUpdate = true
+	}
+
+	var workflows []scan.WorkflowSpec
+	if *workflowFile != "" {
+		data, err := os.ReadFile(*workflowFile)
+		if err != nil {
+			return err
+		}
+		if len(data) > 2<<20 {
+			return fmt.Errorf("workflow file exceeds 2 MiB")
+		}
+		if json.Unmarshal(data, &workflows) != nil {
+			return fmt.Errorf("invalid workflow JSON")
+		}
+	}
 	var specs []scan.RequestSpec
 	if *requestFile != "" {
 		data, err := os.ReadFile(*requestFile)
@@ -109,6 +166,16 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if err != nil {
 		return err
 	}
+	if *resumeID != "" {
+		for _, name := range parent.RequestHeaders {
+			if name == "Cookie" && cookies != nil {
+				continue
+			}
+			if headers.Get(name) == "" {
+				return fmt.Errorf("resume requires operator to supply previous header context again (%s)", name)
+			}
+		}
+	}
 	for _, spec := range []struct {
 		path string
 		dest *values
@@ -143,7 +210,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	ctx, cancel := context.WithTimeout(ctx, *duration)
 	defer cancel()
-	opts := scan.Options{PostForms: postForms, Requests: specs, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	opts := scan.Options{ResumeCursor: parent.CrawlCursor, ResumeIncomplete: resumeIncomplete, DiscoveryCache: *discoveryCache, ResumeFrom: *resumeID, ResumeTasks: parent.Frontier, Visited: parent.Visited, Checkpoint: func(r model.Result) error {
+		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return db.SaveResult(saveCtx, r)
+	}, Workflows: workflows, PostForms: postForms, Requests: specs, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err
@@ -166,6 +237,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		defer cancelCleanup()
 		_ = db.FailRunning(cleanupCtx, e.ID())
 	}()
+	if *resumeID != "" {
+		fmt.Fprintf(out, "Read-only continuation of %s with a new run budget; old findings remain in the parent result.\n", *resumeID)
+	}
 	fmt.Fprintf(out, "Scan %s | threads=%d rate=%d/s\n", e.ID(), *threads, *rate)
 	issues := []model.Issue{}
 	versions := map[string]string{}
@@ -213,6 +287,18 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if templateDir != "" {
 		versions["nuclei-templates"] = "sha256:" + templateLock.SHA256
 	}
+	plan := []string{}
+	if !*skipKatana {
+		plan = append(plan, "katana")
+	}
+	plan = append(plan, "nuclei")
+	if !*skipDalfox {
+		plan = append(plan, "dalfox")
+	}
+	if len(sqlmapTargets) > 0 {
+		plan = append(plan, "sqlmap")
+	}
+	e.SetToolPlan(plan)
 	var gateway *scan.Gateway
 	var network adapters.NetworkOptions
 	seeds := []string{}
@@ -254,6 +340,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			defer gateway.Close()
 			network = adapters.NetworkOptions{Manager: m, Proxy: gateway.URL, CAFile: gateway.CAFile, Scratch: filepath.Join(paths.Artifacts, e.ID()), Threads: *threads, Rate: *rate, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub}
 			if _, _, err = m.Snapshot("katana"); err == nil && !*skipKatana {
+				e.SetToolPhase("katana")
 				discovered, crawlErr := network.Katana(ctx, seeds)
 				e.AddSeeds(discovered)
 				if crawlErr != nil {
@@ -280,11 +367,13 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				var runErr error
 				switch tool {
 				case "nuclei":
+					e.SetToolPhase("nuclei")
 					findings, runErr = network.Nuclei(ctx, targets)
 				case "dalfox":
 					if *skipDalfox {
 						continue
 					}
+					e.SetToolPhase("dalfox")
 					candidates := []string{}
 					seen := map[string]bool{}
 					for _, candidate := range result.Findings {
@@ -306,6 +395,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 					issues = append(issues, model.Issue{Stage: tool, Reason: message})
 				}
 			}
+		}
+		if len(sqlmapTargets) > 0 {
+			e.SetToolPhase("sqlmap")
 		}
 		for _, target := range sqlmapTargets {
 			findings, err := network.SQLMap(ctx, target, *sqlmapParam)
@@ -337,6 +429,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	result.Requests, result.Retries = e.HTTPStats()
 	result.RequestsByStage = e.StageStats()
+	result.RequestsByTool = e.ToolStats()
+	result.DiscoveryCacheHits = e.CacheHits()
 	result.Duration = time.Since(result.Started)
 	if result.Status == "completed" {
 		result.Status = "partial"
@@ -350,6 +444,12 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 
 func persistResult(db *store.Store, paths config.Paths, r model.Result, out io.Writer) error {
 	// Persist useful partial results even when the scan context was cancelled.
+	for i := range r.Endpoints {
+		if r.Endpoints[i].Method == "" {
+			r.Endpoints[i].Method = "GET"
+		}
+	}
+	model.IndexEvidence(&r)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := db.SaveResult(ctx, r); err != nil {

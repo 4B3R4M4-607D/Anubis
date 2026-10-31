@@ -1,0 +1,33 @@
+package scan
+
+// Tools execute sequentially in the CLI. A phase receives its share of the
+// remaining global tool allowance; unused allowance flows to later phases.
+func (e *Engine) SetToolPlan(names []string) {
+	e.http.mu.Lock()
+	defer e.http.mu.Unlock()
+	e.http.toolPlan = append([]string(nil), names...)
+}
+func (e *Engine) SetToolPhase(name string) {
+	e.http.mu.Lock()
+	defer e.http.mu.Unlock()
+	remaining := 1
+	for i, n := range e.http.toolPlan {
+		if n == name {
+			remaining = len(e.http.toolPlan) - i
+			break
+		}
+	}
+	allowance := max(0, max(1, e.http.maxRequests/3)-e.http.stages[stageTool])
+	e.http.activeTool = name
+	e.http.phaseRequests = 0
+	e.http.toolLimit = allowance / max(1, remaining)
+}
+func (e *Engine) ToolStats() map[string]int {
+	e.http.mu.Lock()
+	defer e.http.mu.Unlock()
+	result := map[string]int{}
+	for k, v := range e.http.tools {
+		result[k] = v
+	}
+	return result
+}

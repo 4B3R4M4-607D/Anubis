@@ -1,11 +1,70 @@
 package store
 
 import (
+	"anubis/internal/model"
 	"context"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestSnapshotKeepsPostAndRunningTimestamp(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	if err = s.CreateScan(ctx, "snapshot", nil); err != nil {
+		t.Fatal(err)
+	}
+	r := model.Result{ID: "snapshot", Status: "running", Endpoints: []model.Endpoint{{URL: "http://lab.example/", Method: "GET"}, {URL: "http://lab.example/", Method: "POST"}}}
+	if err = s.SaveResult(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = s.db.QueryRow("SELECT COUNT(*) FROM endpoints WHERE scan_id='snapshot'").Scan(&count); err != nil || count != 2 {
+		t.Fatal(count, err)
+	}
+	var unfinished bool
+	if err = s.db.QueryRow("SELECT finished_at IS NULL FROM scans WHERE id='snapshot'").Scan(&unfinished); err != nil || !unfinished {
+		t.Fatal("running snapshot marked finished", err)
+	}
+}
+
+func TestSchemaTwoMigrationPreservesRowsAndSeparatesContexts(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err = s.CreateScan(ctx, "legacy", nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.db.Exec(`DROP TABLE endpoints;CREATE TABLE endpoints(id INTEGER PRIMARY KEY,scan_id TEXT NOT NULL REFERENCES scans(id),method TEXT NOT NULL,url TEXT NOT NULL,source TEXT NOT NULL,UNIQUE(scan_id,method,url));INSERT INTO endpoints VALUES(19,'legacy','POST','http://lab.example/','legacy-source');PRAGMA user_version=2;`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var source, method string
+	if err = s.db.QueryRow("SELECT source,method FROM endpoints WHERE id=19").Scan(&source, &method); err != nil || source != "legacy-source" || method != "POST" {
+		t.Fatal("legacy row changed", err)
+	}
+	r := model.Result{ID: "legacy", Status: "partial", Endpoints: []model.Endpoint{{URL: "http://lab.example/", Method: "POST", ContextID: "request:1"}, {URL: "http://lab.example/", Method: "POST", ContextID: "request:2"}}}
+	if err = s.SaveResult(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = s.db.QueryRow("SELECT COUNT(*) FROM endpoints WHERE scan_id='legacy'").Scan(&count); err != nil || count != 3 {
+		t.Fatal("request contexts collapsed", count, err)
+	}
+}
 
 func TestMigrationAndPersistence(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "anubis.db")

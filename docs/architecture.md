@@ -8,7 +8,7 @@ CLI -> scope/config -> tool snapshot -> discovery -> Engine.Run
                                           |             |
                                      HTTP gateway <-> guarded fetcher
                                           |
-                              Katana / Nuclei / Dalfox
+                              Katana / Nuclei / Dalfox / sqlmap
 
 Collected JavaScript -> Semgrep -> normalized candidates
 All results -> credential redaction -> SQLite + Markdown/JSON -> localhost reader
@@ -21,9 +21,9 @@ All results -> credential redaction -> SQLite + Markdown/JSON -> localhost reade
 | `internal/scan` | Guarded DNS/dialing, global limiter/budgets, crawler, forms/JS discovery, header injection, proxy, built-in detection |
 | `internal/adapters` | Tool arguments, bounded output parsing, execution audit, candidate normalization |
 | `internal/runner` | No-shell process execution, minimal environment, process groups and cancellation |
-| `internal/toolchain` | Managed binaries, private Semgrep venv, integrity checks, rollback, immutable per-run snapshots and templates |
+| `internal/toolchain` | Managed binaries, private Python tool venvs, integrity checks, rollback, immutable per-run snapshots and templates |
 | `internal/model` | Results, findings, endpoints, input surfaces, coverage issues |
-| `internal/store` | SQLite schema 2, scan state, normalized records and full result JSON |
+| `internal/store` | SQLite schema 3, scan state, normalized records and full result JSON |
 | `internal/report` | Terminal summary, three evidence Markdown files and `result.json` |
 | `internal/redact` | Generic credential/URL redaction and shell quoting |
 | `internal/webui` | Read-only HTML reader, escaped output, loopback listener |
@@ -48,8 +48,8 @@ checks never ran.
 Header values are cloned into runtime state and applied only to explicit target
 URL origins. The external-tool gateway uses that same fetcher, so credentials do
 not enter subprocess arguments/environment. The gateway handles HTTP and HTTPS
-with an ephemeral local CA. It forwards only allowed GET routes; tools that
-ignore proxy settings are outside its containment guarantees.
+with an ephemeral local CA. It forwards allowed GET routes and explicitly authorized bounded POST form
+actions; tools that ignore proxy settings are outside its containment guarantees.
 
 ## Discovery and verdicts
 
@@ -86,3 +86,17 @@ is not an atomic multi-file transaction. SQLite remains the persisted snapshot.
 An explicit `partial`/`cancelled` result carries useful evidence and gaps. Missing
 browser execution/full template corpus currently makes normal CLI runs partial.
 Timeouts and unavailable tools are reported rather than counted as clean scans.
+
+## Current workflow, evidence and recovery boundary
+
+See [the implementation guide](provenance-workflow-resume.md) for exact contracts.
+Workflow steps reuse the scoped HTTP boundary, with typed interpolation and no
+POST retry. Evidence indexing runs after sanitization; correlations never merge
+or promote verdicts. Endpoint uniqueness includes scan, local request context,
+method and URL. SQLite schema 3 migrates old rows transactionally.
+
+Per-batch snapshots persist sanitized pending GET tasks and visited crawl URLs.
+Resume restores scope into a new builtin-only run and never persists credentials
+for replay. Fair origin rotation preserves scheme/port separation. Sequential
+adapter phases share a bounded allowance and expose request counts. Optional
+static discovery cache is run-local, excludes verifiers and is invalidated by POST.

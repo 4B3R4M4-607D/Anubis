@@ -45,12 +45,17 @@ func reservedBudget(maxRequests int) int {
 }
 
 type response struct {
+	Cached    bool
 	Status    int
 	Header    http.Header
 	Body      []byte
 	Truncated bool
 }
 type fetcher struct {
+	cacheEnabled                   bool
+	cache                          map[string]cacheEntry
+	cacheBytes, cacheHits          int
+	cacheSequence                  uint64
 	slots                          chan struct{}
 	policy                         scope.Policy
 	client                         *http.Client
@@ -60,6 +65,10 @@ type fetcher struct {
 	requests, retries, maxRequests int
 	reserved                       int
 	stages                         map[string]int
+	toolPlan                       []string
+	activeTool                     string
+	toolLimit, phaseRequests       int
+	tools                          map[string]int
 	dynamicSecrets                 []string
 	cookies                        *SessionCookies
 	headers                        http.Header
@@ -123,7 +132,7 @@ func newFetcher(p scope.Policy, opts Options) *fetcher {
 			origins[o] = true
 		}
 	}
-	return &fetcher{slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reservedBudget(opts.MaxRequests), stages: map[string]int{}, cookies: opts.Cookies, headers: opts.Headers, headerOrigins: origins}
+	return &fetcher{cacheEnabled: opts.DiscoveryCache, cache: map[string]cacheEntry{}, slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reservedBudget(opts.MaxRequests), stages: map[string]int{}, tools: map[string]int{}, cookies: opts.Cookies, headers: opts.Headers, headerOrigins: origins}
 }
 
 func pause(ctx context.Context, d time.Duration) error {
@@ -162,6 +171,21 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (
 	if ok, reason := f.policy.Allows(raw); !ok {
 		return response{}, fmt.Errorf("scope blocked: %s", reason)
 	}
+	if ctx.Err() != nil {
+		return response{}, ctx.Err()
+	}
+	if spec.Method != "GET" {
+		f.mu.Lock()
+		f.cache = map[string]cacheEntry{}
+		f.cacheBytes = 0
+		f.mu.Unlock()
+	}
+	cacheable := f.cacheEnabled && cacheEligible(spec, stage)
+	if cacheable {
+		if value, ok := f.cacheGet(raw); ok {
+			return value, nil
+		}
+	}
 	if spec.TokenSourceURL != "" {
 		updated, err := f.withFreshToken(ctx, spec, stage)
 		if err != nil {
@@ -189,7 +213,7 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (
 			if stage != stageVerify {
 				limit -= f.reserved
 			}
-			if stage == stageTool && f.stages[stageTool] >= max(1, f.maxRequests/3) {
+			if stage == stageTool && (f.stages[stageTool] >= max(1, f.maxRequests/3) || len(f.toolPlan) > 0 && f.phaseRequests >= f.toolLimit) {
 				f.mu.Unlock()
 				return response{}, errReservedBudget
 			}
@@ -213,6 +237,10 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (
 			f.next = now.Add(f.interval)
 			f.requests++
 			f.stages[stage]++
+			if stage == stageTool {
+				f.phaseRequests++
+				f.tools[f.activeTool]++
+			}
 			if attempt > 0 {
 				f.retries++
 			}
@@ -275,7 +303,11 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (
 			f.mu.Unlock()
 			continue
 		}
-		return response{r.StatusCode, r.Header, body, truncated}, nil
+		value := response{Status: r.StatusCode, Header: r.Header, Body: body, Truncated: truncated}
+		if cacheable {
+			f.cachePut(raw, value)
+		}
+		return value, nil
 	}
 	return response{}, fmt.Errorf("retry exhausted")
 }

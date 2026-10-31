@@ -1,16 +1,11 @@
 # Developer handoff
 
-After implementation checkpoint `c322a2d`, local THORN/BLACK-RECON references
-were reviewed read-only. [reference-review.md](reference-review.md) records
-source locations, useful concepts, compatibility risks and adoption priorities.
-Do not mistake that review for an implementation/import of those projects.
-
-Latest continuation: [training-continuation.md](training-continuation.md) records
-the authenticated seven-service curriculum and exact POST-action support. The
-Semgrep module launcher bug is fixed and managed 1.183.0 executes successfully.
-Use the current progress/continuation entries over older absence-of-Semgrep notes.
-Source-map retrieval is now an observation; historical scan IDs keep their old
-classification and must not be counted as verified vulnerabilities.
+Current continuation (2026-11-01):
+[provenance/workflow/recovery](provenance-workflow-resume.md) documents the latest
+features, schema compatibility, measured runs and remaining acceptance work.
+[Reference review](reference-review.md) records read-only THORN/BLACK-RECON
+analysis; no reference source was copied or executed. Source maps are observations;
+historical verified counts must not be reused as current vulnerability metrics.
 
 Read this first, then [progress](progress.md), the latest session log
 [hermes](hermes.md), [plan](anubis-plan.md), [architecture](architecture.md), and
@@ -91,12 +86,18 @@ Do not reset databases, run `down -v`, prune images, or change other host servic
   transfer if a new developer needs them. Git alone does not include toolchains,
   Docker images, databases, session headers or private program material.
 - The managed test home is `anubis-data/managed-lab`. Katana/Nuclei/Dalfox were
-  imported from local binaries. Semgrep and the full Nuclei template corpus were
-  absent at the last managed run; consult current progress before assuming so.
+  imported from local binaries. Semgrep 1.183.0, sqlmap 1.10.11 and Interactsh
+  client 1.4.1 have managed installations. Inspect doctor and artifacts for the
+  actual tools/template snapshot in each data home.
 - Raw API tools must honor the gateway; it is not an OS egress sandbox. Avoid
   treating the registry as permission to run arbitrary binaries/templates.
 - Scan interruption persists partial results and stale-running recovery exists.
-  True queue/checkpoint resume is not implemented.
+  Sanitized GET frontier checkpoints now support `scan --resume-from ID` into a
+  new builtin-only scan. Re-supply sessions. No POST/workflow/tool-stage replay;
+  see the recovery guide for caps, redacted tasks and failure semantics.
+- SQLite schema is now 3; migration preserves endpoint method/context and IDs.
+  Old binaries supporting schema 2 reject this database. Back up private data
+  separately before exchanging binaries.
 - Private program exports under `lab/Yeswehack/` and operator input `lab/target`
   are excluded from Git. No live bug-bounty assessment is a default lab step.
 

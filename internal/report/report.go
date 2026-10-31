@@ -13,6 +13,35 @@ import (
 )
 
 func Summary(w io.Writer, r model.Result) {
+	if len(r.Evidence) > 0 {
+		fmt.Fprintf(w, "Evidence records: %d | Related groups: %d (grouping does not promote verdicts)\n", len(r.Evidence), len(r.Correlations))
+	}
+	if r.ResumeOf != "" {
+		fmt.Fprintf(w, "Read-only continuation of: %s\n", r.ResumeOf)
+	}
+	if len(r.Frontier) > 0 {
+		allowed := 0
+		for _, task := range r.Frontier {
+			if task.ResumeAllowed {
+				allowed++
+			}
+		}
+		fmt.Fprintf(w, "Pending GET frontier: %d | Resumable: %d\n", len(r.Frontier), allowed)
+	}
+	if len(r.Workflow) > 0 {
+		passed, failed := 0, 0
+		for _, step := range r.Workflow {
+			if step.Outcome == "passed" {
+				passed++
+			} else {
+				failed++
+			}
+		}
+		fmt.Fprintf(w, "Workflow steps: %d passed / %d failed\n", passed, failed)
+	}
+	if r.DiscoveryCacheHits > 0 {
+		fmt.Fprintf(w, "Static discovery cache hits: %d (verifier traffic is uncached)\n", r.DiscoveryCacheHits)
+	}
 	counts := map[string]int{}
 	severity := map[string]int{}
 	for _, f := range r.Findings {
@@ -31,6 +60,27 @@ func Summary(w io.Writer, r model.Result) {
 			parts = append(parts, fmt.Sprintf("%s=%d", stage, r.RequestsByStage[stage]))
 		}
 		fmt.Fprintf(w, "Requests by stage: %s (verify=0 means the built-in checks never ran)\n", strings.Join(parts, " "))
+	}
+	if len(r.RequestsByTool) > 0 {
+		keys := []string{}
+		for key := range r.RequestsByTool {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		parts := []string{}
+		for _, key := range keys {
+			parts = append(parts, fmt.Sprintf("%s=%d", key, r.RequestsByTool[key]))
+		}
+		fmt.Fprintf(w, "Requests by tool: %s\n", strings.Join(parts, " "))
+	}
+	repeated := 0
+	for _, issue := range r.Issues {
+		if issue.Count > 1 {
+			repeated += issue.Count - 1
+		}
+	}
+	if repeated > 0 {
+		fmt.Fprintf(w, "Repeated issues summarized: %d\n", repeated)
 	}
 	fmt.Fprintf(w, "Verified: %d | Potential: %d | Observations: %d | Issues/skips: %d\n", counts["verified"], counts["potential"], counts["observation"], len(r.Issues))
 	fmt.Fprintf(w, "Critical: %d | High: %d | Medium: %d | Low: %d | Info: %d\n", severity["critical"], severity["high"], severity["medium"], severity["low"], severity["info"])

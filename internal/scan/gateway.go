@@ -94,8 +94,16 @@ func (g *Gateway) Issues() []model.Issue {
 func (g *Gateway) issue(raw, reason string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if strings.Contains(reason, "budget") {
+		for i := range g.issues {
+			if g.issues[i].Reason == reason {
+				g.issues[i].Count++
+				return
+			}
+		}
+	}
 	if len(g.issues) < 1000 {
-		g.issues = append(g.issues, model.Issue{Stage: "gateway", URL: g.engine.Scrub(redact.URL(raw)), Reason: g.engine.Scrub(reason)})
+		g.issues = append(g.issues, model.Issue{Count: 1, Stage: "gateway", URL: g.engine.Scrub(redact.URL(raw)), Reason: g.engine.Scrub(reason)})
 	}
 }
 

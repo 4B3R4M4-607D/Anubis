@@ -1,120 +1,73 @@
 # Current progress
 
-Reference review after implementation checkpoint `c322a2d`:
-[reference-review.md](reference-review.md) evaluates THORN and BLACK-RECON source
-concepts for evidence provenance, scheduling, workflow and resume. Reference
-projects were read only; no code was copied or executed.
+Updated 2026-11-01. Status: experimental alpha; release validation incomplete.
+Current behavior and measured evidence are detailed in
+[provenance/workflow/recovery](provenance-workflow-resume.md) and
+[training continuation](training-continuation.md). Historical logs describe their
+own source versions and must not override this board.
 
-Selected request token refresh is now implemented with `token_source_url` and
-`token_field` on RequestSpec. Fresh preflight is repeated for each GET/POST
-baseline/probe, under the same origin/scope/session/budget. A one-use-token fixture
-checks sequencing and runtime redaction; DVWA impossible request-file run
-`7611bd96ea2b403369add6b6` exercised it (81 requests, zero reflection candidates).
-This is neither session-cookie renewal nor a general CSRF state-change verifier.
+## Implemented
 
-Verifier continuation: sqlmap 1.10.11 and Interactsh client v1.4.1 install through
-the managed toolchain. `--sqlmap-target` / `--sqlmap-parameter` provide opt-in
-detection-only GET verification; managed DVWA returned tool SQLi evidence.
-`oast listen --server HOST` collects provider callbacks without inbound laptop
-ports; only unavailable-provider behavior has been exercised, not real callback
-correlation/SSRF verification. See `training-continuation.md` and README.
+- Local deterministic Go CLI, SQLite schema 3, Markdown/JSON evidence and read-only
+  localhost reader. Runtime has no LLM dependency.
+- Scope/OOS, DNS pinning, exact-origin sessions, rate/concurrency limits, bounded
+  retries and total request budget with verifier reserve and per-stage/tool counts.
+- Manual headers and Netscape cookies, runtime secret redaction, scoped HTTP/HTTPS
+  tool gateway. Login and session-cookie renewal remain operator responsibilities.
+- HTML/forms/static JS discovery, opt-in robots/sitemaps, explicit GET/POST request
+  files and exact POST form-action authorization. Sensitive forms stay manual.
+- Fresh form nonce preflight for selected requests; typed sequential workflows
+  with assertions, bounded extraction and encoded interpolation. Failed workflows
+  stop; POST is not automatically retried.
+- Managed Katana/Nuclei/Dalfox/Semgrep/sqlmap/Interactsh toolchain paths. Semgrep
+  launcher repaired; managed Semgrep 1.183.0 executes. Detection-only GET sqlmap
+  is opt-in. Tool presence and template versions vary by data home: inspect doctor.
+- Evidence IDs and method/context-aware correlation without automatic promotion;
+  fair origin queue, adapter quotas, repeated-issue summaries.
+- Sanitized per-batch GET frontier checkpoints and builtin-only continuation into
+  a new scan; optional per-run static discovery cache. Schema 2 to 3 migration
+  preserves endpoint records and method/context separation.
+- Disclosure signature/control/confirmation checks; static JS credential
+  observations; access/login/database failure coverage gates. Source maps are
+  observations, not verified vulnerabilities.
+- Outbound OAST listener with explicit provider selection and private payload/event
+  artifacts. Real callback correlation has not been validated.
 
-Current continuation adds explicit POST RequestSpec/replay, bounded form-body
-reflection probes, exact-action POST form opt-in, corresponding gateway forwarding,
-stronger disclosure controls, tool quota, candidate-driven Dalfox, and a repaired
-Semgrep launcher (1.183.0 installed and managed scan exercised). Cookie import now
-accepts Mozilla session expiry and loopback domains. `scripts/train-seven.py`
-logs into DVWA/bWAPP/Node/WebGoat/WebWolf outside the engine and checks artifacts
-for session leakage. It also exercises the scoped VulnerableApp sitemap, including
-its misleading content type. See `training-continuation.md` for results and limits.
+## Current verification
 
-Latest implementation: [execution-20261031.md](execution-20261031.md) records
-Netscape cookie import, robots/sitemap discovery, counter fixes, and a measured
-seven-service baseline. The remainder of the post-Hermes plan is still pending.
+Build, vet and race tests pass. Labelled corpus: 48/48; verified TP/FP/FN/TN
+11/0/0/23, reflection 5/0/0/4, coverage gates 2/0/0/3. These are corpus metrics,
+not real-world accuracy estimates.
 
-Post-Hermes review: [review-next-plan.md](review-next-plan.md) records code-level
-issues and the next milestones for Netscape cookies, form/POST request handling,
-robots/sitemap, tool-backed evidence, optional browser, OAST and tool dependencies.
-These are planned changes; existing CLI behavior is unchanged by the review.
+Seven-service curriculum exercised six applications plus the WebWolf companion,
+including manually acquired fixture sessions and leakage checks. All runs remain
+partial. DVWA low reflection positive and impossible escaped negative controls
+were exercised; impossible also passed a two-step nonce workflow. Managed sqlmap
+and Dalfox produced additional potential evidence. Dalfox exhausted its allowance:
+process completion does not mean complete coverage. Browser execution is manual.
 
-Updated: 2026-10-31 (session 2). Status: **experimental alpha; V0 incomplete**.
-This is the current task board; [implementation status](implementation-status.md)
-contains milestone history. [Handoff](handoff.md) explains how to resume work.
-The latest session log, measured numbers and lab evidence are in
-[hermes](hermes.md).
+Private evidence paths, scan IDs and limits:
+[latest checkpoint measurements](provenance-workflow-resume.md#measured-validation).
+GET continuation and a dedicated kill/restart fixture passed. Existing managed
+SQLite migration preserved 7 scans and 77 endpoints. No lab reset or external
+bug-bounty assessment was needed for this checkpoint.
 
-## Completed and evidenced
+## Next work and acceptance gates
 
-- Go CLI, SQLite schema 2, read-only local report reader and MD/JSON export.
-- Scope/OOS, guarded DNS dialing, global rate/concurrency/request budgets,
-  bounded retries and cancellation with partial-result persistence.
-- **Budget classes**: crawl/tool traffic cannot spend the reserved verifier tail;
-  `requests_by_stage` (crawl/verify/tool) is persisted and printed, so
-  `verify=0` is visible instead of implying a clean scan.
-- Managed binary import/install/update, per-scan executable snapshots,
-  template snapshot/import, private Semgrep installer (live install pending).
-- HTML/form/static JS discovery; GET-only policy with skipped input inventory.
-- Manual session headers via `-H`/file, exact-origin forwarding, HTTP/HTTPS tool
-  gateway and known credential redaction across evidence/audit/storage.
-- Git HEAD/config, `.env`, `.DS_Store` and JavaScript source-map disclosure
-  verifiers (signature + soft-404 control + confirmation), bounded per origin and
-  per scoped directory; bodies are never echoed into evidence.
-- Static JavaScript credential observations (AWS/Google/Stripe/Slack/private key)
-  with masked evidence and leak canaries in the corpus.
-- HTTP-200 login-form and DB-error bodies recorded as access/availability gaps,
-  never as findings; a non-2xx seed is recorded as a coverage gap.
-- Nuclei/Dalfox/Semgrep adapters implemented.
-- **48** labelled synthetic cases with positive and patched/decoy controls,
-  coverage matrix, forbidden-finding checks, canary leak checks and per-failure
-  reasons; benchmark 48/48 with Verified TP=12 FP=0 FN=0 TN=22.
-- Six Docker apps plus WebWolf reachable; bounded builtin-only baselines captured
-  for DVWA, Juice Shop, bWAPP, VulnNodeApp and VulnerableApp (see
-  [hermes](hermes.md) for scan IDs and request splits).
+1. Broaden labelled workflow/extractor/form controls and module-by-module lab
+   coverage. Validate security effects separately from HTTP workflow assertions.
+2. Exercise real outbound OAST events with an operator-selected provider and add
+   request correlation before claiming SSRF verification.
+3. Prove browser proxy containment and execution controls before enabling automatic
+   browser XSS verification. Potential findings stay potential in the meantime.
+4. Measure fresh-host installation, libc/Python compatibility and resource use for
+   release packaging. Managed install success here is not portability evidence.
+5. Design complete stage-artifact fingerprints if tool-stage resume is needed.
+   Current resume is GET frontier continuation, not a full scan restart engine.
 
-## In progress: breadth of real lab assessment
-
-1. Reproducible bounded baselines across all six Docker apps, including a run
-   with an operator-supplied session (login validity stays outside the engine).
-2. Distinguish access/discovery/method gaps from detector false negatives in each
-   baseline; file the material gap as a regression case before fixing it.
-3. Investigate SPA discovery for VulnerableApp and WebGoat (JS-driven routes,
-   `sitemap.xml`, `scanner/dast` JSON) without executing unsafe flows.
-4. Save measured results and a source checkpoint for the next developer.
-
-## Next priorities
-
-- Finish live managed Semgrep installation and a controlled positive/negative JS
-  integration; exercise template and adapter version compatibility.
-- Report per-stage request spend for tool gateway traffic (Nuclei/Dalfox) in the
-  CLI summary, not only in `result.json`.
-- Investigate Dalfox behavior with realistic low-RPS time/request budgets. The
-  previous 90-second managed DVWA run cancelled; no completed Dalfox coverage claim.
-- Add browser-based XSS verification and independent context controls before any
-  verified-XSS label.
-- Extend disclosure probes carefully (dotenv variants with quotes/comments,
-  source maps with `file` only) and add POST-capable bounded probes with explicit
-  operator consent.
-- Expand detector families only with labelled positive and patched controls.
-- Resource measurements, release portability, true scan resume and packaging.
-
-## Known limits
-
-No automatic login/session refresh, multi-role/BAC/business-logic automation,
-browser execution, full-repository SAST, SSRF/OAST or strong SQLi verifier yet.
-POST/PUT/DELETE probes are not scheduled. File probes target the served directory
-and the origin root only when the operator's path scope allows it; a scoped
-subdirectory leaves root-level files unassessed and that gap is recorded.
-Installed tools and templates vary by data home; `doctor` and execution artifacts
-are the source of truth. The gateway is not a kernel sandbox. Full
-release-readiness/real-world FN rates are unmeasured.
-
-## Latest validation
-
-`make build`, `go vet ./...`, `go test -race ./...` passed. Labelled benchmark:
-48 passed / 0 failed (Verified TP=12 FP=0 FN=0 TN=22; reflection TP=5 FP=0 FN=0
-TN=4; coverage gates TP=2 FP=0 FN=0 TN=3). Six Docker HTTP entrypoints + WebWolf
-returned 200. Builtin-only lab scans recorded the DVWA/bWAPP login gaps, Juice
-Shop JS sinks, two verified source-map findings on VulnNodeApp (confirmed
-manually: 200 + JSON `mappings`/`sources`, control 404) and the path-scope gap on
-VulnerableApp. Session details and evidence paths belong in [hermes](hermes.md);
-source commit IDs belong in [checkpoints](checkpoints.md).
+No automatic login, session-cookie renewal, multi-role BAC/business logic,
+full-repository SAST or general CSRF effect verifier. JSON/multipart workflow body
+interpolation is unsupported. Tool gateway is not an OS egress sandbox. Training
+has not exhausted every lesson in the deployed apps. Read [handoff](handoff.md)
+before continuing; update this board and create a local source checkpoint after
+validated changes. Do not publish private evidence or push without a request.

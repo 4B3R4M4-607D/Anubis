@@ -21,6 +21,14 @@ import (
 )
 
 type Options struct {
+	ResumeCursor                                   string
+	ResumeIncomplete                               bool
+	DiscoveryCache                                 bool
+	ResumeFrom                                     string
+	ResumeTasks                                    []model.PendingRequest
+	Visited                                        []string
+	Checkpoint                                     func(model.Result) error
+	Workflows                                      []WorkflowSpec
 	PostForms                                      []string
 	Requests                                       []RequestSpec
 	Robots, Sitemap                                bool
@@ -36,18 +44,21 @@ type Options struct {
 }
 
 type Engine struct {
-	options        Options
-	policy         scope.Policy
-	http           *fetcher
-	result         model.Result
-	seenFindings   map[string]bool
-	JavaScript     map[string][]byte
-	jsBytes        int
-	scriptBases    map[string]map[string]bool
-	seenSurfaces   map[string]bool
-	exposed        map[string]bool
-	surfaceLimited bool
-	secrets        []string
+	options         Options
+	policy          scope.Policy
+	http            *fetcher
+	result          model.Result
+	seenFindings    map[string]bool
+	JavaScript      map[string][]byte
+	jsBytes         int
+	scriptBases     map[string]map[string]bool
+	seenSurfaces    map[string]bool
+	exposed         map[string]bool
+	pendingFailed   []page
+	frontierWarned  bool
+	requestSequence int
+	surfaceLimited  bool
+	secrets         []string
 }
 type page struct {
 	url, source string
@@ -59,6 +70,24 @@ var gitHEAD = regexp.MustCompile(`^(ref: refs/heads/[A-Za-z0-9._/-]+|[a-f0-9]{40
 func New(opts Options) (*Engine, error) {
 	if opts.Threads < 1 || opts.Threads > 128 || opts.Rate < 1 || opts.Rate > 1000 || opts.MaxPages < 1 || opts.MaxDepth < 0 || opts.MaxRequests < 1 {
 		return nil, fmt.Errorf("threads must be 1..128, rate 1..1000; page/request budgets must be positive and depth non-negative")
+	}
+	if len(opts.Workflows) > 10 {
+		return nil, fmt.Errorf("workflow limit is 10")
+	}
+	for _, w := range opts.Workflows {
+		if len(w.Steps) == 0 || len(w.Steps) > 50 || len(w.Variables) > 100 {
+			return nil, fmt.Errorf("workflow limits exceeded")
+		}
+		for _, value := range w.Variables {
+			if len(value) > 4096 {
+				return nil, fmt.Errorf("workflow variable exceeds 4096 bytes")
+			}
+		}
+		for _, step := range w.Steps {
+			if step.ExpectedStatus < 100 || step.ExpectedStatus > 599 {
+				return nil, fmt.Errorf("workflow expected_status is required")
+			}
+		}
 	}
 	p, e := scope.New(opts.Include, opts.Exclude)
 	if e != nil {
@@ -125,7 +154,15 @@ func (e *Engine) DiscoveryCompleted(root string) {
 	e.options.Discovered[root] = true
 }
 func (e *Engine) issue(stage, raw, reason string) {
-	e.result.Issues = append(e.result.Issues, model.Issue{Stage: stage, URL: e.Scrub(redact.URL(raw)), Reason: e.Scrub(reason)})
+	if stage == "budget" {
+		for i := range e.result.Issues {
+			if e.result.Issues[i].Stage == stage && e.result.Issues[i].Reason == e.Scrub(reason) {
+				e.result.Issues[i].Count++
+				return
+			}
+		}
+	}
+	e.result.Issues = append(e.result.Issues, model.Issue{Count: 1, Stage: stage, URL: e.Scrub(redact.URL(raw)), Reason: e.Scrub(reason)})
 }
 
 // fetchIssue separates a budget limitation from a network/scope failure. Budget
@@ -139,6 +176,9 @@ func (e *Engine) fetchIssue(stage, raw string, err error) {
 	e.issue(stage, raw, err.Error())
 }
 func (e *Engine) add(status, severity, title, raw, param, evidence string) {
+	e.addContext("scan", status, severity, title, raw, param, evidence)
+}
+func (e *Engine) addContext(contextID, status, severity, title, raw, param, evidence string) {
 	u, _ := url.Parse(raw)
 	keyURL := raw
 	if u != nil {
@@ -149,19 +189,27 @@ func (e *Engine) add(status, severity, title, raw, param, evidence string) {
 		u.RawQuery = q.Encode()
 		keyURL = u.String()
 	}
-	sum := sha256.Sum256([]byte(title + "|" + keyURL + "|" + param))
+	sum := sha256.Sum256([]byte(contextID + "|" + title + "|" + keyURL + "|" + param))
 	id := hex.EncodeToString(sum[:16])
 	if e.seenFindings[id] {
 		return
 	}
 	e.seenFindings[id] = true
-	e.result.Findings = append(e.result.Findings, model.Finding{ID: id, Status: status, Severity: severity, Title: e.Scrub(title), URL: e.Scrub(redact.URL(raw)), Parameter: e.Scrub(param), Tool: "anubis-builtin/0.2", Evidence: e.Scrub(evidence), PoC: e.CurlPoC(raw)})
+	e.result.Findings = append(e.result.Findings, model.Finding{ContextID: contextID, ID: id, Status: status, Severity: severity, Title: e.Scrub(title), URL: e.Scrub(redact.URL(raw)), Parameter: e.Scrub(param), Tool: "anubis-builtin/0.2", Evidence: e.Scrub(evidence), PoC: e.CurlPoC(raw)})
 }
 
 func (e *Engine) Run(ctx context.Context) model.Result {
+	if e.options.ResumeIncomplete {
+		e.issue("coverage", "", "parent frontier was capped or contained redacted URLs; continuation is not full recovery")
+	}
+	e.runWorkflows(ctx)
 	e.runRequests(ctx)
+	e.result.CrawlCursor = e.options.ResumeCursor
 	queue := []page{}
 	seen := map[string]bool{}
+	for _, raw := range e.options.Visited {
+		seen[raw] = true
+	}
 	push := func(raw, source string, depth int) {
 		u, err := url.Parse(raw)
 		if err != nil {
@@ -188,41 +236,49 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	if e.options.Robots || e.options.Sitemap {
 		e.discoverMetadata(ctx, push)
 	}
-	for _, r := range e.policy.Include {
-		if r.Scheme != "" {
-			u := url.URL{Scheme: r.Scheme, Host: r.Host, Path: r.Path}
-			if r.Port != "443" && r.Scheme == "https" || r.Port != "80" && r.Scheme == "http" {
-				u.Host = r.Host + ":" + r.Port
-			}
-			if strings.Contains(r.Host, ":") {
-				u.Host = "[" + r.Host + "]"
+	if e.options.ResumeFrom == "" {
+		for _, r := range e.policy.Include {
+			if r.Scheme != "" {
+				u := url.URL{Scheme: r.Scheme, Host: r.Host, Path: r.Path}
 				if r.Port != "443" && r.Scheme == "https" || r.Port != "80" && r.Scheme == "http" {
-					u.Host += ":" + r.Port
+					u.Host = r.Host + ":" + r.Port
 				}
+				if strings.Contains(r.Host, ":") {
+					u.Host = "[" + r.Host + "]"
+					if r.Port != "443" && r.Scheme == "https" || r.Port != "80" && r.Scheme == "http" {
+						u.Host += ":" + r.Port
+					}
+				}
+				push(u.String(), "seed", 0)
+			} else {
+				h := r.Host
+				if strings.Contains(h, ":") {
+					h = "[" + h + "]"
+				}
+				push("https://"+h, "seed", 0)
+				push("http://"+h, "seed", 0)
 			}
-			push(u.String(), "seed", 0)
-		} else {
-			h := r.Host
-			if strings.Contains(h, ":") {
-				h = "[" + h + "]"
+			if r.Wildcard && !e.options.Discovered[r.Host] {
+				e.issue("discovery", r.Host, "wildcard root seeded; subdomain discovery requires the managed Subfinder adapter")
 			}
-			push("https://"+h, "seed", 0)
-			push("http://"+h, "seed", 0)
 		}
-		if r.Wildcard && !e.options.Discovered[r.Host] {
-			e.issue("discovery", r.Host, "wildcard root seeded; subdomain discovery requires the managed Subfinder adapter")
+	}
+	for _, task := range e.options.ResumeTasks {
+		if task.ResumeAllowed {
+			push(task.URL, "resume:"+task.Source, task.Depth)
 		}
 	}
 	for _, seed := range e.options.Seeds {
 		push(seed, "external-discovery", 0)
 	}
+	e.checkpoint(queue)
 	tested := 0
 	// crawlBudget stops queueing new pages once only the verifier reserve remains.
 	crawlBudget := false
 	for len(queue) > 0 && ctx.Err() == nil && !crawlBudget && tested < e.options.MaxPages {
 		n := min(len(queue), e.options.Threads, e.options.MaxPages-tested)
-		batch := queue[:n]
-		queue = queue[n:]
+		var batch []page
+		batch, queue, e.result.CrawlCursor = takeFairBatch(queue, n, e.result.CrawlCursor)
 		type outcome struct {
 			p   page
 			r   response
@@ -245,6 +301,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				e.options.Progress(e.Scrub(redact.URL(o.p.url)))
 			}
 			if o.err != nil {
+				e.pendingFailed = append(e.pendingFailed, o.p)
 				if errors.Is(o.err, errReservedBudget) || errors.Is(o.err, errBudgetExhausted) {
 					if !crawlBudget {
 						crawlBudget = true
@@ -255,7 +312,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				e.fetchIssue("fetch", o.p.url, o.err)
 				continue
 			}
-			e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{URL: redact.URL(o.p.url), StatusCode: o.r.Status, ContentType: o.r.Header.Get("Content-Type"), Source: o.p.source})
+			e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{URL: redact.URL(o.p.url), Cached: o.r.Cached, StatusCode: o.r.Status, ContentType: o.r.Header.Get("Content-Type"), Source: o.p.source})
 			if o.r.Truncated {
 				e.issue("coverage", o.p.url, "body truncated at 2 MiB")
 			}
@@ -374,7 +431,9 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 			}
 			e.parameters(ctx, o.p.url, o.r)
 		}
+		e.checkpoint(queue)
 	}
+	e.captureFrontier(queue)
 	if len(queue) > 0 {
 		e.issue("coverage", "", fmt.Sprintf("%d queued URLs not fetched: page budget or cancellation", len(queue)))
 	}
@@ -394,6 +453,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	}
 	e.result.Requests, e.result.Retries = e.HTTPStats()
 	e.result.RequestsByStage = e.StageStats()
+	e.result.DiscoveryCacheHits = e.CacheHits()
 	if len(e.options.Headers) > 0 || e.options.Cookies != nil {
 		if e.options.Cookies != nil {
 			e.result.RequestHeaders = append(e.result.RequestHeaders, "Cookie")

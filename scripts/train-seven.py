@@ -75,6 +75,9 @@ def main():
                 requests=temp/'requests.json'
                 requests.write_text(json.dumps([{'url':base+seed,'method':'GET','token_source_url':base+'/vulnerabilities/xss_r/','token_field':'user_token'}]))
                 command+=['--request-file',str(requests)]
+                workflow=temp/'workflow.json'
+                workflow.write_text(json.dumps([{'name':'nonce-sequence','steps':[{'request':{'url':base+'/vulnerabilities/xss_r/','method':'GET'},'expected_status':200,'extract':{'nonce':'input:user_token'}},{'request':{'url':base+'/vulnerabilities/xss_r/?name=workflow-proof&user_token={{nonce}}','method':'GET'},'expected_status':200,'contains':'Hello workflow-proof'}]}]))
+                command+=['--workflow-file',str(workflow)]
             if login=='node':
                 requests=temp/'requests.json'
                 requests.write_text(json.dumps([{'url':base+'/blind-sqli','method':'POST','headers':{'Content-Type':['application/x-www-form-urlencoded']},'body':'username=labuser'}]))
@@ -102,6 +105,9 @@ def main():
                 if row['security_level']=='impossible':row['control_verdict']='fresh-token request-file verification executed; ordinary crawling remains token-unaware'
                 if row['security_level']=='impossible':assert row['reflection_candidates']==0,'encoded negative control produced reflection candidate'
                 else:assert row['reflection_candidates']>0,'DVWA reflection positive control missed'
+            row['evidence_records']=len(result.get('evidence_records',[]))
+            row['workflow_steps']=result.get('workflow_steps',[])
+            if row['workflow_steps']:assert all(s['outcome']=='passed' for s in row['workflow_steps']),'workflow assertion failed'
             summary.append(row);print(json.dumps(row),flush=True)
             (home/'summary.json').write_text(json.dumps(summary,indent=2))
     print('Evidence:',home/'summary.json',flush=True)

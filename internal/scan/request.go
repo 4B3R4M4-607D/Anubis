@@ -57,6 +57,8 @@ func validateRequest(s RequestSpec) error {
 func (e *Engine) runRequests(ctx context.Context) { e.runRequestSpecs(ctx, e.options.Requests) }
 func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 	for _, spec := range specs {
+		e.requestSequence++
+		contextID := fmt.Sprintf("request:%d", e.requestSequence)
 		if err := validateRequest(spec); err != nil {
 			e.issue("request", spec.URL, err.Error())
 			continue
@@ -66,7 +68,7 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			e.fetchIssue("request", spec.URL, err)
 			continue
 		}
-		e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{URL: redact.URL(spec.URL), StatusCode: r.Status, ContentType: r.Header.Get("Content-Type"), Source: "request-file"})
+		e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{Method: spec.Method, ContextID: contextID, URL: redact.URL(spec.URL), StatusCode: r.Status, ContentType: r.Header.Get("Content-Type"), Source: "request-file"})
 		if r.Status == 401 || r.Status == 403 {
 			e.issue("access", spec.URL, "explicit request denied")
 			continue
@@ -119,11 +121,12 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			if spec.Method == "GET" {
 				title = "Unescaped HTML input reflection"
 			}
-			e.add("potential", "medium", title, test.URL, key, "Unique form-body marker reflected in HTML; execution and exploitability require operator verification.")
+			e.addContext(contextID, "potential", "medium", title, test.URL, key, "Unique form-body marker reflected in HTML; execution and exploitability require operator verification.")
 			if len(e.result.Findings) == before {
 				continue
 			}
 			f := &e.result.Findings[len(e.result.Findings)-1]
+			f.Method = spec.Method
 			if spec.Method == "GET" {
 				f.PoC = e.CurlPoC(test.URL)
 				continue

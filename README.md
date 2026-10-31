@@ -1,8 +1,9 @@
 # Anubis
 
-Latest engineering review and proposed milestones after Hermes:
-[Review and next plan](docs/review-next-plan.md). Proposed flags there are not
-implemented until their milestones and acceptance tests are complete.
+Current implementation and next acceptance work:
+[Progress](docs/progress.md), [workflows, evidence and recovery](docs/provenance-workflow-resume.md).
+The earlier [post-Hermes review](docs/review-next-plan.md) is historical planning;
+use current CLI help and progress for feature availability.
 
 Local, deterministic security assessment orchestration for authorized web targets.
 
@@ -19,6 +20,7 @@ by an operator are independent of the zero-AI-token design.
 | --- | --- |
 | [Approved design](docs/anubis-plan.md) | Product decisions and intended V0 scope |
 | [Architecture](docs/architecture.md) | Code map, request boundaries, verdicts and persistence |
+| [Workflow and recovery guide](docs/provenance-workflow-resume.md) | Workflow JSON, evidence IDs, GET resume, cache and measured validation |
 | [Current progress](docs/progress.md) | Completed work, active batch, known gaps and next tasks |
 | [Developer handoff](docs/handoff.md) | Setup, lab access, constraints and continuation instructions |
 | [Checkpoints](docs/checkpoints.md) | Source checkpoints, evidence references and verification workflow |
@@ -298,7 +300,8 @@ no LLM/API token is required. Browser execution is not implemented. Existing
 authenticated sessions are supported through the headers above.
 
 External HTTP scanners receive an ephemeral HTTP/HTTPS proxy that applies scope,
-GET-only/side-effect policy, concurrency, RPS and request budgets. A private CA is
+GET-by-default routing with explicitly authorized POST form actions, side-effect
+checks, concurrency, RPS and request budgets. A private CA is
 used for TLS interception and removed afterwards. This proxy is not an OS sandbox:
 approved tools must honor the proxy. Network-dependent integration validation is
 ongoing against six deployed local Docker applications; see the handoff for URLs.
@@ -336,3 +339,21 @@ Use the [checkpoint workflow](docs/checkpoints.md) after meaningful validated
 changes. Update progress/handoff together with code, recording commands, observed
 results, limitations and next steps. A development checkpoint does not implement
 scan resume. No remote or automatic publication is configured by this workflow.
+
+## Workflows, recovery and discovery cache
+
+`scan --workflow-file /private/workflows.json` runs explicitly selected GET/POST
+steps with status/text assertions and bounded HTML-input/JSON extraction. Values
+can feed later query, header and URL-encoded form values; origin/path stay literal.
+A failed step stops that workflow. Cookie acquisition/renewal remains manual.
+
+`scan --resume-from SCAN_ID` continues the saved pending GET frontier as a new
+builtin-only scan, restoring scope and requiring session inputs again. It does
+not replay workflows, explicit request files, POSTs or external tools. Redacted
+URLs cannot auto-resume; frontier omissions are reported. SQLite upgrades to
+schema 3; older schema-2 binaries reject that database.
+
+`scan --discovery-cache` enables a bounded, per-run cache for eligible static
+JS/CSS discovery only. Verifier responses are never cached. Evidence correlations
+link related findings without promoting verdicts. See the
+[guide](docs/provenance-workflow-resume.md) for examples, limits and test evidence.

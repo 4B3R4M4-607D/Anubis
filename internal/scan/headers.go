@@ -88,7 +88,8 @@ func (e *Engine) CurlPoC(raw string) string {
 }
 
 // Scrub removes configured values, token/cookie components and common encodings
-// before generic redaction. It is immutable and safe for concurrent gateway use.
+// before generic redaction. Configured values are immutable; runtime values are
+// copied under the fetcher lock for concurrent gateway use.
 func (e *Engine) Scrub(s string) string {
 	e.http.mu.Lock()
 	dynamic := append([]string(nil), e.http.dynamicSecrets...)

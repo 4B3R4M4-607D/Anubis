@@ -78,6 +78,10 @@ mengganti desain Anubis. Anubis tetap runtime zero-token dan operator-assisted.
 5. Cache discovery yang sadar konteks setelah tes isolasi tersedia. Tidak
    memakai response cache untuk menyatakan repeated verification berhasil.
 
-Semua di atas masih rencana adopsi konseptual, bukan fitur yang sudah digabung
-oleh review ini. Jalankan corpus dan curriculum tujuh layanan setelah tiap
-perubahan; hasil akses terblokir/unsupported tetap bukan false negative detector.
+Review ini sendiri tidak menggabungkan fitur. Continuation 2026-11-01 sudah
+mengimplementasikan evidence/correlation IDs, fair scheduling/quota, typed workflow,
+GET frontier recovery dan cache discovery terbatas. Lihat
+[implementasi dan bukti](provenance-workflow-resume.md). Kontraknya lebih sempit:
+belum ada contradiction resolution, provenance HTTP lengkap, session renewal atau
+resume artifact tool dengan fingerprint lengkap. Tidak ada source referensi yang
+disalin/dijalankan. Akses terblokir/unsupported tetap bukan false negative detector.

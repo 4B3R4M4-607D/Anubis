@@ -3,18 +3,25 @@ package model
 import "time"
 
 type Finding struct {
-	ID        string `json:"id"`
-	Status    string `json:"status"`
-	Severity  string `json:"severity"`
-	Title     string `json:"title"`
-	URL       string `json:"url"`
-	Parameter string `json:"parameter,omitempty"`
-	Tool      string `json:"tool"`
-	Evidence  string `json:"evidence"`
-	PoC       string `json:"poc"`
+	ContextID     string `json:"context_id,omitempty"`
+	Method        string `json:"method,omitempty"`
+	EvidenceID    string `json:"evidence_id,omitempty"`
+	CorrelationID string `json:"correlation_id,omitempty"`
+	ID            string `json:"id"`
+	Status        string `json:"status"`
+	Severity      string `json:"severity"`
+	Title         string `json:"title"`
+	URL           string `json:"url"`
+	Parameter     string `json:"parameter,omitempty"`
+	Tool          string `json:"tool"`
+	Evidence      string `json:"evidence"`
+	PoC           string `json:"poc"`
 }
 
 type Endpoint struct {
+	Cached      bool   `json:"cached,omitempty"`
+	Method      string `json:"method,omitempty"`
+	ContextID   string `json:"context_id,omitempty"`
 	URL         string `json:"url"`
 	StatusCode  int    `json:"status_code"`
 	ContentType string `json:"content_type"`
@@ -22,6 +29,7 @@ type Endpoint struct {
 }
 
 type Issue struct {
+	Count  int    `json:"count,omitempty"`
 	Stage  string `json:"stage"`
 	URL    string `json:"url,omitempty"`
 	Reason string `json:"reason"`
@@ -38,15 +46,27 @@ type Surface struct {
 }
 
 type Result struct {
-	ID       string        `json:"id"`
-	Status   string        `json:"status"`
-	Started  time.Time     `json:"started"`
-	Duration time.Duration `json:"duration_ns"`
-	Requests int           `json:"requests"`
-	Retries  int           `json:"retries"`
+	EvidenceVersion    int              `json:"evidence_version,omitempty"`
+	CrawlCursor        string           `json:"crawl_origin_cursor,omitempty"`
+	FrontierLimited    bool             `json:"frontier_limited,omitempty"`
+	DiscoveryCacheHits int              `json:"discovery_cache_hits,omitempty"`
+	FrontierVersion    int              `json:"frontier_version,omitempty"`
+	ResumeOf           string           `json:"resume_of,omitempty"`
+	Frontier           []PendingRequest `json:"frontier,omitempty"`
+	Visited            []string         `json:"visited_get_urls,omitempty"`
+	Workflow           []WorkflowRecord `json:"workflow_steps,omitempty"`
+	Evidence           []EvidenceRecord `json:"evidence_records,omitempty"`
+	Correlations       []Correlation    `json:"correlations,omitempty"`
+	ID                 string           `json:"id"`
+	Status             string           `json:"status"`
+	Started            time.Time        `json:"started"`
+	Duration           time.Duration    `json:"duration_ns"`
+	Requests           int              `json:"requests"`
+	Retries            int              `json:"retries"`
 	// RequestsByStage splits the request budget into crawl, tool-gateway and
 	// built-in verification traffic. Verification traffic is reserved, so a zero
 	// verify count means the deterministic checks were never exercised.
+	RequestsByTool  map[string]int    `json:"requests_by_tool,omitempty"`
 	RequestsByStage map[string]int    `json:"requests_by_stage,omitempty"`
 	Endpoints       []Endpoint        `json:"endpoints"`
 	Surfaces        []Surface         `json:"surfaces,omitempty"`
@@ -55,4 +75,38 @@ type Result struct {
 	Toolchain       map[string]string `json:"toolchain"`
 	RequestHeaders  []string          `json:"request_headers,omitempty"` // Names only.
 	HeaderOrigins   []string          `json:"header_origins,omitempty"`
+}
+
+type PendingRequest struct {
+	URL           string `json:"url"`
+	Source        string `json:"source"`
+	Depth         int    `json:"depth"`
+	ResumeAllowed bool   `json:"resume_allowed"`
+}
+
+type WorkflowRecord struct {
+	ContextID string `json:"context_id"`
+	Workflow  int    `json:"workflow_index"`
+	Step      int    `json:"step_index"`
+	Method    string `json:"method,omitempty"`
+	Status    int    `json:"status,omitempty"`
+	Outcome   string `json:"outcome"`
+}
+
+// Evidence records refer to the individual finding; grouping never promotes a
+// verdict or asserts that tools made independent observations.
+type EvidenceRecord struct {
+	ID            string    `json:"id"`
+	FindingID     string    `json:"finding_id"`
+	Tool          string    `json:"tool"`
+	ContextID     string    `json:"context_id"`
+	Method        string    `json:"method"`
+	ScanStartedAt time.Time `json:"scan_started_at"`
+}
+type Correlation struct {
+	ID          string   `json:"id"`
+	Family      string   `json:"family"`
+	ContextID   string   `json:"context_id"`
+	EvidenceIDs []string `json:"evidence_ids"`
+	Note        string   `json:"note"`
 }
