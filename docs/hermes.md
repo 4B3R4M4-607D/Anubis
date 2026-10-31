@@ -1,5 +1,19 @@
 # Hermes development log
 
+## Follow-up — endpoint-specific WebGoat SQLi differential (2026-11-01)
+
+Inspected the local WebGoat lesson catalog and its lesson handler mapping, then
+added `scripts/train-webgoat-sqli.py`. Fixture login happens outside Anubis; the
+scanner receives a private Netscape jar. The explicit POST targets
+`/WebGoat/SqlInjection/attack2` with the lesson's read-only SELECT query over its
+seeded Marketing row. Anubis made 7 requests (1 crawl, 6 verify) and emitted one
+`potential` Boolean SQLi differential on `query`, with a curl PoC. It correctly kept
+the response-based differential potential rather than claiming verification. Cookie
+leak checks passed. Scan `093f1a81ed747d15971e9f9e`; summary:
+`anubis-data/training/20261101T051404-webgoat-sqli/summary.json`. A paired patched
+control is not yet tested. No non-lab target was contacted.
+
+
 ## Follow-up — semantic parameter-name filter audit (2026-11-01)
 
 Replaced substring-only safety decisions with semantic token checks across camelCase,

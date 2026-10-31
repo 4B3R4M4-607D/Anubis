@@ -5,7 +5,8 @@ applications are known to contain. A blank "observed" cell is a coverage gap, no
 a clean result. The seven-app baseline rows were produced by
 `scripts/train-seven.py` with the built-in engine only (`--builtin-only`), 2 threads,
 10 rps, 60 pages, depth 3 and a 500-request budget. Targeted follow-up lesson rows
-state their own scan IDs and limits.
+state their own scan IDs and limits. `scripts/train-webgoat-sqli.py` adds an
+endpoint-specific lesson on the authenticated WebGoat SQL injection module.
 
 Environment: `anubis-labs` compose project on loopback 38101-38107. Seven-app
 curriculum ran on 2026-11-01 with fixture login for DVWA, bWAPP, WebGoat, WebWolf,
@@ -31,6 +32,7 @@ Latest replay (after semantic-filter audit): `anubis-data/training/20261101T0509
 
 Full pinned-name-list audit restored nine benign substring collisions while retaining
 conservative rejection for compact sensitive names. Tests and a seven-lab replay passed.
+WebGoat SQLi lesson summary: `anubis-data/training/20261101T051404-webgoat-sqli/summary.json`.
 
 An authenticated endpoint-specific follow-up covered three additional known SQLi
 GET routes. The fixture login ran outside Anubis; temporary Netscape cookies were
@@ -114,6 +116,8 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 | VulnerableApp Authentication LEVEL_9 | POST form → JSON | secure generic-error negative control | nonexistent `anubis-invalid-user` and known test username `admin_weak` both returned the same generic `Invalid credentials`; Anubis produced 0 potential/verified findings. Username-enumeration detector is not implemented, so this validates the control response and request path only. | negative control observed; detector gap remains | `2784465e9d90e538d0ceb271` |
 | VulnNodeApp `/blind-sqli` | explicit authenticated JSON POST | JSON body parsed; bounded SQLi controls preserve JSON sibling fields | POST returned HTTP 200 HTML, 17 requests; no error signature/differential, 0 findings. Direct lab controls (baseline, quote, benign suffix, truthy/falsy) all returned 200 with no DB error. | transport verified; blind SQLi remains inconclusive for the current response-based checks | `31ba44e2cc1527af022ec41b` |
 | Juice Shop `/api/*` writes, basket, reviews | POST/PUT | not scheduled | latest curriculum remains GET-oriented; write routes are not covered | gap (policy) | `8c7625546ec8c874a3588c1d` |
+
+| WebGoat SQL Injection lesson 2 `/WebGoat/SqlInjection/attack2` | explicit authenticated POST | lesson uses read-only `SELECT` and seeded Marketing row; truthy and falsy SQL conjuncts should differ | 7 requests (1 crawl, 6 verify); one potential Boolean SQLi differential on `query`, curl PoC; cookie leak checks passed | positive differential signal; correctly remains potential; no patched counterpart yet | `093f1a81ed747d15971e9f9e` |
 
 ## Gap reasons, kept separate from detector false negatives
 

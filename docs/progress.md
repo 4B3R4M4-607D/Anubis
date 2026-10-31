@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (eleventh update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (twelfth update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -48,6 +48,13 @@ own source versions and must not override this board.
   verified result; temporary fixture cookies passed leak checks. Summary:
   `20261101T050855-auth-parameter-discovery` (latest replay; all three positives reconfirmed). WebGoat, WebWolf and VulnerableApp
   still need endpoint-specific controls.
+
+- WebGoat now has an endpoint-specific SQLi lesson: authenticated explicit POST to
+  `/WebGoat/SqlInjection/attack2`, 1 crawl + 6 verifier requests. The seeded SELECT
+  gives a stable truthy/falsy response differential; Anubis records one `potential`
+  Boolean SQLi with curl PoC and does not promote it to verified. Fixture cookie checks
+  pass. Summary: `20261101T051404-webgoat-sqli`; scan `093f1a81ed747d15971e9f9e`.
+  A patched endpoint control is still missing.
 
 - Parameter-name safety filter now splits camelCase/acronyms and underscore/hyphen
   names into semantic tokens, while retaining a conservative check for compact

@@ -153,6 +153,12 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] Curriculum dijalankan untuk tujuh aplikasi: Juice Shop, VulnerableApp, DVWA
   low/impossible, VulnNodeApp, bWAPP, WebGoat dan WebWolf. Seed WebGoat/WebWolf
   tercapai dengan fixture account; semua hasil dan coverage gap dicatat di matriks.
+- [x] WebGoat SQL Injection lesson 2 `/WebGoat/SqlInjection/attack2`: fixture
+  login lalu explicit POST read-only `SELECT` menguji differential truthy/falsy.
+  Anubis mencatat satu potential Boolean SQLi, 7 request (1 crawl + 6 verify), curl
+  PoC tersedia, cookie leak checks lulus. Summary `20261101T051404-webgoat-sqli`;
+  scan `093f1a81ed747d15971e9f9e`. Ini lesson positif, bukan verified; patched app-level
+  control belum ada. Harness: `python3 scripts/train-webgoat-sqli.py`.
 - [~] API/method lesson VulnerableApp: Authentication LEVEL_8 POST eksplisit
   melalui request-file mendapat HTTP 200 JSON; GET 405 yang expected tidak lagi
   membuat coverage gate seed jika POST eksplisit berhasil. LEVEL_9 secure control
@@ -174,6 +180,8 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [~] Juice Shop `/rest/user/login` menerima explicit JSON POST; dummy invalid
   credentials mendapat 401 dan Anubis berhenti dengan access gap tanpa memodifikasi
   body. Ini menguji guard saja; authenticated API/write route belum diuji.
+- [ ] Tambahkan paired patched/negative control untuk WebGoat SQLi, kemudian lesson
+  endpoint-specific WebWolf dan VulnerableApp.
 - [ ] Lanjutkan dengan request yang reversible dan session fixture; parsing katalog
   API/JSON link tetap read-only sampai endpoint/method mendapat kontrol lab yang jelas.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:

@@ -1,5 +1,18 @@
 # Development checkpoints
 
+## WebGoat endpoint-specific SQLi training — 2026-11-01
+
+Added `scripts/train-webgoat-sqli.py`. The harness logs into the local WebGoat fixture,
+passes a private Netscape cookie jar to Anubis, and explicitly sends the lesson's
+read-only `SELECT * FROM employees WHERE department = 'Marketing'` to the mapped
+POST endpoint `/WebGoat/SqlInjection/attack2` as field `query`. The baseline, truthy
+and falsy lesson responses were stable; Anubis emitted one potential Boolean SQLi
+differential and a curl PoC. It correctly did not promote the differential to verified.
+Run: 7 requests (1 crawl, 6 verify), scan `093f1a81ed747d15971e9f9e`. Fixture session
+values were absent from CLI output and artifacts. Summary:
+`anubis-data/training/20261101T051404-webgoat-sqli/summary.json`. A paired patched
+WebGoat control is still outstanding; this is not a clean or verified result.
+
 ## Semantic parameter-name filtering audit — 2026-11-01
 
 The parameter-name filter now identifies tokens across camelCase, acronym, underscore
