@@ -164,3 +164,8 @@ multi-session safeguards. Active roadmap now starts with candidate fairness and
 coverage accounting. No reference tools were executed. Other engine files were
 already modified in the shared worktree; this docs checkpoint stages only these
 documentation files and leaves those changes untouched.
+
+After operator feedback, the review scope was widened to inventory both repo
+architectures and Blackrecon's pipeline/engine/resource/browser layers. Updated
+the review with stage capability contracts and the limits around workflow
+differential testing. Still not a line-by-line audit of every engine/dependency.

@@ -99,6 +99,14 @@ dan working tree-nya memiliki perubahan lain. Re-review ini memeriksa ulang
 perubahan working tree lain tidak diasumsikan sebagai fitur tervalidasi.
 Tidak ada tool yang dijalankan dan tidak ada source referensi yang diubah.
 
+Pada pass lanjutan setelah feedback operator, inventory repo juga dibaca: THORN
+adalah satu pipeline besar di `thorn.py` dengan stage discovery, fetch/adaptive
+rate, OOB, DAST dan verification; BLACK-RECON memisahkan `core/`, banyak
+`engines/`, pipeline YAML/DSL, preflight, resource/rate/retry, browser, serta
+lapisan CVER econ. Ini memperbaiki keterbatasan review awal yang terlalu berpusat
+pada empat modul BLACK-RECON. Review ini tetap bukan audit baris-per-baris atas
+semua engine atau semua dependency.
+
 Temuan review:
 
 - **THORN stratified cap** memberi slot round-robin antar hostname ketika hasil
@@ -150,6 +158,29 @@ Temuan review:
   key response cache yang ditinjau mencakup method/URL/query, bukan body atau
   auth context. Anubis cache discovery JS/CSS yang sempit per run lebih aman;
   jangan mengubahnya jadi response cache global.
+- **Arsitektur pipeline BLACK-RECON** memperlihatkan manfaat memisahkan engine
+  dari orkestrasi dan mendefinisikan pipeline melalui DAG/YAML. Untuk Anubis,
+  konsep yang relevan adalah capability contract per stage: input yang dibutuhkan,
+  request budget, output, status dan gap. Adopsi bertahap pada manifest coverage;
+  jangan mengadopsi semua engine luasnya karena banyak yang mencakup OSINT,
+  infrastruktur dan integrasi eksternal di luar target Anubis.
+- **Resource/rate/retry utilities BLACK-RECON** memberi gambaran satu kontrol
+  lintas engine. Anubis sudah punya boundary HTTP terpusat; yang layak dipelajari
+  adalah melaporkan throttling/retry/cancellation per stage, bukan menambah
+  limiter independen di adapter yang dapat melampaui rate global.
+- **WorkflowDiffer / workflow fuzzer** mengusulkan pembandingan alur valid dan
+  variasi. Ini bisa memberi nilai pada lab BAC/CSRF kelak, tetapi hanya dengan
+  akun/role fixture operator, state baseline dan cleanup yang dapat diverifikasi.
+  Jangan kirim variasi ke program bounty secara default atau menyimpulkan bypass
+  dari perbedaan response saja.
+- **Headless/browser engines dan JS analysis** di Blackrecon menunjukkan pilihan
+  DOM/runtime analysis. Untuk Anubis, gunakan sebagai dasar evaluasi kebutuhan,
+  bukan langsung menambah browser. Validasi proxy containment, subresource egress,
+  browser state dan kontrol eksekusi tetap jadi gerbang.
+- **THORN pipeline yang luas** menggabungkan banyak stage dan tools, tetapi juga
+  memuat penggunaan `shell=True`, opsi evasion/WAF bypass, port scanning dan
+  active payload families. Pola yang relevan adalah stage registry/coverage;
+  fitur evasion, infra expansion dan stage agresif tidak sesuai kontrak Anubis.
 
 Urutan plan setelah re-review: (1) lengkapi accounting dan fairness kandidat per
 origin/input-family; (2) perluas kontrol workflow dan secret canary; (3) validasi
