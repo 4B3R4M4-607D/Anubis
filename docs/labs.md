@@ -1,0 +1,57 @@
+# Labelled lab corpus
+
+The labs are deterministic HTTP applications, not model training data. Their
+purpose is to expose detector blind spots and turn each fix into a regression
+case. A negative control is as important as a vulnerable application.
+
+## Current 28 scenarios
+
+| Family | Cases | Positive and negative variants |
+| --- | ---: | --- |
+| Git HEAD exposure | 10 | Symbolic, detached SHA-1/SHA-256, CRLF; patched 404, forbidden, soft-404, HTML decoy, invalid reference, disappearing exposure |
+| HTTP redirect | 9 | 302/307/308; local allowlist, relative-only, body-only, HTTP 200 Location, fixed external destination, inconsistent confirmation |
+| HTML reflection | 9 | Raw HTML, strict CSP, changing nonce, attribute/comment context; entity escaping, text/plain, JSON, forbidden response |
+
+Reflection positives mean **input reflection signal**, not XSS ground truth.
+Comment/attribute cases intentionally remain candidates until context and browser
+execution can be established. The benchmark must never count them as verified XSS.
+
+The extended corpus exposed a real blind spot during development: detached Git
+HEAD files were missed by the initial symbolic-reference matcher. Both SHA-1 and
+SHA-256 cases now exercise that path. A second defect skipped parameter testing
+on 3xx responses, missing redirect inputs; redirect cases guard that behavior.
+
+## Run
+
+```sh
+./bin/anubis --home ./anubis-data lab benchmark
+./bin/anubis lab cases
+./bin/anubis --home ./anubis-data lab test --case git-soft404
+./bin/anubis lab serve --case redirect-flaky
+```
+
+The benchmark writes a JSON artifact containing case labels, complete results,
+timing and confusion matrices. A mismatch fails the command. A network/error-only
+result cannot pass a negative case: requests must complete and fetch endpoints.
+
+`lab test` stores one fixture scan in SQLite and exports evidence. `lab serve`
+defaults to 127.0.0.1:38108; it can be used for curl or scanner integration when the
+host allows sockets. No Docker or sudo is needed. `bash scripts/test-live-lab.sh`
+performs a real-loopback smoke test when run outside the restricted sandbox.
+
+## Quality boundary
+
+Passing these scenarios is not proof of coverage for all Git deployments,
+redirect handling, or XSS. Missing families include browser DOM execution,
+framework sanitization, hydration, source maps, WAF variants, cache poisoning,
+multi-step flows, and cross-file JavaScript data flow. Add cases before promoting
+detectors in those families. Do not tune solely to one bug-bounty program.
+
+Installer, scope, HTTP retry/budget, proxy, SQLite and UI tests are additional
+engineering regression tests; they are not counted as vulnerability samples.
+
+Eight additional cookie-hygiene regressions cover missing/proper Secure and
+HttpOnly flags, SameSite=None combinations, analytics-versus-session semantics,
+HTTP-versus-HTTPS and Expires dates containing commas. They exercise the complete
+HTTP scan path against JSON responses. Cookie values must never appear in output;
+all these flags stay informational rather than verified vulnerabilities.

@@ -1,0 +1,63 @@
+package scope
+
+import "testing"
+
+func TestScopeBoundary(t *testing.T) {
+	p, err := New([]string{"*.example.com"}, []string{"admin.example.com", "https://api.example.com/private"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		url  string
+		want bool
+	}{
+		{"https://example.com", true}, {"https://a.b.example.com", true},
+		{"https://example.com.evil.test", false}, {"https://evilexample.com", false},
+		{"https://admin.example.com", false}, {"https://api.example.com/private", false},
+		{"https://api.example.com/private/a", false}, {"https://api.example.com/%70rivate", false},
+		{"https://api.example.com/privateish", true}, {"https://api.example.com:443/private", false},
+		{"https://api.example.com/a/../private", false}, {"https://api.example.com/%252e%252e/private", false},
+		{"https://api.example.com/private%2fsecret", false}, {"https://api.example.com@evil.test", false},
+		{"https:///xxx", false}, {"file:///etc/passwd", false}, {"http://api.example.com:99999", false},
+	} {
+		t.Run(tt.url, func(t *testing.T) {
+			got, _ := p.Allows(tt.url)
+			if got != tt.want {
+				t.Errorf("got %t want %t", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSingleDomainDoesNotExpand(t *testing.T) {
+	p, e := New([]string{"example.com"}, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if ok, _ := p.Allows("https://api.example.com"); ok {
+		t.Fatal("single domain expanded")
+	}
+}
+
+func TestURLOriginAndPath(t *testing.T) {
+	p, e := New([]string{"https://example.com/api"}, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, u := range []string{"http://example.com/api", "https://example.com:8443/api", "https://example.com/apiv2"} {
+		if ok, _ := p.Allows(u); ok {
+			t.Fatal("allowed", u)
+		}
+	}
+	if ok, _ := p.Allows("https://example.com:443/api/v1?q=x"); !ok {
+		t.Fatal("valid child rejected")
+	}
+}
+
+func TestInvalidRules(t *testing.T) {
+	for _, raw := range []string{"", "*.127.0.0.1", "*.*.example.com", "example.com/path", "https:///xxx", "https://u:p@example.com", "https://example.com?q=1"} {
+		if _, e := Parse(raw); e == nil {
+			t.Errorf("accepted %q", raw)
+		}
+	}
+}

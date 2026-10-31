@@ -1,0 +1,98 @@
+# Developer handoff
+
+Read this first, then [progress](progress.md), [plan](anubis-plan.md),
+[architecture](architecture.md), and the latest [checkpoint](checkpoints.md).
+The README is the operator entrypoint. Keep those documents synchronized when
+behavior changes. A completed development checkpoint is not a resumable scan.
+
+## Product contract
+
+- Local Go CLI, deterministic runtime, zero AI tokens. SQLite and Markdown/JSON
+  evidence, optional read-only loopback UI. Linux is the implemented platform.
+- Anubis assists the pentester. The human reproduces findings, determines impact,
+  takes screenshots, and writes/submits reports. Reflection is not verified XSS.
+- Assessment accepts operator-supplied sessions (`-H` / `--headers-file`). Login,
+  cookie/token acquisition and refresh stay outside the engine. Never persist
+  credentials or pass them in scanner subprocess arguments/environment.
+- Explicit URL origins authorize header injection; wildcard discovery alone
+  does not. Scope/OOS, DNS pinning, rate/concurrency, retry, GET/side-effect rules
+  and total request budgets apply at the HTTP boundary and tool gateway.
+- No sudo for scans or tool installs. Do not install global dependencies or
+  replace binaries used by other projects. Docker access is for local labs.
+- Treat missing capabilities, access failures and resource limits as coverage
+  gaps. Synthetic TP/FP/FN results describe only their labelled corpus.
+
+## Reproduce the development environment
+
+```sh
+make build
+make test
+make check
+./bin/anubis --home ./anubis-data lab benchmark
+```
+
+Build prerequisites: Go 1.24+ and a C compiler for the SQLite driver. This host
+has Go 1.26.5. If cache permissions require the existing local cache layout:
+
+```sh
+export GOPATH=/tmp/anubis-go
+export GOMODCACHE=/home/aberama/go/pkg/mod
+export GOCACHE=/tmp/anubis-go-cache
+```
+
+The absolute cache path is host-specific, not a product requirement. Use a normal
+writable Go cache on another machine. Python 3 is used by lab scripts and the
+Semgrep venv installer. Docker/Compose is optional for the core regression suite.
+
+## Lab environment
+
+Compose project: `anubis-labs`, file: `lab/docker/compose.yaml`. Only `edge`
+publishes loopback ports; apps/databases remain on the internal network.
+
+| Application | Entrypoint | Fixture login |
+| --- | --- | --- |
+| Juice Shop | `http://127.0.0.1:38101/` | Not required for baseline |
+| DVWA | `http://127.0.0.1:38102/login.php` | `admin` / `password` |
+| VulnerableApp | `http://127.0.0.1:38103/VulnerableApp/` | Module-specific |
+| WebGoat | `http://127.0.0.1:38104/WebGoat/login` | Existing host account; do not recreate |
+| WebWolf | `http://127.0.0.1:38105/WebWolf/login` | Companion to WebGoat |
+| bWAPP | `http://127.0.0.1:38106/login.php` | `bee` / `bug` |
+| VulnNodeApp | `http://127.0.0.1:38107/` | `fixture@example.invalid` / `labpass` |
+
+These credentials are deliberately public local fixtures. Real session headers
+belong in private files, never these documents. The operator registered WebGoat
+manually; obtain the account/session from the operator if needed. Its image
+healthcheck lacks curl, so Docker reports unhealthy while the login page works.
+Do not recreate WebGoat to fix that flag and lose its account state.
+
+VulnNodeApp checkout is ignored and must be cloned on a fresh machine; see
+[Docker instructions](docker-lab-todo.md). Compose uses the lab-owned corrected
+Dockerfile. Source revision tested: `3393db1ae7813128067c8d243985b9cef57abcb1`.
+VulnNode database fixtures run only on a fresh volume. bWAPP was initialized once.
+Do not reset databases, run `down -v`, prune images, or change other host services.
+
+## Evidence and operational caveats
+
+- `anubis-data/` and `lab/docker/results/` contain local evidence and are ignored.
+  Checkpoint records reference paths/IDs; those artifacts need a separate private
+  transfer if a new developer needs them. Git alone does not include toolchains,
+  Docker images, databases, session headers or private program material.
+- The managed test home is `anubis-data/managed-lab`. Katana/Nuclei/Dalfox were
+  imported from local binaries. Semgrep and the full Nuclei template corpus were
+  absent at the last managed run; consult current progress before assuming so.
+- Raw API tools must honor the gateway; it is not an OS egress sandbox. Avoid
+  treating the registry as permission to run arbitrary binaries/templates.
+- Scan interruption persists partial results and stale-running recovery exists.
+  True queue/checkpoint resume is not implemented.
+- Private program exports under `lab/Yeswehack/` and operator input `lab/target`
+  are excluded from Git. No live bug-bounty assessment is a default lab step.
+
+## How to continue
+
+Follow the next tasks in [progress](progress.md), keeping positive and patched
+controls for every detector change. Run bounded lab checks; HTTP 200 alone does
+not establish a valid login or even a working app (bWAPP returned a DB error with
+200 before setup; VulnNodeApp renders its login form with 200 on protected URLs).
+Record expected vs observed behavior and access/method/browser gaps separately
+from detector FN. Update docs, run checks, then create a local Git checkpoint.
+Do not push/publish without an explicit request.

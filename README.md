@@ -1,0 +1,226 @@
+# Anubis
+
+Local, deterministic security assessment orchestration for authorized web targets.
+
+**Current status: experimental alpha.** Scoped HTTP scanning, labelled regression
+labs, managed tool installation/update, SQLite storage, Markdown evidence and a
+localhost reader are implemented. Six local Docker applications are deployed;
+adapter compatibility and detector coverage remain incomplete. This is not a
+completed V0 release. Runtime uses no LLM/API calls; authentication tokens supplied
+by an operator are independent of the zero-AI-token design.
+
+## Documentation and developer entrypoint
+
+| Document | Purpose |
+| --- | --- |
+| [Approved design](docs/anubis-plan.md) | Product decisions and intended V0 scope |
+| [Architecture](docs/architecture.md) | Code map, request boundaries, verdicts and persistence |
+| [Current progress](docs/progress.md) | Completed work, active batch, known gaps and next tasks |
+| [Developer handoff](docs/handoff.md) | Setup, lab access, constraints and continuation instructions |
+| [Checkpoints](docs/checkpoints.md) | Source checkpoints, evidence references and verification workflow |
+| [Implementation history](docs/implementation-status.md) | Earlier milestones and measured integration results |
+| [Labelled labs](docs/labs.md) | Benchmark interpretation and reproducible detector cases |
+| [Docker labs](docs/docker-lab-todo.md) | Deploy/rebuild instructions, ports and fixture accounts |
+
+Start a handoff with `docs/handoff.md` and `docs/progress.md`. Development
+checkpoints use local Git commits. Runtime evidence and private inputs are
+deliberately excluded from Git and require a separate private transfer.
+
+## Build
+
+Initial target: Debian/Ubuntu/Kali Linux x86_64. Building requires Go 1.24+ and a C
+compiler for the bundled SQLite driver. Running the resulting binary requires
+neither a compiler nor the `sqlite3` command, and does not request sudo. This build
+links to the host libc; compatibility with older distributions needs release testing.
+
+```sh
+make build
+./bin/anubis version
+./bin/anubis --home ./anubis-data init
+./bin/anubis --home ./anubis-data doctor
+./bin/anubis --home ./anubis-data scans list
+```
+
+Without `--home`, Anubis uses `ANUBIS_HOME`, then
+`$XDG_DATA_HOME/anubis`, then `~/.local/share/anubis`. Keep global flags before the
+command. Directories use private permissions when created; existing directory
+permissions are not changed.
+
+## Scope diagnostics
+
+This command evaluates rules locally and makes no network requests:
+
+```sh
+./bin/anubis scope check \
+  --include '*.example.com' \
+  --exclude admin.example.com \
+  https://example.com https://api.example.com https://admin.example.com
+
+./bin/anubis scope check \
+  --targets-file targets.txt \
+  --oos-file excluded.txt \
+  https://api.example.com
+```
+
+- A plain domain includes only that hostname, across HTTP(S) ports.
+- A wildcard includes its root domain and all subdomains.
+- A URL rule restricts the origin and path subtree; query/fragment are not allowed
+  in rules. Candidate URLs may contain query parameters.
+- Exclusions always win; URL paths are case-sensitive.
+- Use ASCII/punycode hostnames. Ambiguous path encodings and dot segments fail closed.
+- File input accepts one rule per line, blank lines, and full-line `#` comments.
+
+The HTTP request boundary checks scope and pins each dial to a validated public
+IP. Redirects are not automatically followed. `--allow-private` permits explicitly
+scoped local lab targets. Scope matching alone is not a kernel egress firewall.
+
+## Run the labelled labs
+
+```sh
+./bin/anubis --home ./anubis-data lab benchmark
+./bin/anubis --home ./anubis-data lab test
+./bin/anubis --home ./anubis-data lab test --patched
+./bin/anubis lab cases
+./bin/anubis lab serve --case redirect-allowlist
+```
+
+`lab benchmark` runs 28 independent scenarios without sockets. It reports
+TP/FP/FN/TN for Git exposure/redirect verification and separately for HTML
+reflection signals. These metrics describe this synthetic corpus only, not
+general scanner accuracy. `lab serve` can expose an individual fixture on
+loopback for manual or external-tool tests. Details: [docs/labs.md](docs/labs.md).
+
+## Scan and read evidence
+
+Put command flags before targets:
+
+```sh
+# Terminal 1: local synthetic application
+./bin/anubis lab serve
+
+# Terminal 2: bounded HTTP scan; no external tool installation or execution
+./bin/anubis --home ./anubis-data scan --builtin-only --no-update \
+  --allow-private --threads 2 --rate 5 --max-pages 20 --max-requests 100 \
+  --exclude http://127.0.0.1:38108/excluded http://127.0.0.1:38108
+
+# Local report reader in a separate process
+./bin/anubis --home ./anubis-data serve
+```
+
+UI: `http://127.0.0.1:6969`. The three Markdown files, `result.json`, and tool logs
+are under `<data>/artifacts/<scan-id>/`. SQLite preserves results until removed
+by the operator. Scope and measured request/retry counts are persisted. A failed or
+missing capability makes coverage partial; absence of a finding does not mean safe.
+
+Anubis assists the operator. Its curl reproductions are evidence drafts; the
+pentester reproduces findings, decides impact, takes screenshots when required,
+and writes/submits the final report. No screenshot or report submission is automated.
+
+## Authenticated requests
+
+Anubis supports assessment with or without authentication. Supply an existing
+session with repeatable `-H` / `--header`, with flags before targets:
+
+```sh
+./bin/anubis --home ./anubis-data scan --no-update --allow-private \
+  --threads 2 --rate 5 \
+  -H 'Cookie: PHPSESSID=YOUR_SESSION; security=low' \
+  -H 'X-Assessment-ID: anubis-lab' \
+  --seed 'http://127.0.0.1:38102/vulnerabilities/xss_r/?name=probe' \
+  http://127.0.0.1:38102/
+
+./bin/anubis scan -H 'Authorization: Bearer YOUR_TOKEN' https://app.example.com/
+
+# Alternatively: private file containing one Name: value per line
+chmod 600 /path/to/headers.txt
+./bin/anubis scan --headers-file /path/to/headers.txt https://app.example.com/
+```
+
+Header files avoid credentials in shell history/process arguments. Anubis reads
+them for that invocation without importing them into configuration or SQLite.
+The operator maintains and removes the original file. Values are never supplied
+to scanner subprocesses in arguments/environment. The gateway injects them for
+built-in requests and managed HTTP tools, including HTTPS.
+
+Headers apply only to origins explicitly provided as HTTP(S) target URLs, within
+their allowed paths. A different scheme, port, or discovered subdomain receives
+no headers unless its URL was also explicitly targeted. A bare domain/wildcard
+alone cannot authorize header forwarding. All explicit target origins share the
+same header set; use separate scans for different accounts or credentials.
+
+Credential headers stay in memory; reports and tool audit logs redact known
+credential values, and curl PoCs contain header placeholders. Routing/hop-by-hop
+headers are rejected. HTTP 401/403 produces an access coverage gap. Supplying
+headers does not prove login: Anubis does not automate login, refresh tokens,
+rotate sessions or compare roles. Session cookies remain fixed for the run.
+Browser execution, business-logic and authorization verification remain separate
+capabilities.
+
+## Managed tools
+
+`doctor` inspects only `<data>/tools/<name>/current/<name>`, avoiding collisions
+with unrelated executables on `PATH`. A successful version probe means
+**detected**, not verified compatibility. `doctor --json` provides structured results.
+
+```sh
+./bin/anubis --home ./anubis-data tools install all
+./bin/anubis --home ./anubis-data tools import --name katana --path /usr/local/bin/katana
+./bin/anubis --home ./anubis-data tools rollback katana
+./bin/anubis --home ./anubis-data templates update
+./bin/anubis --home ./anubis-data templates import --path /path/to/trusted/nuclei-templates
+```
+
+Normal scans check/install/update tools and templates before scanning;
+`--no-update` disables downloads/updates. `--builtin-only` also avoids external
+tool execution and updates. Release binaries need official published checksums;
+Semgrep uses a private Python venv and wheel-only installation from PyPI. Download
+checksum integrity is not a substitute for independent publisher-signature trust.
+Failed updates retain the previous active version. Each scan freezes executable
+versions and pins a content-addressed template snapshot.
+
+Subfinder, Katana, Nuclei, Dalfox and Semgrep adapters are present. HTTP probing and
+DNS dialing currently use the built-in guarded transport rather than dnsx/httpx
+subprocesses. Nuclei uses its imported/updated HTTP templates, or a single bundled
+Git HEAD template when that corpus is missing. Semgrep uses bundled local rules;
+no LLM/API token is required. Browser execution is not implemented. Existing
+authenticated sessions are supported through the headers above.
+
+External HTTP scanners receive an ephemeral HTTP/HTTPS proxy that applies scope,
+GET-only/side-effect policy, concurrency, RPS and request budgets. A private CA is
+used for TLS interception and removed afterwards. This proxy is not an OS sandbox:
+approved tools must honor the proxy. Network-dependent integration validation is
+ongoing against six deployed local Docker applications; see the handoff for URLs.
+
+The process runner uses direct argument arrays, a minimal inherited environment,
+timeout/cancellation, process groups, and bounded stdout/stderr buffers. It is not
+a sandbox. Adapters must redact output and enforce scope before using it with
+untrusted targets. Its implementation currently targets Linux.
+
+## Verification
+
+```sh
+make test
+make check
+```
+
+Tests exercise labelled vulnerable/patched cases, scope escapes and exclusion precedence, command argument handling,
+environment filtering, nonzero exits, timeout/cancellation, output bounds, SQLite
+migration/persistence, template integrity, installer failures, TLS proxy behavior
+over `net.Pipe`, escaped UI output, and CLI initialization. Tests do not scan external targets.
+
+See [docs/implementation-status.md](docs/implementation-status.md) for milestone progress.
+
+## Git hygiene and checkpoints
+
+`.gitignore` excludes generated binaries, local data/reports, SQLite files,
+private program exports, downloaded lab checkouts, environment files, common
+credential/header files, logs, caches and local checkpoint archives. Keep custom
+data homes and credential files under ignored directories such as `private/`.
+Never force-add runtime artifacts. Ignore rules do not remove previously tracked
+files or detect secrets with arbitrary filenames: review staged changes before
+any commit or push.
+
+Use the [checkpoint workflow](docs/checkpoints.md) after meaningful validated
+changes. Update progress/handoff together with code, recording commands, observed
+results, limitations and next steps. A development checkpoint does not implement
+scan resume. No remote or automatic publication is configured by this workflow.

@@ -1,0 +1,98 @@
+package report
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"anubis/internal/model"
+)
+
+func Summary(w io.Writer, r model.Result) {
+	counts := map[string]int{}
+	severity := map[string]int{}
+	for _, f := range r.Findings {
+		counts[f.Status]++
+		severity[f.Severity]++
+	}
+	fmt.Fprintf(w, "\nScan %s [%s]\nDuration: %s | Requests: %d | Retries: %d | Endpoints fetched: %d\n", r.ID, r.Status, r.Duration.Round(1000000), r.Requests, r.Retries, len(r.Endpoints))
+	fmt.Fprintf(w, "Verified: %d | Potential: %d | Observations: %d | Issues/skips: %d\n", counts["verified"], counts["potential"], counts["observation"], len(r.Issues))
+	fmt.Fprintf(w, "Critical: %d | High: %d | Medium: %d | Low: %d | Info: %d\n", severity["critical"], severity["high"], severity["medium"], severity["low"], severity["info"])
+	eligible := 0
+	for _, surface := range r.Surfaces {
+		if surface.Eligible {
+			eligible++
+		}
+	}
+	fmt.Fprintf(w, "Input surfaces: %d | Eligible: %d | Skipped: %d (eligible does not mean tested)\n", len(r.Surfaces), eligible, len(r.Surfaces)-eligible)
+	if len(r.RequestHeaders) > 0 {
+		fmt.Fprintf(w, "Request headers (values omitted): %s\nHeader origins: %s\nSession supplied by operator; login validity is not automatically asserted.\n", strings.Join(r.RequestHeaders, ", "), strings.Join(r.HeaderOrigins, ", "))
+	}
+}
+
+func Export(dir string, r model.Result) error {
+	if e := os.MkdirAll(dir, 0700); e != nil {
+		return e
+	}
+	for _, spec := range []struct{ status, file string }{{"observation", "observations.md"}, {"potential", "potential-findings.md"}, {"verified", "verified-findings.md"}} {
+		var b strings.Builder
+		fmt.Fprintf(&b, "# Anubis %s\n\nScan: %s\n\n", spec.status, r.ID)
+		Summary(&b, r)
+		for _, f := range r.Findings {
+			if f.Status != spec.status {
+				continue
+			}
+			fmt.Fprintf(&b, "\n## %s\n\nSeverity: %s | Tool: %s\n\nTarget:\n\n%s\nEvidence:\n\n%s\nReproduction:\n\n%s", escape(f.Title), escape(f.Severity), escape(f.Tool), code(f.URL), code(f.Evidence), code(f.PoC))
+		}
+		b.WriteString("\n## Coverage gaps and errors\n\n")
+		for _, issue := range r.Issues {
+			fmt.Fprintf(&b, "%s\n", code(issue.Stage+": "+issue.URL+" "+issue.Reason))
+		}
+		path := filepath.Join(dir, spec.file)
+		tmp, e := os.CreateTemp(dir, ".report-*")
+		if e != nil {
+			return e
+		}
+		name := tmp.Name()
+		_, e = io.WriteString(tmp, b.String())
+		closeErr := tmp.Close()
+		if e == nil {
+			e = closeErr
+		}
+		if e == nil {
+			e = os.Rename(name, path)
+		}
+		if e != nil {
+			os.Remove(name)
+			return e
+		}
+	}
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".result-*")
+	if err != nil {
+		return err
+	}
+	name := f.Name()
+	defer os.Remove(name)
+	_, err = f.Write(data)
+	closeErr := f.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(name, filepath.Join(dir, "result.json"))
+}
+
+func escape(s string) string {
+	r := strings.NewReplacer("<", "&lt;", ">", "&gt;", "[", "\\[", "]", "\\]", "#", "\\#", "`", "\\`")
+	return r.Replace(strings.ReplaceAll(s, "\n", " "))
+}
+func code(s string) string { return "    " + strings.ReplaceAll(s, "\n", "\n    ") + "\n" }

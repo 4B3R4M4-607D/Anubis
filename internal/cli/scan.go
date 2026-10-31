@@ -1,0 +1,374 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"anubis/internal/adapters"
+	"anubis/internal/config"
+	"anubis/internal/lab"
+	"anubis/internal/model"
+	"anubis/internal/redact"
+	"anubis/internal/report"
+	"anubis/internal/scan"
+	"anubis/internal/store"
+	"anubis/internal/toolchain"
+	"anubis/internal/webui"
+)
+
+func scanCommand(ctx context.Context, args []string, paths config.Paths, db *store.Store, out, errOut io.Writer) error {
+	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	var includes, excludes values
+	var initialSeeds values
+	var headerLines values
+	fs.Var(&headerLines, "H", "request header 'Name: value'; repeatable; explicit target origins only")
+	fs.Var(&headerLines, "header", "alias for -H")
+	headersFile := fs.String("headers-file", "", "private header file, one Name: value per line (runtime only)")
+	fs.Var(&initialSeeds, "seed", "additional initial URL inside scope; repeatable (query parameters allowed)")
+	fs.Var(&includes, "target", "target URL/domain/wildcard; repeatable")
+	fs.Var(&excludes, "exclude", "out-of-scope rule; repeatable")
+	input := fs.String("targets-file", "", "target file")
+	oos := fs.String("oos-file", "", "exclusions file")
+	threads := fs.Int("threads", 4, "maximum concurrent requests")
+	rate := fs.Int("rate", 5, "global requests per second (separate from threads)")
+	pages := fs.Int("max-pages", 100, "maximum pages to crawl")
+	depth := fs.Int("depth", 3, "crawl depth")
+	requests := fs.Int("max-requests", 500, "total HTTP request budget including retry and verification")
+	duration := fs.Duration("duration", 30*time.Minute, "maximum scan duration")
+	private := fs.Bool("allow-private", false, "allow explicitly scoped private/loopback targets for labs")
+	noUpdate := fs.Bool("no-update", false, "skip toolchain update checks")
+	builtinOnly := fs.Bool("builtin-only", false, "run only the built-in HTTP checks, without network scanner subprocesses")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	includes = append(includes, fs.Args()...)
+	if *headersFile != "" {
+		data, err := os.ReadFile(*headersFile)
+		if err != nil {
+			return fmt.Errorf("read headers file: %w", err)
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSuffix(line, "\r")
+			if strings.TrimSpace(line) != "" {
+				headerLines = append(headerLines, line)
+			}
+		}
+	}
+	headers, err := scan.ParseHeaders(headerLines)
+	if err != nil {
+		return err
+	}
+	for _, spec := range []struct {
+		path string
+		dest *values
+	}{{*input, &includes}, {*oos, &excludes}} {
+		if spec.path != "" {
+			lines, err := readLines(spec.path)
+			if err != nil {
+				return err
+			}
+			*spec.dest = append(*spec.dest, lines...)
+		}
+	}
+	if *duration <= 0 {
+		return fmt.Errorf("duration must be positive")
+	}
+	for i, raw := range includes {
+		u, parseErr := url.Parse(raw)
+		if parseErr == nil && (u.Scheme == "http" || u.Scheme == "https") && u.RawQuery != "" {
+			initialSeeds = append(initialSeeds, raw)
+			u.RawQuery = ""
+			u.Fragment = ""
+			includes[i] = u.String()
+		}
+	}
+	releaseLock, err := scanLock(paths.Root)
+	if err != nil {
+		return err
+	}
+	defer releaseLock()
+	if err = db.RecoverInterrupted(ctx); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, *duration)
+	defer cancel()
+	opts := scan.Options{Include: includes, Exclude: excludes, Seeds: initialSeeds, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	e, err := scan.New(opts)
+	if err != nil {
+		return err
+	}
+	cleanIncludes, cleanExcludes := []string{}, []string{}
+	for _, raw := range includes {
+		cleanIncludes = append(cleanIncludes, e.Scrub(redact.URL(raw)))
+	}
+	for _, raw := range excludes {
+		cleanExcludes = append(cleanExcludes, e.Scrub(redact.URL(raw)))
+	}
+	if err = db.CreateScan(ctx, e.ID(), map[string]any{"include": cleanIncludes, "exclude": cleanExcludes}); err != nil {
+		return err
+	}
+	if err = db.SetStatus(ctx, e.ID(), "running"); err != nil {
+		return err
+	}
+	defer func() {
+		cleanupCtx, cancelCleanup := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancelCleanup()
+		_ = db.FailRunning(cleanupCtx, e.ID())
+	}()
+	fmt.Fprintf(out, "Scan %s | threads=%d rate=%d/s\n", e.ID(), *threads, *rate)
+	issues := []model.Issue{}
+	versions := map[string]string{}
+	m := toolchain.Manager{Dir: paths.Tools}
+	for _, t := range toolchain.Registry {
+		if ctx.Err() != nil {
+			break
+		}
+		if !*noUpdate && !*builtinOnly {
+			updateCtx, cancelUpdate := context.WithTimeout(ctx, 90*time.Second)
+			_, updateErr := m.Install(updateCtx, t.Name)
+			cancelUpdate()
+			if updateErr != nil {
+				message := e.Scrub(updateErr.Error())
+				fmt.Fprintf(errOut, "[toolchain] %s: %s\n", t.Name, message)
+				issues = append(issues, model.Issue{Stage: "toolchain", Reason: t.Name + ": " + message})
+			}
+		}
+		if lock, _, snapshotErr := m.Snapshot(t.Name); snapshotErr == nil {
+			versions[t.Name] = lock.Version + " sha256:" + lock.SHA256
+		}
+	}
+	if !*noUpdate && !*builtinOnly {
+		if _, _, snapshotErr := m.Snapshot("nuclei"); snapshotErr == nil {
+			updateCtx, cancelTemplates := context.WithTimeout(ctx, 3*time.Minute)
+			_, templateErr := m.UpdateTemplates(updateCtx)
+			cancelTemplates()
+			if templateErr != nil {
+				message := e.Scrub(templateErr.Error())
+				fmt.Fprintln(errOut, message)
+				issues = append(issues, model.Issue{Stage: "templates", Reason: message})
+			}
+		}
+	}
+	templateLock, templateDir, templateErr := m.TemplateSnapshot()
+	if templateErr != nil {
+		templateDir = ""
+	}
+	frozen, frozenVersions, freezeErr := m.Freeze(filepath.Join(paths.Artifacts, e.ID(), "toolchain"))
+	if freezeErr != nil {
+		return freezeErr
+	}
+	m = frozen
+	versions = frozenVersions
+	if templateDir != "" {
+		versions["nuclei-templates"] = "sha256:" + templateLock.SHA256
+	}
+	var gateway *scan.Gateway
+	var network adapters.NetworkOptions
+	seeds := []string{}
+	for _, rule := range includes {
+		if strings.HasPrefix(rule, "http://") || strings.HasPrefix(rule, "https://") {
+			seeds = append(seeds, rule)
+		} else {
+			domain := strings.TrimPrefix(rule, "*.")
+			seeds = append(seeds, "https://"+domain, "http://"+domain)
+		}
+	}
+	for _, rule := range e.Policy().Include {
+		if *builtinOnly {
+			break
+		}
+		if !rule.Wildcard {
+			continue
+		}
+		discovery := adapters.NetworkOptions{Manager: m, Threads: *threads, Rate: *rate, Policy: e.Policy(), Scratch: filepath.Join(paths.Artifacts, e.ID()), Scrub: e.Scrub}
+		found, discoveryErr := discovery.Subfinder(ctx, rule.Host)
+		if discoveryErr == nil {
+			e.DiscoveryCompleted(rule.Host)
+		}
+		e.AddSeeds(found)
+		seeds = append(seeds, found...)
+		if discoveryErr != nil {
+			message := e.Scrub(discoveryErr.Error())
+			fmt.Fprintln(errOut, message)
+			issues = append(issues, model.Issue{Stage: "subfinder", Reason: message})
+		}
+	}
+	if !*builtinOnly && ctx.Err() == nil {
+		gateway, err = e.StartGateway(ctx, paths.Artifacts)
+		if err != nil {
+			message := "external HTTP gateway unavailable: " + e.Scrub(err.Error())
+			fmt.Fprintln(errOut, message)
+			issues = append(issues, model.Issue{Stage: "gateway", Reason: message})
+		} else {
+			defer gateway.Close()
+			network = adapters.NetworkOptions{Manager: m, Proxy: gateway.URL, CAFile: gateway.CAFile, Scratch: filepath.Join(paths.Artifacts, e.ID()), Threads: *threads, Rate: *rate, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub}
+			if _, _, err = m.Snapshot("katana"); err == nil {
+				discovered, crawlErr := network.Katana(ctx, seeds)
+				e.AddSeeds(discovered)
+				if crawlErr != nil {
+					message := e.Scrub(crawlErr.Error())
+					fmt.Fprintln(errOut, message)
+					issues = append(issues, model.Issue{Stage: "katana", Reason: message})
+				}
+			} else {
+				issues = append(issues, model.Issue{Stage: "katana", Reason: "managed Katana unavailable"})
+			}
+		}
+	}
+	result := e.Run(ctx)
+	if gateway != nil && ctx.Err() == nil {
+		targets := []string{}
+		for _, ep := range result.Endpoints {
+			if ep.StatusCode >= 200 && ep.StatusCode < 400 {
+				targets = append(targets, ep.URL)
+			}
+		}
+		if len(targets) > 0 {
+			for _, tool := range []string{"nuclei", "dalfox"} {
+				var findings []model.Finding
+				var runErr error
+				switch tool {
+				case "nuclei":
+					findings, runErr = network.Nuclei(ctx, targets)
+				case "dalfox":
+					findings, runErr = network.Dalfox(ctx, targets)
+				}
+				result.Findings = append(result.Findings, findings...)
+				if runErr != nil {
+					message := e.Scrub(runErr.Error())
+					fmt.Fprintln(errOut, message)
+					issues = append(issues, model.Issue{Stage: tool, Reason: message})
+				}
+			}
+		}
+		result.Issues = append(result.Issues, gateway.Issues()...)
+	}
+	var staticFindings []model.Finding
+	var staticErr error
+	if !*builtinOnly {
+		staticFindings, staticErr = adapters.Semgrep(ctx, m, e.JavaScript, filepath.Join(paths.Artifacts, e.ID()), e.Scrub)
+	}
+	result.Findings = append(result.Findings, staticFindings...)
+	if staticErr != nil {
+		message := e.Scrub(staticErr.Error())
+		fmt.Fprintln(errOut, message)
+		result.Issues = append(result.Issues, model.Issue{Stage: "semgrep", Reason: message})
+	}
+	result.Issues = append(result.Issues, issues...)
+	for name, version := range versions {
+		result.Toolchain[name] = version
+	}
+	result.Issues = append(result.Issues, model.Issue{Stage: "coverage", Reason: "browser execution has not run; XSS remains a candidate pending runtime verification"})
+	if templateDir == "" {
+		result.Issues = append(result.Issues, model.Issue{Stage: "coverage", Reason: "full CVE corpus unavailable; Nuclei used only the bundled Git HEAD template if it ran"})
+	}
+	result.Requests, result.Retries = e.HTTPStats()
+	result.Duration = time.Since(result.Started)
+	if result.Status == "completed" {
+		result.Status = "partial"
+	}
+	if ctx.Err() != nil {
+		result.Status = "cancelled"
+	}
+	e.SanitizeResult(&result)
+	return persistResult(db, paths, result, out)
+}
+
+func persistResult(db *store.Store, paths config.Paths, r model.Result, out io.Writer) error {
+	// Persist useful partial results even when the scan context was cancelled.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := db.SaveResult(ctx, r); err != nil {
+		return err
+	}
+	dir := filepath.Join(paths.Artifacts, r.ID)
+	if err := report.Export(dir, r); err != nil {
+		return fmt.Errorf("result stored but report export failed: %w", err)
+	}
+	report.Summary(out, r)
+	fmt.Fprintf(out, "Reports: %s\nRead locally: anubis serve (http://127.0.0.1:6969)\n", dir)
+	return nil
+}
+
+func labCommand(ctx context.Context, args []string, paths config.Paths, db *store.Store, out, errOut io.Writer) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: anubis lab test|serve|benchmark|cases [--patched|--case ID]")
+	}
+	fs := flag.NewFlagSet("lab", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	patched := fs.Bool("patched", false, "serve/test the patched application")
+	caseID := fs.String("case", "", "labelled regression case ID (lab cases lists IDs)")
+	addr := fs.String("listen", "127.0.0.1:38108", "loopback lab address")
+	if err := fs.Parse(args[1:]); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected lab arguments")
+	}
+	var selected *lab.Case
+	if *caseID != "" {
+		for _, c := range lab.Cases() {
+			if c.ID == *caseID {
+				copy := c
+				selected = &copy
+				break
+			}
+		}
+		if selected == nil {
+			return fmt.Errorf("unknown lab case %q", *caseID)
+		}
+		if *patched {
+			return fmt.Errorf("choose --patched or --case, not both")
+		}
+	}
+	switch args[0] {
+	case "cases":
+		return json.NewEncoder(out).Encode(lab.Cases())
+	case "benchmark":
+		benchmark, benchErr := lab.RunBenchmark(ctx)
+		data, err := lab.EncodeBenchmark(benchmark)
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(paths.Artifacts, "lab-benchmark-"+time.Now().UTC().Format("20060102T150405.000000000")+".json")
+		if err = os.WriteFile(path, data, 0600); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Cases: %d passed / %d failed (%s)\nVerified detectors: TP=%d FP=%d FN=%d TN=%d\nHTML-reflection signals: TP=%d FP=%d FN=%d TN=%d\nThese metrics apply only to this labelled corpus; reflection is not verified XSS.\nResults: %s\n", benchmark.Passed, benchmark.Failed, benchmark.Duration, benchmark.Verified.TP, benchmark.Verified.FP, benchmark.Verified.FN, benchmark.Verified.TN, benchmark.Reflection.TP, benchmark.Reflection.FP, benchmark.Reflection.FN, benchmark.Reflection.TN, path)
+		return benchErr
+	case "test":
+		var r model.Result
+		var err error
+		if selected != nil {
+			r, err = lab.RunCase(ctx, *selected)
+		} else {
+			r, err = lab.Run(ctx, *patched)
+		}
+		if err != nil {
+			return err
+		}
+		if err = db.CreateScan(ctx, r.ID, map[string]any{"profile": "lab", "patched": *patched}); err != nil {
+			return err
+		}
+		return persistResult(db, paths, r, out)
+	case "serve":
+		// Reuse the UI listener checks and shutdown lifecycle through ServeHandler.
+		fmt.Fprintf(out, "Lab: http://%s (patched=%v)\n", *addr, *patched)
+		handler := lab.Handler(*patched)
+		if selected != nil {
+			handler = selected.Handler()
+		}
+		return webui.ServeHandler(ctx, *addr, handler)
+	default:
+		return fmt.Errorf("unknown lab command")
+	}
+}
