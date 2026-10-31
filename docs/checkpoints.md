@@ -22,7 +22,13 @@ no differences in their selected `Search` prefix; this is limited coverage, not 
 negative security result. Summary:
 `anubis-data/training/20261101T050545-parameter-discovery/summary.json` (latest replay after collision guard; Juice Shop `45939342b4ff33c41acd7db0`).
 `make build check` and the labelled 63-case corpus passed. External targets were
-not contacted.
+not contacted. Latest authenticated replay after the control-query collision guard: DVWA,
+bWAPP and VulnNodeApp all reconfirmed their known SQLi positive controls, with cookie
+leak checks passing (`20261101T050519-auth-parameter-discovery`). Latest seven-app
+parameter replay is `20261101T050545-parameter-discovery`; only the endpoint-specific
+Juice Shop `q` lesson found a positive among the narrow root samples. The final
+`make build check` and benchmark passed (63/63 labelled cases; synthetic-corpus metrics
+only).
 
 The authenticated extension fixes two important use cases: preserving a static
 GET form control (`Submit=Submit`) and using benign numeric `candidate_value=1` so
