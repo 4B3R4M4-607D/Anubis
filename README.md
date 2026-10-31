@@ -259,6 +259,10 @@ verifier. Tool traffic has a quota inside the total request budget to leave room
 for crawling and built-in checks. The gateway blocks unsupported methods and
 out-of-scope requests, but a scan can still be partial when a large template set
 uses its bounded tool quota.
+By default, external-tool traffic is capped at one third of `--max-requests`;
+when that allowance is spent the tool is stopped and stderr reports the count,
+allowance, and preserved-budget reason. Increase `--max-requests` when a lab or
+authorized scan needs more verifier requests; the ratio is not configurable yet.
 
 For repeatable, narrow template checks, `--nuclei-template-id ID` can be repeated
 up to ten times. IDs use a restricted identifier syntax; Anubis does not accept
@@ -357,6 +361,9 @@ built-in detector found no reflection), supply an explicit target:
 
 Each explicit URL must be in scope and include query parameters; at most ten can be
 given. The normal rate, tool budget, gateway and session handling still apply.
+For Dalfox v3, Anubis skips page discovery and passes the unique query parameter
+names from each explicit URL, preventing unrelated form submissions. A tool stopped
+at its request quota is reported as a budget stop, not a clean result.
 
 OAST collection is explicit and outbound-only:
 

@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## Explain external-tool budget stops — 2026-11-01
+
+External scanner cancellation caused by gateway budget reservation now reports the
+tool name, requests sent, one-third allowance and gateway reason. The bounded escaped
+fixture run `109e56783d0aa972621df515` reached 30 tool requests under
+`--max-requests 90`; stderr identified the budget stop, and the result was partial.
+`make check` and `make build` passed. The fixed ratio remains a configuration gap to
+evaluate after comparing request coverage across all seven local apps.
+
+The comparison baseline `20261101T041050-curriculum` then reached all seven local
+apps with the built-in profile. All seven scans remained partial; the VulnNodeApp
+LFI canary reproduced after four of twelve selected candidates. Session-cookie and
+canary-content leak checks passed. IDs, counts and remaining per-app gaps are in the
+[lab matrix](lab-coverage-matrix.md); this was a local run only.
+
 ## Dalfox v3 bounded query scan and gateway HEAD support — 2026-11-01
 
 The Dalfox v3 adapter supplies only the parameter names already present in an

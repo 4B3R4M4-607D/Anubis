@@ -1,5 +1,23 @@
 # Hermes development log
 
+## Follow-up — explain tool budget cancellation to operator (2026-11-01)
+
+Tool phases are capped at one third of `--max-requests` by the shared budget
+policy. Before this change, the gateway recorded its reservation reason but the
+scanner stderr only showed a subprocess `CANCELLED` signal. CLI errors now combine
+those facts and include the requests used and allowance. The escaped loopback
+fixture scan `109e56783d0aa972621df515` reached the cap with 30/30 Dalfox requests;
+stderr said it stopped after 30 proxied requests with a 30-request allowance and
+reserved verifier budget. Scan remains partial; no target traffic was outside the
+local fixture. `make check` and `make build` pass. Then
+`python3 scripts/train-seven.py` reached all seven local apps; latest IDs and counts are
+in the lab matrix and raw summary is
+`anubis-data/training/20261101T041050-curriculum/summary.json`. All seven scans were
+partial, and the VulnNodeApp canary path traversal control reproduced. The harness
+checked that fixture cookies and canary contents were not persisted in output or
+artifacts. The one-third ratio itself remains fixed; evaluate it against per-app lab
+coverage before deciding whether to expose it as a setting.
+
 ## Follow-up — Dalfox v3 scoped parameter mode (2026-11-01)
 
 Dalfox v3 now receives `--skip-discovery` plus one `--param` per unique query
@@ -23,10 +41,10 @@ Control review exposed a lab mistake: a historical bWAPP high scan was called a
 patched negative, but after setting level 2 through `security_level_set.php`,
 `/xss_get.php` still reflected the marker verbatim. The historical no-finding run
 does not establish a Dalfox false-negative or patched control because its session
-state was not proven. The matrix now labels it invalid; add an actually escaped
-synthetic HTTP fixture before claiming a patched XSS negative. Next inspect why
-Dalfox is stopped at 30 gateway requests and make the phase limit visible in CLI
-reporting. No external target was contacted.
+state was not proven. The matrix now labels it invalid; an escaped synthetic
+fixture supplied the patched negative control. Compare fixed one-third tool quota
+against coverage across the seven-app curriculum before making the ratio configurable.
+No external target was contacted.
 
 ## Follow-up — Semgrep rule timeout and clean-home toolchain validation (2026-11-01)
 

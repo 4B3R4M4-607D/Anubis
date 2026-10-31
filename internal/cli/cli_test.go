@@ -10,7 +10,25 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"anubis/internal/model"
 )
+
+func TestToolFailureMessageExplainsGatewayBudgetCancellation(t *testing.T) {
+	issues := []model.Issue{{Stage: "gateway", Reason: "request budget reserved for built-in verification"}}
+	got := toolFailureMessage("dalfox", context.Canceled, issues, 30, 90)
+	want := "dalfox stopped after 30 proxied requests (tool allowance: 30, one-third of --max-requests): request budget reserved for built-in verification"
+	if got != want {
+		t.Fatalf("tool budget cancellation message = %q, want %q", got, want)
+	}
+}
+
+func TestToolFailureMessagePreservesNonBudgetError(t *testing.T) {
+	got := toolFailureMessage("dalfox", context.DeadlineExceeded, nil, 12, 90)
+	if got != context.DeadlineExceeded.Error() {
+		t.Fatalf("non-budget tool failure changed: %q", got)
+	}
+}
 
 func TestLocalLifecycle(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "anubis")

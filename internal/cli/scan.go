@@ -418,7 +418,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				finishTool()
 				result.Findings = append(result.Findings, findings...)
 				if runErr != nil {
-					message := e.Scrub(runErr.Error())
+					message := e.Scrub(toolFailureMessage(tool, runErr, gateway.Issues(), e.ToolStats()[tool], *requests))
 					fmt.Fprintln(errOut, message)
 					issues = append(issues, model.Issue{Stage: tool, Reason: message})
 				}
@@ -433,7 +433,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			finishTool()
 			result.Findings = append(result.Findings, findings...)
 			if err != nil {
-				issues = append(issues, model.Issue{Stage: "sqlmap", Reason: e.Scrub(err.Error())})
+				message := e.Scrub(toolFailureMessage("sqlmap", err, gateway.Issues(), e.ToolStats()["sqlmap"], *requests))
+				fmt.Fprintln(errOut, message)
+				issues = append(issues, model.Issue{Stage: "sqlmap", Reason: message})
 			}
 		}
 		result.Issues = append(result.Issues, gateway.Issues()...)
@@ -501,6 +503,22 @@ func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei bool
 		plan = append(plan, "sqlmap")
 	}
 	return plan
+}
+
+func toolFailureMessage(name string, err error, gatewayIssues []model.Issue, requests, maxRequests int) string {
+	if err == nil {
+		return ""
+	}
+	raw := err.Error()
+	if strings.Contains(strings.ToLower(raw), "cancel") {
+		for _, issue := range gatewayIssues {
+			if strings.Contains(issue.Reason, "request budget reserved") {
+				allowance := max(1, maxRequests/3)
+				return fmt.Sprintf("%s stopped after %d proxied requests (tool allowance: %d, one-third of --max-requests): %s", name, requests, allowance, issue.Reason)
+			}
+		}
+	}
+	return raw
 }
 
 func persistResult(db *store.Store, paths config.Paths, r model.Result, out io.Writer) error {

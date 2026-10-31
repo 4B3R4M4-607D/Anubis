@@ -12,25 +12,26 @@ curriculum ran on 2026-11-01 with fixture login for DVWA, bWAPP, WebGoat, WebWol
 and VulnNodeApp. WebGoat and WebWolf seeds were reached. All scans are partial;
 the table records exercised coverage, not a clean result.
 
-Artifacts: latest rerun `anubis-data/training/20261101T034659-curriculum/`, previous
+Artifacts: latest rerun `anubis-data/training/20261101T041050-curriculum/`, previous
+`20261101T034659-curriculum/`, earlier
 round-robin baseline `anubis-data/training/20261101T020856-curriculum/`, plus the DVWA
 impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 
-Latest seven-app scan IDs: Juice Shop `9b4aecfa6f42c1feac4cdefd`, DVWA low
-`0d5065d2d0ac714c7241ee30`, VulnerableApp `b913dc32eae4b6cf9305046f`, WebGoat
-`8a7a39a5393d041320ab0d1f`, WebWolf `0b8eb1042661c6cf77e9ddcd`, bWAPP
-`415829fa8b3dc0e953389069`, and VulnNodeApp `c1b677490d5cef9c12901b97`.
+Latest seven-app scan IDs: Juice Shop `1920e3a3475106047911dabe`, DVWA low
+`eba0101884aad72247106721`, VulnerableApp `9963ddbbbc893a02173e3791`, WebGoat
+`cc410ed3ac7e71c9a5604aac`, WebWolf `507c8eba0dcc4bcb47c69b32`, bWAPP
+`3cb5027da1acd2aed2e9b20e`, and VulnNodeApp `dbdae4de6249fbffd0336d50`.
 
 ## Session and method matrix
 
 | Application | Session | Seed reached | Requests (crawl/verify) | Endpoints | Surfaces | Verdicts |
 | --- | --- | --- | --- | --- | --- | --- |
-| Juice Shop `38101` | anonymous | yes | 63 (32/31) | 30 | 11 | 1 verified |
+| Juice Shop `38101` | anonymous | yes | 63 (32/31) | 30 | 11 | 1 verified, 10 observations |
 | VulnerableApp `38103` | anonymous | yes | 69 (60/9) | 60 | 0 | 4 observations |
-| DVWA `38102` (low) | fixture authenticated | yes | 117 (56/61) | 54 | 16 | 2 verified, 1 potential |
+| DVWA `38102` (low) | fixture authenticated | yes | 117 (56/61) | 54 | 16 | 2 verified, 1 potential, 56 observations |
 | DVWA `38102` (impossible) | fixture authenticated | yes | 114 (55/59) | 56 | 14 | 0 (negative control; workflow 2/2 passed) |
-| VulnNodeApp `38107` | fixture authenticated | yes | 258 (25/233) | 25 | 9 | 2 verified, 2 potential |
-| bWAPP `38106` | fixture authenticated | yes | 101 (62/39) | 60 | 12 | 4 potential |
+| VulnNodeApp `38107` | fixture authenticated | yes | 258 (25/233) | 25 | 9 | 2 verified, 2 potential, 58 observations |
+| bWAPP `38106` | fixture authenticated | yes | 101 (60/41) | 60 | 12 | 4 potential, 21 observations |
 | WebGoat `38104` | fixture authenticated | yes | 38 (12/26) | 12 | 0 | 7 observations |
 | WebWolf `38105` | fixture authenticated | yes | 38 (11/27) | 11 | 3 | 9 observations |
 

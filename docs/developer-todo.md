@@ -77,7 +77,7 @@ Port lab 38101–38107.
   anggap kecocokan payload sebagai finding.
 - [x] Wordlist jobs di-schedule round-robin: satu kandidat per entry per putaran;
   regression test membuktikan urutan A1,B1,A2,B2.
-- [ ] Pertahankan provenance: manifest memuat pin commit upstream, path, SHA-256,
+- [x] Pertahankan provenance: manifest memuat pin commit upstream, path, SHA-256,
   lisensi, attribution, kategori dan ukuran; tidak clone seluruh repo.
 - [x] Manager tests membuktikan HTTP 503, context cancellation dan hash mismatch
   tidak mengganti list valid; tamper terdeteksi oleh verify.
@@ -135,7 +135,8 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   payload URL tetap scoped dan PoC curl dibangun dari URL itu, status tetap potential.
 - [x] Sediakan `--dalfox-target` untuk verifikasi eksplisit tanpa ketergantungan
   pada kandidat built-in; target harus memiliki query dan lolos scope. bWAPP low
-  menghasilkan Dalfox candidates; high patched control tidak menghasilkan temuan.
+  menghasilkan Dalfox candidates. Historical high-level run tanpa temuan bukan
+  kontrol negatif yang valid; endpoint tetap memantulkan marker mentah pada level high.
 - [~] Nuclei exact-template `git-config` diuji pada fixture loopback synthetic:
   positive mengeluarkan satu potential, patched 404 tidak mengeluarkan Nuclei
   finding, masing-masing satu tool request. Adapter/provenance teruji; app-level
@@ -156,8 +157,12 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   mengirim 30 request tool dan tidak menghasilkan finding. Jangan menganggap bWAPP
   `security_level=high` sebagai kontrol negatif: endpoint `/xss_get.php` tetap
   memantulkan marker mentah setelah sesi disetel high.
-- [ ] Periksa mengapa Dalfox dibatalkan tepat di batas 30 request tool dan apakah
-  jatah/timeout yang dilaporkan cukup jelas bagi operator.
+- [x] Batas tool berasal dari aturan global satu pertiga `--max-requests`; verifikasi
+  request-budget cancellation sekarang menampilkan jumlah request, allowance, dan
+  alasan reserve di stderr. Scan fixture `109e56783d0aa972621df515` mencapai 30/30
+  tool requests dan menampilkan pesan tersebut.
+- [ ] Evaluasi apakah rasio satu pertiga perlu menjadi konfigurasi operator setelah
+  baseline tujuh lab dibandingkan.
 - [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai
   potential.
 - [~] Catat tool/version/template snapshot, request spend dan limit. Sesi ini hanya

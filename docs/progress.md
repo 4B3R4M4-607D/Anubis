@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (third update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (fifth update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -17,6 +17,10 @@ own source versions and must not override this board.
   control: a direct response check still returned the raw marker; use an actually
   escaped fixture for patched-control testing. Synthetic escaped HTML fixture
   `7877891317a5e54c17e1032c` was negative (0 Dalfox findings after 30 tool requests).
+- When a gateway budget denial cancels an external scanner, stderr now explains
+  requests used, the one-third tool allowance, and the preserved-budget reason.
+  Escaped-fixture scan `109e56783d0aa972621df515` reached the 30-request cap and
+  verified this message end-to-end; the result remains partial.
 
 - Local deterministic Go CLI, SQLite schema 3, Markdown/JSON evidence and read-only
   localhost reader. Runtime has no LLM dependency.
@@ -97,24 +101,20 @@ Build, vet and race tests pass. Labelled corpus: 63/63 cases; verified TP/FP/FN/
 real-world accuracy estimates.
 
 All seven applications are running. Latest full curriculum (built-in engine only,
-rerun 2026-11-01 after the Semgrep timeout change)
-reached all seven: Juice Shop 63/30 (1 verified SQLi), VulnerableApp 69/60 (4
-observations; method-profile gap), DVWA low 117/54 (2 verified, 1 potential),
-DVWA impossible 114/56 (0 findings; fresh-token workflow 2/2 passed), VulnNodeApp
-258/25 (2 verified, 2 potential including canary path traversal), bWAPP 101/60
-(4 potential reflections), WebGoat 38/12 (7 observations), and WebWolf 38/11
+rerun 2026-11-01 after Dalfox scoping and budget-error changes) reached all seven:
+Juice Shop 63/30 (1 verified, 10 observations), VulnerableApp 69/60 (4 observations),
+DVWA low 117/54 (2 verified, 1 potential, 56 observations), VulnNodeApp 258/25
+(2 verified, 2 potential including canary path traversal), bWAPP 101/60
+(4 potential, 21 observations), WebGoat 38/12 (7 observations), and WebWolf 38/11
 (9 observations). All scans are partial. Per-module expected-versus-observed detail
 and scan IDs: [lab coverage matrix](lab-coverage-matrix.md). Latest raw summary is
-under ignored `anubis-data/training/20261101T034659-curriculum/`; latest scan IDs
-are listed in [lab coverage matrix](lab-coverage-matrix.md). The dedicated
-DVWA impossible control is from `20261101T014128-curriculum/`.
+under ignored `anubis-data/training/20261101T041050-curriculum/`. The dedicated
+DVWA impossible control remains from `20261101T014128-curriculum/`.
 
-Real-target integration check (InstaDeep, one explicitly scoped wildcard, GET-only,
-1 rps, 45 requests): 39 out-of-scope URLs blocked without a request leaving scope,
-7 in-scope endpoints fetched, 0 verified/potential findings, 4 vendored-JS
-observations. The apex host was only reached because `*.instadeep.com` is the
-operator's include; confirm the 9-entry scope list before reporting. Scan IDs and
-constraints are in [hermes.md](hermes.md#6-uji-integrasi-target-nyata-instadeep-yeswehack).
+Historical real-target integration check (InstaDeep) is not current readiness
+evidence: it used an incomplete wildcard scope and the operator's full 9-entry
+scope list is still unverified. Do not resume external assessment until that list
+is explicitly checked and recorded.
 
 GET continuation and a dedicated kill/restart fixture passed. Latest JSON-workflow
 continuation passed `make build check`, 63-case corpus and VulnerableApp rerun
