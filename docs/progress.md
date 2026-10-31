@@ -1,5 +1,9 @@
 # Current progress
 
+Latest implementation: [execution-20261031.md](execution-20261031.md) records
+Netscape cookie import, robots/sitemap discovery, counter fixes, and a measured
+seven-service baseline. The remainder of the post-Hermes plan is still pending.
+
 Post-Hermes review: [review-next-plan.md](review-next-plan.md) records code-level
 issues and the next milestones for Netscape cookies, form/POST request handling,
 robots/sitemap, tool-backed evidence, optional browser, OAST and tool dependencies.

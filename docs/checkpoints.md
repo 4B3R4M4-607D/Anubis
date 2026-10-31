@@ -1,5 +1,11 @@
 # Development checkpoints
 
+## Cookie/discovery implementation checkpoint — 2026-10-31
+
+Commit subject: `feat: import Netscape sessions and discover robots and sitemaps`.
+Details, measured seven-service baseline, validation and remaining milestones:
+[execution-20261031.md](execution-20261031.md).
+
 Checkpoints describe source state and reproducible verification. They are not
 runtime scan-resume checkpoints. Local Git commits preserve source; ignored
 evidence, private inputs, toolchains, containers and volumes need separate backup.

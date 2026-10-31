@@ -21,6 +21,8 @@ import (
 )
 
 type Options struct {
+	Robots, Sitemap                                bool
+	Cookies                                        *SessionCookies
 	Include, Exclude                               []string
 	Threads, Rate, MaxPages, MaxDepth, MaxRequests int
 	AllowPrivate                                   bool
@@ -70,7 +72,10 @@ func New(opts Options) (*Engine, error) {
 	if e != nil {
 		return nil, e
 	}
-	if len(opts.Headers) > 0 {
+	if opts.Cookies != nil && opts.Headers.Get("Cookie") != "" {
+		return nil, fmt.Errorf("cookies-file conflicts with raw Cookie header")
+	}
+	if len(opts.Headers) > 0 || opts.Cookies != nil {
 		explicit := false
 		for _, raw := range opts.Include {
 			explicit = explicit || origin(raw) != ""
@@ -79,11 +84,15 @@ func New(opts Options) (*Engine, error) {
 			return nil, fmt.Errorf("custom headers require at least one explicit http(s) target URL; domain/wildcard discovery alone cannot authorize credential forwarding")
 		}
 	}
+	secrets := headerSecrets(opts.Headers)
+	if opts.Cookies != nil {
+		secrets = append(secrets, headerSecrets(http.Header{"Cookie": opts.Cookies.values})...)
+	}
 	id := make([]byte, 12)
 	if _, e = rand.Read(id); e != nil {
 		return nil, e
 	}
-	return &Engine{options: opts, policy: p, http: newFetcher(p, opts), secrets: headerSecrets(opts.Headers), result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}}, nil
+	return &Engine{options: opts, policy: p, http: newFetcher(p, opts), secrets: secrets, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}}, nil
 }
 
 func (e *Engine) ID() string              { return e.result.ID }
@@ -154,6 +163,9 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 			seen[raw] = true
 			queue = append(queue, page{raw, source, depth})
 		}
+	}
+	if e.options.Robots || e.options.Sitemap {
+		e.discoverMetadata(ctx, push)
 	}
 	for _, r := range e.policy.Include {
 		if r.Scheme != "" {

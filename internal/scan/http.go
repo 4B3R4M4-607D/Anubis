@@ -60,6 +60,7 @@ type fetcher struct {
 	requests, retries, maxRequests int
 	reserved                       int
 	stages                         map[string]int
+	cookies                        *SessionCookies
 	headers                        http.Header
 	headerOrigins                  map[string]bool
 }
@@ -121,7 +122,7 @@ func newFetcher(p scope.Policy, opts Options) *fetcher {
 			origins[o] = true
 		}
 	}
-	return &fetcher{slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reservedBudget(opts.MaxRequests), stages: map[string]int{}, headers: opts.Headers, headerOrigins: origins}
+	return &fetcher{slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reservedBudget(opts.MaxRequests), stages: map[string]int{}, cookies: opts.Cookies, headers: opts.Headers, headerOrigins: origins}
 }
 
 func pause(ctx context.Context, d time.Duration) error {
@@ -175,8 +176,9 @@ func (f *fetcher) do(ctx context.Context, raw, stage string) (response, error) {
 				limit -= f.reserved
 			}
 			if f.requests >= limit {
+				exhausted := f.requests >= f.maxRequests
 				f.mu.Unlock()
-				if f.requests >= f.maxRequests {
+				if exhausted {
 					return response{}, errBudgetExhausted
 				}
 				return response{}, errReservedBudget
@@ -204,6 +206,11 @@ func (f *fetcher) do(ctx context.Context, raw, stage string) (response, error) {
 			return response{}, e
 		}
 		req.Header.Set("User-Agent", "Anubis/0.2 (+authorized-assessment)")
+		if f.headerOrigins[origin(raw)] && f.cookies != nil {
+			for _, c := range f.cookies.Cookies(req.URL) {
+				req.AddCookie(c)
+			}
+		}
 		req.Header.Set("Accept", "text/html,application/javascript,application/json;q=0.8,*/*;q=0.1")
 		if f.headerOrigins[origin(raw)] {
 			for name, values := range f.headers {

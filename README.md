@@ -146,6 +146,18 @@ built-in checks run. The summary prints `Requests by stage: crawl=… verify=…
 
 ## Authenticated requests
 
+Netscape cookie snapshots can be imported with `--cookies-file private/cookies.txt`
+or the input-only alias `--cookie-jar`. Cookies obey domain/path/Secure/expiry
+and the explicit target-origin boundary. Import does not write the source file,
+rotate cookies from Set-Cookie, or log in automatically. Combining an imported
+jar with a raw `-H 'Cookie: ...'` is rejected. Curl evidence references a private
+cookie-file placeholder.
+
+Optional `--robots --sitemap` enables bounded metadata discovery. These sources
+remain subject to scope, exclusions, route policy and the shared request budget.
+Sitemap indexes are limited to ten documents and 200 locations per document;
+XML directives are rejected. Gzipped sitemap files are not yet supported.
+
 Anubis supports assessment with or without authentication. Supply an existing
 session with repeatable `-H` / `--header`, with flags before targets:
 

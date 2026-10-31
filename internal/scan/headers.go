@@ -78,6 +78,9 @@ func (e *Engine) CurlPoC(raw string) string {
 			cmd += " -H " + redact.Shell(name+": [REDACTED]")
 		}
 	}
+	if e.options.Cookies != nil && e.http.headerOrigins[origin(raw)] {
+		cmd += " --cookie /path/to/private-cookies.txt"
+	}
 	return cmd + " -- " + redact.Shell(e.Scrub(redact.URL(raw)))
 }
 

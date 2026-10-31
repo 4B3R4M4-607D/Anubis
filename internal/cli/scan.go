@@ -28,7 +28,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	var includes, excludes values
+	robots := fs.Bool("robots", false, "discover scoped robots.txt paths")
+	sitemap := fs.Bool("sitemap", false, "discover scoped sitemap.xml entries")
 	var initialSeeds values
+	cookiesFile := fs.String("cookies-file", "", "import Netscape cookie file; runtime only")
+	fs.StringVar(cookiesFile, "cookie-jar", "", "alias for --cookies-file (input only)")
 	var headerLines values
 	fs.Var(&headerLines, "H", "request header 'Name: value'; repeatable; explicit target origins only")
 	fs.Var(&headerLines, "header", "alias for -H")
@@ -51,6 +55,17 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		return err
 	}
 	includes = append(includes, fs.Args()...)
+	var cookies *scan.SessionCookies
+	if *cookiesFile != "" {
+		data, err := os.ReadFile(*cookiesFile)
+		if err != nil {
+			return err
+		}
+		cookies, err = scan.ParseCookies(data)
+		if err != nil {
+			return err
+		}
+	}
 	if *headersFile != "" {
 		data, err := os.ReadFile(*headersFile)
 		if err != nil {
@@ -101,7 +116,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	ctx, cancel := context.WithTimeout(ctx, *duration)
 	defer cancel()
-	opts := scan.Options{Include: includes, Exclude: excludes, Seeds: initialSeeds, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	opts := scan.Options{Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err
@@ -272,6 +287,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		result.Issues = append(result.Issues, model.Issue{Stage: "coverage", Reason: "full CVE corpus unavailable; Nuclei used only the bundled Git HEAD template if it ran"})
 	}
 	result.Requests, result.Retries = e.HTTPStats()
+	result.RequestsByStage = e.StageStats()
 	result.Duration = time.Since(result.Started)
 	if result.Status == "completed" {
 		result.Status = "partial"
