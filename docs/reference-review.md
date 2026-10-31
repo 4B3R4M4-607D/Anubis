@@ -63,7 +63,7 @@ mengganti desain Anubis. Anubis tetap runtime zero-token dan operator-assisted.
   source. Review ini mengambil konsep, tanpa copy source; status lisensi setiap
   komponen perlu diverifikasi sebelum ada rencana reuse kode/dependency.
 
-## Prioritas lanjutan berdasarkan hasil review
+## Prioritas saat review awal (sebagian sudah selesai; lihat roadmap aktif)
 
 1. Evidence/VerificationAttempt IDs + provenance + contradiction records.
    Korelasikan built-in/Dalfox/sqlmap pada request context yang sama tanpa

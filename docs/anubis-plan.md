@@ -1,6 +1,11 @@
 # Anubis Implementation Plan
 
-Status: **Final — siap dipecah menjadi task implementasi**
+Status: **Roadmap aktif — produk masih experimental alpha.** Dokumen ini berisi
+arah produk dan milestone berikutnya; status fitur nyata mengikuti
+[progress](progress.md), bukan target V0 historis di bawah.
+
+Review referensi terbaru: [THORN dan BLACK-RECON](reference-review.md).
+TODO eksekusi untuk developer berikutnya: [developer-todo.md](developer-todo.md).
 
 ## Produk
 
@@ -181,3 +186,60 @@ Hal berikut tidak memblokir implementasi dan akan dikalibrasi melalui regression
 - Crawl depth dan jumlah halaman per host.
 - Ambang peringatan penggunaan disk.
 - Target RAM dan durasi scan yang realistis.
+
+
+## Roadmap aktif setelah review THORN/BLACK-RECON
+
+Diperbarui 2026-11-01 setelah implementation checkpoint `05d7dec`. Review source
+referensi tercatat di [reference-review.md](reference-review.md); tidak ada kode
+referensi yang disalin atau dijalankan. Ambil konsep lalu implementasikan dengan
+request boundary, redaksi, dan model bukti Anubis sendiri.
+
+### Sudah diadopsi ke Anubis
+
+| Konsep | Kondisi saat ini | Batas yang harus dipertahankan |
+| --- | --- | --- |
+| Evidence pool/provenance | Evidence IDs dan korelasi per scan/context/origin/method/parameter; hasil tool tidak otomatis dipromosikan | Belum ada request/response provenance lengkap atau contradiction resolution; scan start bukan timestamp request |
+| Fair candidate scheduling | Crawler rotasi origin, quota fase tool, penghitung request dan issue | Quota tetap bisa habis; hasil proses sukses tidak berarti coverage penuh |
+| Typed workflow | GET/POST step, assertion, input/JSON scalar extraction, encoding berdasarkan lokasi | Session renewal manual; bukan CSRF effect verifier atau business logic engine |
+| Resume/state | Sanitized per-batch GET frontier ke scan baru, schema SQLite 3 | Tidak melanjutkan POST/workflow/tool; belum ada stage fingerprint/replay |
+| Discovery cache | Cache run-local untuk aset JS/CSS tertentu; verifier dikecualikan | Jangan perluas ke authenticated dynamic response, nonce, body atau confirmation |
+| Coverage accounting | Method/context endpoint, tool counters, frontier gaps dan workflow outcomes | Perlu mengukur coverage tiap modul/aplikasi, tidak menyimpulkan clean dari scan partial |
+
+Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-resume.md).
+
+### Milestone aktif
+
+1. **Workflow correctness dan redaction.** Tambahkan fixture negatif/positif untuk
+   JSON extraction, input ambigu/disabled, encoding query/header/form, POST gagal
+   dan secret canary lintas CLI/DB/report/audit. Kriteria selesai: assertion gagal
+   berhenti, POST ambigu tidak retry, interpolasi tidak mengubah origin/path, dan
+   nilai nonce tidak muncul di hasil tersimpan.
+2. **Curriculum modul aplikasi.** Isi matriks positif/patched per modul dari tujuh
+   service lokal. Mulai dari gap akses, discovery SPA, auth/session, request method,
+   dan verifier. Setiap gap punya reproducer dan kontrol; semua temuan tool tetap
+   status potential sampai operator mereproduksi atau verifier punya proof memadai.
+3. **OAST terukur.** Buktikan callback nyata outbound melalui provider yang dipilih
+   operator; korelasikan token callback unik dengan request, uji timeout/expired/
+   duplicate dan callback asing. Jangan klaim SSRF terverifikasi dari listener
+   hidup saja.
+4. **Keputusan browser.** Tetap off/manual sampai kebutuhan konkret ada. Bila
+   diteruskan, buktikan proxy/egress untuk halaman, subresource, redirect, dan
+   browser runtime serta kontrol positif-negatif sebelum verdict XSS berubah.
+5. **Portabilitas dan rilis.** Uji install sebagai user non-root di host Linux
+   bersih: libc, Python venv, dependency/tool checksums, rollback, error dan
+   pemakaian CPU/RAM/disk. Baru tetapkan platform support dan baseline performa.
+6. **Resume stage (opsional).** Lakukan hanya bila ada use case: fingerprint
+   scope/policy, method/URL/body hash, session generation nonrahasia, tool/config/
+   template hash dan hasil stage. POST yang hasilnya ambigu tidak otomatis diulang.
+
+Urutan task dan command acceptance untuk developer berikutnya ada di
+[developer-todo.md](developer-todo.md). Setiap milestone harus mencatat planned,
+attempted, completed, skipped dan alasan; jalankan regression yang relevan.
+
+### Di luar target milestone ini
+
+Auto-login/credential guessing, multi-role BAC/business logic, mass exploitation,
+stealth/evasion, pemindaian infrastruktur, dan klaim bahwa corpus sintetis
+mewakili akurasi dunia nyata. Anubis tetap membantu operator; reproduction,
+impact, screenshot dan laporan final tetap tanggung jawab pentester.

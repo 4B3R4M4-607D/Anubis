@@ -147,3 +147,13 @@ recovery and return-handoff checklist. Linked from README, handoff and progress.
 Documentation-only checkpoint; local documentation links and `git diff --check`
 passed. No engine changes, lab reruns or new scan coverage claims. Commit subject:
 `docs: add ordered developer takeover and acceptance checklist`.
+
+## 2026-11-01 — roadmap updated from reference review
+
+Updated [anubis-plan.md](anubis-plan.md) with adopted concepts, current
+implementation limits and active milestones for workflow controls, module-level
+lab coverage, OAST validation, browser containment, portability and optional
+stage resume. Marked the original recommendations in
+[reference-review.md](reference-review.md) as a historical snapshot to prevent
+duplicating work already present in Anubis. Local plan links and `git diff --check`
+passed. No engine tests were run for this documentation change.
