@@ -1,5 +1,22 @@
 # Development checkpoints
 
+## Dalfox v3 bounded query scan and gateway HEAD support — 2026-11-01
+
+The Dalfox v3 adapter supplies only the parameter names already present in an
+operator-selected GET URL and uses `--skip-discovery`; this prevents unrelated
+form POST attempts while retaining explicit query testing. On authenticated bWAPP
+low, run `aad3535874869361955571e1` produced four Dalfox potential records with 30
+tool requests and zero POST denials. The escaped loopback control
+`7877891317a5e54c17e1032c` produced zero Dalfox findings after 30 requests. Both
+are partial because the global policy reserves only one third of `--max-requests`
+for scanner tools. The bWAPP high-level XSS page still reflects a marker verbatim;
+the historical no-finding run is no longer considered a patched negative control.
+
+The gateway accepts zero-body HEAD requests under the same scope, rate and request
+budgets as GET. HEAD with a request body and unsupported methods remain denied;
+regression tests cover both paths. `make build check` and the labelled benchmark
+passed 63/63. No external target was contacted.
+
 ## Semgrep bundle timeout and fresh data-home toolchain — 2026-11-01
 
 Semgrep defaulted to a five-second per-rule timeout and reported one timeout on a

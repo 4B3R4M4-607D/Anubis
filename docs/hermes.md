@@ -1,5 +1,33 @@
 # Hermes development log
 
+## Follow-up — Dalfox v3 scoped parameter mode (2026-11-01)
+
+Dalfox v3 now receives `--skip-discovery` plus one `--param` per unique query
+parameter on the operator-selected URL. Its normal query scan remains enabled, but
+it no longer discovers and submits unrelated page forms. The tool still runs through
+the scope/rate/request-budget gateway. Regression tests and `make build` passed.
+
+On authenticated bWAPP low, scan `aad3535874869361955571e1` produced four Dalfox
+potential records on `firstname`/`lastname`, used 30 tool requests at 2 rps, and
+recorded zero POST policy denials. It stopped at its tool allowance and remains
+partial; the result is candidate evidence, not a verified XSS report. A preceding
+control attempt using a v2 data home had a 90-second cap and is not used here.
+
+A separate local fixture returned `html.EscapeString(q)` in an HTML text node.
+Dalfox scan `7877891317a5e54c17e1032c` used 30 tool requests and emitted zero
+Dalfox findings. Together with the bWAPP positive, this gives a tested positive /
+escaped-negative pair for the v3 adapter. The fixture is intentionally narrow; it
+does not validate DOM XSS or browser execution.
+
+Control review exposed a lab mistake: a historical bWAPP high scan was called a
+patched negative, but after setting level 2 through `security_level_set.php`,
+`/xss_get.php` still reflected the marker verbatim. The historical no-finding run
+does not establish a Dalfox false-negative or patched control because its session
+state was not proven. The matrix now labels it invalid; add an actually escaped
+synthetic HTTP fixture before claiming a patched XSS negative. Next inspect why
+Dalfox is stopped at 30 gateway requests and make the phase limit visible in CLI
+reporting. No external target was contacted.
+
 ## Follow-up — Semgrep rule timeout and clean-home toolchain validation (2026-11-01)
 
 `make build check` passed: build, `go vet`, and all Go tests under the race detector.

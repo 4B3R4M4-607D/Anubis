@@ -8,7 +8,8 @@ Dokumen ini melengkapi TODO dengan konteks lingkungan dan batas desain.
 Current continuation (2026-11-01):
 [hermes.md](hermes.md) is the latest session log: list-driven, hash-pinned SecLists
 LFI canary verifier; method-aware API coverage; managed Dalfox v3 with an explicit
-scoped target mode; gateway-enforced subprocess cancellation; targeted bWAPP
+scoped target mode and bounded explicit-query parameter scan (bWAPP low retained
+four candidates with zero POST denials); gateway-enforced subprocess cancellation; targeted bWAPP
 positive/patched controls; managed Nuclei exact-template selection; bounded JSON
 POST SQLi replay; duplicate explicit/form POST suppression; and the latest seven-app
 curriculum. A pinned Nuclei `git-config` template was also checked against a

@@ -22,7 +22,7 @@ func TestGatewayScopeMethodAndSideEffects(t *testing.T) {
 	for _, tc := range []struct {
 		method, url string
 		status      int
-	}{{"GET", "http://lab.example/", 200}, {"POST", "http://lab.example/", 403}, {"GET", "http://lab.example/delete", 403}, {"GET", "http://lab.example/private/secret", 502}, {"GET", "http://outside.example/", 502}} {
+	}{{"GET", "http://lab.example/", 200}, {"HEAD", "http://lab.example/", 200}, {"POST", "http://lab.example/", 403}, {"PUT", "http://lab.example/", 403}, {"GET", "http://lab.example/delete", 403}, {"GET", "http://lab.example/private/secret", 502}, {"GET", "http://outside.example/", 502}} {
 		r := httptest.NewRequest(tc.method, tc.url, nil)
 		w := httptest.NewRecorder()
 		g.ServeHTTP(w, r.WithContext(context.Background()))
@@ -30,8 +30,8 @@ func TestGatewayScopeMethodAndSideEffects(t *testing.T) {
 			t.Fatal(tc, w.Code, w.Body.String())
 		}
 	}
-	if calls != 1 {
-		t.Fatal("blocked requests escaped", calls)
+	if calls != 2 {
+		t.Fatal("blocked requests escaped or safe HEAD was not forwarded", calls)
 	}
 	denialRecorded := false
 	for _, issue := range g.Issues() {
@@ -41,6 +41,24 @@ func TestGatewayScopeMethodAndSideEffects(t *testing.T) {
 	}
 	if !denialRecorded {
 		t.Fatal("denied HTTP method was not reported with method detail", g.Issues())
+	}
+}
+
+func TestGatewayRejectsHEADRequestBody(t *testing.T) {
+	calls := 0
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 5, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &Gateway{engine: e}
+	req := httptest.NewRequest(http.MethodHead, "http://lab.example/", strings.NewReader("unexpected"))
+	w := httptest.NewRecorder()
+	g.ServeHTTP(w, req.WithContext(context.Background()))
+	if w.Code != http.StatusForbidden || calls != 0 {
+		t.Fatalf("HEAD with a body was not blocked before upstream: status=%d calls=%d", w.Code, calls)
 	}
 }
 

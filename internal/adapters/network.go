@@ -195,9 +195,21 @@ func (o NetworkOptions) Dalfox(ctx context.Context, targets []string) ([]model.F
 }
 
 func dalfoxArguments(version, target, proxy string, threads, rate int) []string {
-	args := []string{"url", target, "--format", "jsonl", "--silence", "--no-color", "--proxy", proxy}
+	args := []string{"url", target, "--method", "GET", "--format", "jsonl", "--silence", "--no-color", "--proxy", proxy}
 	if strings.HasPrefix(strings.TrimPrefix(version, "v"), "3.") {
-		return append(args, "--workers", strconv.Itoa(threads), "--rate-limit", strconv.Itoa(rate), "--skip-mining", "--timeout", "10", "--retries", "0", "--scan-timeout", "30")
+		args = append(args, "--workers", strconv.Itoa(threads), "--rate-limit", strconv.Itoa(rate), "--skip-mining", "--skip-discovery")
+		seen := map[string]bool{}
+		if parts := strings.SplitN(target, "?", 2); len(parts) == 2 {
+			for _, field := range strings.Split(parts[1], "&") {
+				name, _, _ := strings.Cut(field, "=")
+				name, err := url.QueryUnescape(name)
+				if err == nil && name != "" && !seen[name] {
+					args = append(args, "--param", name)
+					seen[name] = true
+				}
+			}
+		}
+		return append(args, "--timeout", "10", "--retries", "0", "--scan-timeout", "30")
 	}
 	return append(args, "--worker", strconv.Itoa(threads), "--delay", strconv.Itoa(max(1, 1000/rate)), "--skip-headless", "--skip-mining-all", "--skip-bav", "--timeout", "10")
 }

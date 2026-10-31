@@ -81,8 +81,19 @@ func TestDalfoxVersionSpecificBoundedArguments(t *testing.T) {
 		}
 		return false
 	}
+	getOnly := func(args []string) bool {
+		for i := 0; i+1 < len(args); i++ {
+			if args[i] == "--method" {
+				return args[i+1] == "GET"
+			}
+		}
+		return false
+	}
 	v3 := dalfoxArguments("v3.2.4", "http://lab.example/?q=x", "http://127.0.0.1:12345", 1, 2)
-	for _, want := range []string{"--workers", "--rate-limit", "--skip-mining", "--scan-timeout", "30", "--retries", "0"} {
+	if !getOnly(v3) {
+		t.Fatalf("v3 Dalfox must be constrained to the supplied GET URL: %v", v3)
+	}
+	for _, want := range []string{"--workers", "--rate-limit", "--skip-mining", "--skip-discovery", "--param", "q", "--scan-timeout", "30", "--retries", "0"} {
 		if !contains(v3, want) {
 			t.Fatalf("v3 args missing %q: %v", want, v3)
 		}
@@ -93,6 +104,9 @@ func TestDalfoxVersionSpecificBoundedArguments(t *testing.T) {
 		}
 	}
 	v2 := dalfoxArguments("2.13.0", "http://lab.example/?q=x", "http://127.0.0.1:12345", 1, 2)
+	if !getOnly(v2) {
+		t.Fatalf("v2 Dalfox must be constrained to the supplied GET URL: %v", v2)
+	}
 	for _, want := range []string{"--worker", "--delay", "500", "--skip-headless", "--skip-mining-all", "--skip-bav"} {
 		if !contains(v2, want) {
 			t.Fatalf("v2 args missing %q: %v", want, v2)

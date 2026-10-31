@@ -26,7 +26,7 @@ import (
 	"anubis/internal/redact"
 )
 
-// Gateway applies the same scope, rate, retry and GET-only policy to tool HTTP.
+// Gateway applies scope, rate, retry and method/side-effect policy to tool HTTP.
 // It is an application proxy, not a kernel egress sandbox for arbitrary binaries.
 type Gateway struct {
 	URL, CAFile string
@@ -155,7 +155,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "absolute proxy URL required", 400)
 		return
 	}
-	if (r.Method != http.MethodGet && r.Method != http.MethodPost) || !safeRoute(u) {
+	if (r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodPost) || !safeRoute(u) {
 		g.issue(raw, "method/side-effect policy denied: "+r.Method)
 		http.Error(w, "method/side-effect policy denied", 403)
 		return
@@ -163,6 +163,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 65537))
 	if err != nil || len(body) > 65536 {
 		http.Error(w, "body limit exceeded", 413)
+		return
+	}
+	if r.Method == http.MethodHead && len(body) != 0 {
+		g.issue(raw, "method/side-effect policy denied: HEAD request body")
+		http.Error(w, "method/side-effect policy denied", 403)
 		return
 	}
 	if r.Method == http.MethodPost && !g.engine.AllowToolPost(raw, r.Header.Get("Content-Type"), string(body)) {

@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (second update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (third update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -8,6 +8,15 @@ and [training continuation](training-continuation.md). Historical logs describe 
 own source versions and must not override this board.
 
 ## Implemented
+
+- Dalfox v3 explicit GET target mode passes only query parameter names from the
+  selected URL and skips parameter discovery. This avoids POST attempts on unrelated
+  discovered forms while preserving the bWAPP low positive control: four Dalfox
+  candidates, 30 tool requests, zero POST policy denials. The scan remains partial
+  at its tool-request allowance. A bWAPP high setting is not a valid negative XSS
+  control: a direct response check still returned the raw marker; use an actually
+  escaped fixture for patched-control testing. Synthetic escaped HTML fixture
+  `7877891317a5e54c17e1032c` was negative (0 Dalfox findings after 30 tool requests).
 
 - Local deterministic Go CLI, SQLite schema 3, Markdown/JSON evidence and read-only
   localhost reader. Runtime has no LLM dependency.

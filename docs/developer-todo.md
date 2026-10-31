@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint `e283e98`; pengukuran batas
-Semgrep 2 MiB dan dokumentasi hasilnya masih di working tree.
+Terakhir diperbarui: 2026-11-01. Development dilanjutkan dari checkpoint
+`ad551da`; perubahan terbaru tervalidasi pada lab lokal.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -147,8 +147,17 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   >1 MiB tetap di-skip oleh Semgrep dan dicatat oleh stderr. Menaikkan cap manual
   ke 2 MB membuat Semgrep mencoba bundle 1.24 MB (8.58 s), tetapi menghasilkan
   parse/syntax error; jangan menaikkan cap sebelum penanganan bundle tervalidasi.
-- [ ] Kurangi request Dalfox yang ditolak policy dengan meninjau method/path probes;
-  pastikan semua penolakan tetap dicatat dan bukan dikirim upstream.
+- [x] Dalfox v3 menggunakan GET dan parameter dari URL eksplisit, melewati discovery
+  agar tidak mencoba POST ke form hasil crawl. bWAPP low menghasilkan 4 Dalfox
+  potential dengan 30 request tool dan 0 POST denial; run tetap partial karena
+  jatah tool berhenti di 30 request. Hasil: `aad3535874869361955571e1`.
+- [x] Buat kontrol patched XSS yang benar-benar ter-escape untuk Dalfox. Fixture
+  loopback `7877891317a5e54c17e1032c` mengembalikan nilai HTML-escaped; Dalfox
+  mengirim 30 request tool dan tidak menghasilkan finding. Jangan menganggap bWAPP
+  `security_level=high` sebagai kontrol negatif: endpoint `/xss_get.php` tetap
+  memantulkan marker mentah setelah sesi disetel high.
+- [ ] Periksa mengapa Dalfox dibatalkan tepat di batas 30 request tool dan apakah
+  jatah/timeout yang dilaporkan cukup jelas bagi operator.
 - [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai
   potential.
 - [~] Catat tool/version/template snapshot, request spend dan limit. Sesi ini hanya

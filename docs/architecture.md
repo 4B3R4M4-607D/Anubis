@@ -75,7 +75,9 @@ template set may still consume its bounded phase and leave the scan partial; tha
 is a coverage gap, not a clean result.
 
 Dalfox can verify Anubis reflection candidates or scan an operator-supplied,
-scoped GET URL through `--dalfox-target` (up to ten). This explicit route means
+scoped GET URL through `--dalfox-target` (up to ten). For v3, it skips discovery
+and tests only the unique query parameter names present in that exact URL, avoiding
+unrelated form submission attempts while preserving a bounded parameter check. This explicit route means
 Dalfox can be used as an independent candidate generator when the built-in
 reflection detector did not nominate a URL. Dalfox v2/v3 use different CLI
 arguments; the adapter selects by managed version and accepts their structured
