@@ -104,9 +104,14 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   membuat coverage gate seed jika POST eksplisit berhasil. LEVEL_9 secure control
   diuji dengan dua username dan generic error yang sama; tidak ada temuan. Ini
   validasi request/method, bukan validasi detector username-enumeration.
-- [ ] Lanjutkan coverage: bWAPP SQLi/XSS module (page budget), VulnNodeApp JSON
-  endpoint, dan Juice Shop write endpoints. Pertimbangkan parsing katalog API/JSON
-  links tanpa mengirim write request otomatis.
+- [x] bWAPP SQLi GET/Search positif dan security-level-high negatif dijalankan
+  dengan session fixture; hasil positif dibandingkan dengan patched control.
+- [x] Temuan dari SQLmap yang terus mencoba setelah budget ditolak direproduksi:
+  gateway sekarang membatalkan konteks subprocess pada penolakan budget; satu
+  regression test memastikan proses tool berhenti.
+- [ ] Lanjutkan coverage: bWAPP XSS module (page budget), VulnNodeApp JSON endpoint,
+  dan Juice Shop write endpoints. Pertimbangkan parsing katalog API/JSON links
+  tanpa mengirim write request otomatis.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:
   (a) header injection lewat interpolasi, (b) probe SQL kehilangan token preflight,
   (c) form GET yang butuh nilai tombol submit. Ketiganya punya uji regresi.

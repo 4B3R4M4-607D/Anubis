@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -38,8 +39,43 @@ type Gateway struct {
 	mu          sync.Mutex
 	issues      []model.Issue
 	connections map[net.Conn]bool
+	activeTool  *activeToolContext
 	ctx         context.Context
 	cancel      context.CancelFunc
+}
+
+type activeToolContext struct {
+	cancel context.CancelFunc
+}
+
+// ToolContext binds one subprocess to the gateway budget. If the gateway denies
+// traffic for a spent tool/request budget, the subprocess is stopped instead of
+// repeatedly generating requests that cannot be sent.
+func (g *Gateway) ToolContext(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(parent)
+	active := &activeToolContext{cancel: cancel}
+	g.mu.Lock()
+	g.activeTool = active
+	g.mu.Unlock()
+	finish := func() {
+		g.mu.Lock()
+		if g.activeTool == active {
+			g.activeTool = nil
+		}
+		g.mu.Unlock()
+		cancel()
+	}
+	return ctx, finish
+}
+
+func (g *Gateway) cancelActiveTool() {
+	g.mu.Lock()
+	active := g.activeTool
+	g.activeTool = nil
+	g.mu.Unlock()
+	if active != nil {
+		active.cancel()
+	}
 }
 
 func (e *Engine) StartGateway(ctx context.Context, dir string) (*Gateway, error) {
@@ -78,6 +114,7 @@ func (e *Engine) StartGateway(ctx context.Context, dir string) (*Gateway, error)
 
 func (g *Gateway) Close() {
 	g.cancel()
+	g.cancelActiveTool()
 	_ = g.server.Close()
 	g.mu.Lock()
 	for c := range g.connections {
@@ -142,6 +179,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := g.engine.http.request(r.Context(), RequestSpec{URL: raw, Method: r.Method, Headers: headers, Body: string(body)}, stageTool)
 	if err != nil {
+		if errors.Is(err, errReservedBudget) || errors.Is(err, errBudgetExhausted) {
+			g.cancelActiveTool()
+		}
 		g.issue(raw, err.Error())
 		http.Error(w, "Anubis gateway: request denied or upstream failure", 502)
 		return

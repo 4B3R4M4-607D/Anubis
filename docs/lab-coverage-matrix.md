@@ -2,9 +2,10 @@
 
 This matrix records what was actually exercised per application, not what the
 applications are known to contain. A blank "observed" cell is a coverage gap, not
-a clean result. Every row was produced by `scripts/train-seven.py` with the
-built-in engine only (`--builtin-only`), 2 threads, 10 rps, 60 pages, depth 3 and
-a 500-request budget.
+a clean result. The seven-app baseline rows were produced by
+`scripts/train-seven.py` with the built-in engine only (`--builtin-only`), 2 threads,
+10 rps, 60 pages, depth 3 and a 500-request budget. Targeted follow-up lesson rows
+state their own scan IDs and limits.
 
 Environment: `anubis-labs` compose project on loopback 38101-38107. Seven-app
 curriculum ran on 2026-11-01 with fixture login for DVWA, bWAPP, WebGoat, WebWolf,
@@ -42,6 +43,9 @@ impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 | VulnNodeApp `/arbitrary-file-retrieval?filename=` | GET | file read via explicit SecLists candidate + marker | pinned LFI list, filter `etc/passwd`, maximum 12; 4 tried, marker repeated once, 8 selected entries untried | positive canary control; potential only, impact remains operator review | `4b3224feeb69d60f468aa8a5` |
 | bWAPP `/xss_get.php` | GET | raw reflection in two parameters | 4 potential reflections (`firstname`, `lastname`) | correct, XSS stays potential | `8ad939df8db604ce4f4a87d6` |
 | bWAPP SQLi lessons | GET/POST | SQLi present | not reached: crawler hit the page budget before those modules; no request budget left for their parameters | gap | `682b86c039a0c8b63c6ad7c0` |
+| bWAPP `/sqli_1.php?title=` low | GET | SQLi present in SQL Injection (GET/Search) lesson | built-in verifier confirmed MySQL/MariaDB error signature, same-type benign control and repeat; 12 requests at 1 rps | correct positive; high severity, curl PoC emitted with cookie redacted | `b495f0ffd1ec88078b714143` |
+| bWAPP `/sqli_1.php?title=` high | GET | patched control after setting only fixture session to high | 14 requests; 0 verified/potential findings; 4 header observations | correct negative for built-in SQLi detector | `9791e2a6e88f4bc3225e076c` |
+| bWAPP SQLi + sqlmap | GET | deterministic tool corroboration, low level | managed sqlmap 1.10.11 reached 33-request tool allowance; gateway denied the next request and terminated the subprocess. No sqlmap finding before budget; built-in SQLi finding remained verified. | tool corroboration inconclusive, budget limit correctly enforced | `1e7df4dbba3705f003d5ae58` |
 | WebGoat `/WebGoat/` and WebWolf `/WebWolf/` seeds | GET | authenticated learning apps | 38 and 38 requests, 12 and 11 endpoints; 7 and 9 observations, no verified/potential findings | access reached, lesson-specific authenticated workflows remain unassessed | `4dec421b3693410d5ba3b0b3`, `a909069c60fbc0eb58490f4f` |
 | VulnerableApp `/VulnerableApp/*` | GET/JSON/POST | many lessons | 60 endpoints fetched, 9 verify requests: module routes are path-based with POST/JSON bodies, which GET-only profile does not schedule | gap (method profile) | `e34937303b1ae125b792b463` |
 | VulnerableApp Authentication LEVEL_8 | POST form → JSON | explicit request-file transport control; dummy credentials | POST returned HTTP 200 JSON `Invalid credentials`; GET to the same POST-only route returned 405. Anubis records both methods and no longer treats this expected 405 as a failed seed when the explicit method succeeded. No vulnerability verdict claimed. | method/API transport control passed | `b523d9ceb8148a534e9ad859` |

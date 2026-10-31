@@ -50,6 +50,11 @@ URL origins. The external-tool gateway uses that same fetcher, so credentials do
 not enter subprocess arguments/environment. The gateway handles HTTP and HTTPS
 with an ephemeral local CA. It forwards allowed GET routes and explicitly authorized bounded POST form
 actions; tools that ignore proxy settings are outside its containment guarantees.
+Each external scanner subprocess runs under a gateway-linked context. When the
+gateway denies a request because that phase/request budget is spent, it cancels
+the active subprocess so the tool cannot keep generating requests that will only
+be rejected. Tool traffic counters include sent requests; gateway issues account
+for the budget stop.
 
 ## Discovery and verdicts
 

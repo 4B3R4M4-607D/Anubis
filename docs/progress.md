@@ -13,6 +13,8 @@ own source versions and must not override this board.
   localhost reader. Runtime has no LLM dependency.
 - Scope/OOS, DNS pinning, exact-origin sessions, rate/concurrency limits, bounded
   retries and total request budget with verifier reserve and per-stage/tool counts.
+- Gateway budget exhaustion cancels the active scanner subprocess, preventing
+  repeated denied requests after its tool allowance is spent.
 - Manual headers and Netscape cookies, runtime secret redaction, scoped HTTP/HTTPS
   tool gateway. Login and session-cookie renewal remain operator responsibilities.
 - Explicit POST-only JSON API routes can be supplied with `--request-file`. A
@@ -125,9 +127,9 @@ checkpoints: `cb92a72`, `76b7db5`, `189c4a5`, `7f04a75`, `f50bce1`.
    request correlation before claiming SSRF or blind-injection verification.
 3. Prove browser proxy containment and execution controls before enabling automatic
    browser XSS verification. Potential findings stay potential in the meantime.
-4. Find and exercise one authenticated JSON/API lesson from VulnerableApp through an
-   explicit request-file, with a patched/negative control. Add nested JSON and
-   multipart support as separate request-format work.
+4. Continue method-aware lab training: explicit VulnerableApp POST transport is
+   demonstrated, but API discovery and username-enumeration detection are open. Add
+   nested JSON and multipart support only with safe controls.
 5. Measure fresh-host installation, libc/Python compatibility and resource use for
    release packaging. Managed install success here is not portability evidence.
 6. Design complete stage-artifact fingerprints if tool-stage resume is needed.
@@ -139,3 +141,18 @@ interpolation is unsupported. Tool gateway is not an OS egress sandbox. Training
 has not exhausted every lesson in the deployed apps. Read [handoff](handoff.md)
 before continuing; update this board and create a local source checkpoint after
 validated changes. Do not publish private evidence or push without a request.
+
+## Follow-up after method/API lesson (2026-11-01)
+
+The targeted bWAPP SQL Injection (GET/Search) low lesson produced one built-in
+verified finding after a database signature, same-type benign control, and repeat.
+The same endpoint at fixture security level `high` produced 0 verified/potential
+findings. Managed sqlmap reached its 33-request allowance; the gateway denied one
+request and canceled the subprocess. Before that change it continued making 1,842
+denied proxy attempts. sqlmap did not produce an independent match before budget;
+do not count it as corroborating evidence. Scan IDs and partial-coverage reasons:
+[lab matrix](lab-coverage-matrix.md). The bWAPP session fixture was restored to low.
+
+Validation after the change: gateway/CLI tests passed; build/check and the full
+seven-app curriculum are recorded in the latest [Hermes entry](hermes.md). Targeted
+artifacts remain ignored in `anubis-data/artifacts/`.

@@ -341,7 +341,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			network = adapters.NetworkOptions{Manager: m, Proxy: gateway.URL, CAFile: gateway.CAFile, Scratch: filepath.Join(paths.Artifacts, e.ID()), Threads: *threads, Rate: *rate, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub}
 			if _, _, err = m.Snapshot("katana"); err == nil && !*skipKatana {
 				e.SetToolPhase("katana")
-				discovered, crawlErr := network.Katana(ctx, seeds)
+				toolCtx, finishTool := gateway.ToolContext(ctx)
+				discovered, crawlErr := network.Katana(toolCtx, seeds)
+				finishTool()
 				e.AddSeeds(discovered)
 				if crawlErr != nil {
 					message := e.Scrub(crawlErr.Error())
@@ -363,16 +365,17 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		}
 		if len(targets) > 0 {
 			for _, tool := range []string{"nuclei", "dalfox"} {
+				if tool == "dalfox" && *skipDalfox {
+					continue
+				}
 				var findings []model.Finding
 				var runErr error
+				toolCtx, finishTool := gateway.ToolContext(ctx)
 				switch tool {
 				case "nuclei":
 					e.SetToolPhase("nuclei")
-					findings, runErr = network.Nuclei(ctx, targets)
+					findings, runErr = network.Nuclei(toolCtx, targets)
 				case "dalfox":
-					if *skipDalfox {
-						continue
-					}
 					e.SetToolPhase("dalfox")
 					candidates := []string{}
 					seen := map[string]bool{}
@@ -386,8 +389,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 						candidates = candidates[:10]
 						issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 10"})
 					}
-					findings, runErr = network.Dalfox(ctx, candidates)
+					findings, runErr = network.Dalfox(toolCtx, candidates)
 				}
+				finishTool()
 				result.Findings = append(result.Findings, findings...)
 				if runErr != nil {
 					message := e.Scrub(runErr.Error())
@@ -400,7 +404,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			e.SetToolPhase("sqlmap")
 		}
 		for _, target := range sqlmapTargets {
-			findings, err := network.SQLMap(ctx, target, *sqlmapParam)
+			toolCtx, finishTool := gateway.ToolContext(ctx)
+			findings, err := network.SQLMap(toolCtx, target, *sqlmapParam)
+			finishTool()
 			result.Findings = append(result.Findings, findings...)
 			if err != nil {
 				issues = append(issues, model.Issue{Stage: "sqlmap", Reason: e.Scrub(err.Error())})

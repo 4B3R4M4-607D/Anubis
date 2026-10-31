@@ -44,6 +44,29 @@ automatic scheduling read-only, and add deliberate request-file lessons for JSON
 and multipart only when safe controls are available. The current request-file path
 already supports top-level scalar JSON reflection and urlencoded POST bodies.
 
+### bWAPP SQLi positive/patched pair and tool-budget cancellation
+
+The bWAPP menu exposed `/sqli_1.php` (SQL Injection GET/Search), with `title` and
+`action=search`. A fixture session at low security produced a built-in verified
+MySQL/MariaDB error-based SQLi after control and repeat: scan
+`b495f0ffd1ec88078b714143` (12 requests, 1 rps, 1 endpoint under test). The same
+route after changing only that session to `security_level=2` yielded no SQLi
+finding: `9791e2a6e88f4bc3225e076c` (14 requests). Four header observations are
+not SQLi verdicts; both scans remain partial because crawl depth was deliberately
+zero and browser/template coverage is unavailable. Fixture level was restored to
+low afterward.
+
+Installed managed sqlmap 1.10.11 without sudo. In a bounded low-level run, Anubis
+allowed its 33-request tool allotment and the built-in verifier still produced the
+verified finding. The first run revealed sqlmap continued probing the gateway after
+budget denial, generating 1,842 rejected requests. Added gateway-linked subprocess
+cancellation (`Gateway.ToolContext`) and a regression check. Re-run
+`1e7df4dbba3705f003d5ae58` stopped on the first budget denial (33 tool requests,
+one denied request) and recorded the killed process. SQLmap did not emit its own
+structured match before its budget; no independent tool confirmation is claimed.
+The scan also records the expected missing managed Nuclei installation in this data
+home, so it is not a complete toolchain run.
+
 ---
 
 Laporan sesi pengembangan engine Anubis. Dokumen lain tetap berbahasa Inggris dan

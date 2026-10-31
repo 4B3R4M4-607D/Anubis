@@ -228,9 +228,11 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
    berhenti, POST ambigu tidak retry, interpolasi tidak mengubah origin/path, dan
    nilai nonce tidak muncul di hasil tersimpan.
 4. **Curriculum modul aplikasi.** Isi matriks positif/patched per modul dari tujuh
-   service lokal. Mulai dari gap akses, discovery SPA, auth/session, request method,
-   dan verifier. Setiap gap punya reproducer dan kontrol; semua temuan tool tetap
-   status potential sampai operator mereproduksi atau verifier punya proof memadai.
+   service lokal. Targeted bWAPP SQLi GET/Search kini punya kontrol low positif dan
+   high negatif; SQLmap budget exhaustion juga memicu pembatalan subprocess. Lanjutkan
+   ke bWAPP XSS, discovery SPA dan Juice Shop write surfaces. Setiap gap punya
+   reproducer dan kontrol; semua temuan tool tetap status potential sampai operator
+   mereproduksi atau verifier punya proof memadai.
 5. **OAST terukur.** Buktikan callback nyata outbound melalui provider yang dipilih
    operator; korelasikan token callback unik dengan request, uji timeout/expired/
    duplicate dan callback asing. Jangan klaim SSRF terverifikasi dari listener

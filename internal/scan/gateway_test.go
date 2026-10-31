@@ -34,3 +34,30 @@ func TestGatewayScopeMethodAndSideEffects(t *testing.T) {
 		t.Fatal("blocked requests escaped", calls)
 	}
 }
+
+func TestGatewayBudgetStopsActiveToolContext(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 3, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.SetToolPlan([]string{"sqlmap"})
+	e.SetToolPhase("sqlmap")
+	g := &Gateway{engine: e}
+	toolCtx, finish := g.ToolContext(context.Background())
+	defer finish()
+	for i := 0; i < 2; i++ {
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://lab.example/?q=probe", nil).WithContext(toolCtx))
+		if i == 0 && w.Code != http.StatusOK {
+			t.Fatalf("first tool request unexpectedly denied: %d", w.Code)
+		}
+		if i == 1 && w.Code != http.StatusBadGateway {
+			t.Fatalf("budget denial status = %d", w.Code)
+		}
+	}
+	if toolCtx.Err() == nil {
+		t.Fatal("tool subprocess context was not cancelled after gateway budget denial")
+	}
+}

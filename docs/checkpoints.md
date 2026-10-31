@@ -1,6 +1,6 @@
 # Development checkpoints
 
-## Method-aware POST/API coverage lesson — 2026-11-01
+## Method-aware API handling and external-tool budget enforcement — 2026-11-01
 
 Source change: a successful explicit non-GET request to the exact seed route now
 explains a seed GET `405 Method Not Allowed`; Anubis still records both method
@@ -16,7 +16,15 @@ claim username-enumeration detection. No account state was changed; only dummy
 credentials were used.
 
 Plan/TODO/matrix/Hermes updated. `make build check`, 63-case benchmark and the
-seven-app curriculum passed. Current tree still needs a local source commit.
+seven-app curriculum passed. Follow-up bWAPP GET/Search lesson: built-in SQLi low
+positive scan `b495f0ffd1ec88078b714143`, patched high negative scan
+`9791e2a6e88f4bc3225e076c`. Managed sqlmap used its 33-request allowance; after
+the first gateway budget denial, its subprocess was terminated. The run
+`1e7df4dbba3705f003d5ae58` retained the built-in verified finding, while sqlmap
+itself did not match before budget. A pre-fix run generated 1,842 denied requests;
+gateway-linked tool contexts and `TestGatewayBudgetStopsActiveToolContext` now
+cover the cancellation behavior. Latest build/check and 63-case benchmark passed.
+Source checkpoint commit can be found with `git log --oneline --grep='cancel tool subprocess'`.
 SecLists design remains documented in
 [architecture](architecture.md#wordlist-and-payload-provenance).
 
