@@ -691,9 +691,12 @@ request-budget exhaustion, scan cancellation accounting, selector bounds, ringka
 tanpa canary marker, kandidat dedup/filter/limit, serta failed refresh/cancellation/
 hash mismatch tidak menghapus list valid.
 
-Full curriculum tujuh app setelah integrasi: artifact ignored
-`anubis-data/training/20261101T020224-curriculum/`; semua seed tercapai dan semua
-scan partial. VulnNodeApp `2d4a57666b0b5dc7ad6dce72`: 258 requests; 569 input entries,
+Wordlist jobs yang berasal dari beberapa request specs kini round-robin, satu
+kandidat per job per putaran; uji regresi memastikan pola A1,B1,A2,B2.
+
+Full curriculum tujuh app setelah fairness update: artifact ignored
+`anubis-data/training/20261101T020856-curriculum/`; semua seed tercapai dan semua
+scan partial. VulnNodeApp `083846c50a9606a9d0c8bac6`: 258 requests; 569 input entries,
 553 filtered, 12 selected, 4 capped, 4 tried, 8 untried, 1 marker reproduction.
 Terdapat 2 verified SQLi, 2 potential (salah satunya canary path traversal), dan 58
 observations. Training harness memastikan marker tidak muncul di stdout, result,

@@ -68,9 +68,11 @@ candidate maximum (1..25), and expected marker. It verifies the installed list h
 keeps source order while de-duplicating, filters percent-encoded/obfuscated evasion
 candidates, and records selected/tried/untried/filtered/limited counts plus the
 hash. Each candidate is requested once; only a marker-positive candidate is
-repeated for confirmation. The first reproduced marker stops the list. Global
-scope, RPS, concurrency, timeout and request budgets govern every request. The
-module does not auto-select discovered parameters and keeps findings potential;
+repeated for confirmation. The first reproduced marker stops the list. Jobs from
+multiple request-file entries run round-robin, one candidate per entry per round;
+a positive candidate is immediately repeated for confirmation. Global scope, RPS,
+concurrency, timeout and request budgets govern every request. The module does not
+auto-select discovered parameters and keeps findings potential;
 the operator reviews file sensitivity and impact. The automatic profile excludes
 credential brute force/password spraying, web shells, evasion, destructive payloads
 and denial-of-service lists. SecLists upstream:

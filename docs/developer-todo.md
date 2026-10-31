@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Source checkpoint saat ini: commit `cb92a72`;
+Terakhir diperbarui: 2026-11-01. Source checkpoint saat ini: commit `5d1334f`;
 sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -70,8 +70,8 @@ Port lab 38101–38107.
   12 kandidat, marker lab `root:x:0:0`; scan positif dan provenance tercatat.
 - [ ] Tambah manifest curated untuk kategori lain (content discovery, XSS, SQLi)
   hanya setelah payload dan safe-use profile ditinjau.
-- [ ] Fair scheduling lintas banyak request-file entry agar list modules tidak
-  menghabiskan verifier budget lebih dulu dari modul lain.
+- [x] Wordlist jobs di-schedule round-robin: satu kandidat per entry per putaran;
+  regression test membuktikan urutan A1,B1,A2,B2.
 - [ ] Pertahankan provenance: manifest memuat pin commit upstream, path, SHA-256,
   lisensi, attribution, kategori dan ukuran; tidak clone seluruh repo.
 - [x] Manager tests membuktikan HTTP 503, context cancellation dan hash mismatch

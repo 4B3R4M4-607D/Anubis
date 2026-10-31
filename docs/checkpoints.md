@@ -3,7 +3,8 @@
 ## Pinned SecLists LFI verifier and full lab rerun — 2026-11-01
 
 Commits: `7f04a75` (wordlist manager), `f50bce1` (seven-app matrix),
-`76b7db5` (list-driven LFI canary verification), `cb92a72` (cancellation accounting).
+`76b7db5` (list-driven LFI canary verification), `cb92a72` (cancellation accounting),
+`5d1334f` (round-robin list scheduling).
 
 Implemented a pinned SecLists list manager (`wordlists list/install/update/verify`)
 and explicit request-file integration. Each request names the route, scalar
@@ -16,13 +17,13 @@ evidence; findings remain potential.
 Validation: `make build check` (build, vet, race tests), synthetic benchmark 63/63,
 full seven-app local curriculum, VulnNodeApp LFI positive control, patched negative
 unit control, request-budget stop, scan cancellation accounting, list refresh
-failure/cancellation, and report redaction. Latest lab artifact (ignored):
-`anubis-data/training/20261101T020224-curriculum/`. Latest wordlist scan:
-`2d4a57666b0b5dc7ad6dce72` (258 requests, 4/12 selected candidates tried before
+failure/cancellation, round-robin order, and report redaction. Latest lab artifact
+(ignored): `anubis-data/training/20261101T020856-curriculum/`. Latest wordlist scan:
+`083846c50a9606a9d0c8bac6` (258 requests, 4/12 selected candidates tried before
 marker reproduction, 8 untried, 4 capped). Every lab scan remains partial where
 coverage issues exist. No external assessment was run in this checkpoint.
 
-Next: fairness across multiple explicit list entries, then continue API lesson and
+Next: exercise an authenticated JSON/API lesson in VulnerableApp, then continue
 OAST/containment/portability roadmap. External target
 work remains gated on verifying the complete current program scope.
 

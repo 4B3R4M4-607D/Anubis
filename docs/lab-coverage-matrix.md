@@ -11,7 +11,7 @@ curriculum ran on 2026-11-01 with fixture login for DVWA, bWAPP, WebGoat, WebWol
 and VulnNodeApp. WebGoat and WebWolf seeds were reached. All scans are partial;
 the table records exercised coverage, not a clean result.
 
-Artifacts: `anubis-data/training/20261101T020224-curriculum/` plus the DVWA
+Artifacts: `anubis-data/training/20261101T020856-curriculum/` plus the DVWA
 impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 
 ## Session and method matrix
@@ -31,18 +31,18 @@ impossible negative control in `20261101T014128-curriculum/` (ignored by Git).
 
 | Module / endpoint | Method | Expected control | Observed | Verdict | Scan ID |
 | --- | --- | --- | --- | --- | --- |
-| Juice Shop `/rest/products/search?q=` | GET | SQLi present in the shipped app | `Error-based SQL injection` (high) on `q`, verified by signature + control + repeat | correct positive | `71c7bcb2af21ba9475542bf5` |
-| DVWA `/vulnerabilities/sqli/` (low) | GET | SQLi present at low security | `Error-based SQL injection` (high) on `id`; MySQL/MariaDB signature via HTTP 500 fatal-error body | correct positive | `97dc8bfbecbbd21c58e5fc75` |
+| Juice Shop `/rest/products/search?q=` | GET | SQLi present in the shipped app | `Error-based SQL injection` (high) on `q`, verified by signature + control + repeat | correct positive | `4a0da26d2e14466b80c451eb` |
+| DVWA `/vulnerabilities/sqli/` (low) | GET | SQLi present at low security | `Error-based SQL injection` (high) on `id`; MySQL/MariaDB signature via HTTP 500 fatal-error body | correct positive | `e4a56e51cd01938a6288332d` |
 | DVWA `/vulnerabilities/sqli/` (impossible) | GET | parameterised, must not fire | no SQLi finding, no reflection candidate; two-step nonce workflow passed | correct negative | `bcec3f6eaeb77da98e735527` |
-| DVWA `/vulnerabilities/open_redirect/` | GET | open redirect present | `Parameter-controlled external HTTP redirect` (verified) with relative-value control | correct positive | `97dc8bfbecbbd21c58e5fc75` |
-| DVWA `/vulnerabilities/xss_r/?name=` (low) | GET | raw reflection, escaped control at `impossible` | potential reflection at `low`; 0 candidates at `impossible` | correct, XSS stays potential | `97dc8bfbecbbd21c58e5fc75`, `bcec3f6eaeb77da98e735527` |
-| VulnNodeApp `/error-based-sqli?id=` | GET | SQLi present | `Error-based SQL injection` (high) | correct positive | `2d4a57666b0b5dc7ad6dce72` |
-| VulnNodeApp `/idor?id=` | GET | numeric identifier reused in a query | `Error-based SQL injection` (high); the same `id` also drives an object lookup, so the IDOR question is separate and unresolved | positive detection, IDOR/BOLA unassessed | `2d4a57666b0b5dc7ad6dce72` |
-| VulnNodeApp `/arbitrary-file-retrieval?filename=` | GET | file read via explicit SecLists candidate + marker | pinned LFI list, filter `etc/passwd`, maximum 12; 4 tried, marker repeated once, 8 selected entries untried | positive canary control; potential only, impact remains operator review | `2d4a57666b0b5dc7ad6dce72` |
-| bWAPP `/xss_get.php` | GET | raw reflection in two parameters | 4 potential reflections (`firstname`, `lastname`) | correct, XSS stays potential | `a04296ac2487d10c40ce09bc` |
+| DVWA `/vulnerabilities/open_redirect/` | GET | open redirect present | `Parameter-controlled external HTTP redirect` (verified) with relative-value control | correct positive | `e4a56e51cd01938a6288332d` |
+| DVWA `/vulnerabilities/xss_r/?name=` (low) | GET | raw reflection, escaped control at `impossible` | potential reflection at `low`; 0 candidates at `impossible` | correct, XSS stays potential | `e4a56e51cd01938a6288332d`, `bcec3f6eaeb77da98e735527` |
+| VulnNodeApp `/error-based-sqli?id=` | GET | SQLi present | `Error-based SQL injection` (high) | correct positive | `083846c50a9606a9d0c8bac6` |
+| VulnNodeApp `/idor?id=` | GET | numeric identifier reused in a query | `Error-based SQL injection` (high); the same `id` also drives an object lookup, so the IDOR question is separate and unresolved | positive detection, IDOR/BOLA unassessed | `083846c50a9606a9d0c8bac6` |
+| VulnNodeApp `/arbitrary-file-retrieval?filename=` | GET | file read via explicit SecLists candidate + marker | pinned LFI list, filter `etc/passwd`, maximum 12; 4 tried, marker repeated once, 8 selected entries untried | positive canary control; potential only, impact remains operator review | `083846c50a9606a9d0c8bac6` |
+| bWAPP `/xss_get.php` | GET | raw reflection in two parameters | 4 potential reflections (`firstname`, `lastname`) | correct, XSS stays potential | `bc6667a4cdaf94cd330eb107` |
 | bWAPP SQLi lessons | GET/POST | SQLi present | not reached: crawler hit the page budget before those modules; no request budget left for their parameters | gap | `682b86c039a0c8b63c6ad7c0` |
-| WebGoat `/WebGoat/` and WebWolf `/WebWolf/` seeds | GET | authenticated learning apps | 38 and 38 requests, 12 and 11 endpoints; 7 and 9 observations, no verified/potential findings | access reached, lesson-specific authenticated workflows remain unassessed | `03cbaa57d5dd07f8ddc1e637`, `04ba89dfc965fb180bcae539` |
-| VulnerableApp `/VulnerableApp/*` | GET/JSON/POST | many lessons | 60 endpoints fetched, 9 verify requests: module routes are path-based with POST/JSON bodies, which GET-only profile does not schedule | gap (method profile) | `83417b6bc91f3212860e6c32` |
+| WebGoat `/WebGoat/` and WebWolf `/WebWolf/` seeds | GET | authenticated learning apps | 38 and 38 requests, 12 and 11 endpoints; 7 and 9 observations, no verified/potential findings | access reached, lesson-specific authenticated workflows remain unassessed | `c5b1c4fef810db663ace958b`, `ff32a87b555897dd64f5f127` |
+| VulnerableApp `/VulnerableApp/*` | GET/JSON/POST | many lessons | 60 endpoints fetched, 9 verify requests: module routes are path-based with POST/JSON bodies, which GET-only profile does not schedule | gap (method profile) | `e34937303b1ae125b792b463` |
 | Juice Shop `/api/*` writes, basket, reviews | POST/PUT | not scheduled | recorded as surfaces with `method not scheduled by GET-only profile` | gap (policy) | `a6b47ef3f8948e9b09149468` |
 
 ## Gap reasons, kept separate from detector false negatives

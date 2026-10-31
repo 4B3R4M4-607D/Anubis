@@ -94,8 +94,10 @@ marker-positive candidate once, then stops. The explicitly tested parameter is
 not sent through a second generic probe. Global scope/rate/request budgets apply.
 Result JSON and CLI/Markdown summaries record source hash and input/dedup/filter/
 selected/tried/untried/limited/match/stop counts without storing marker contents.
-Full seven-app curriculum `20261101T020224-curriculum` passed; VulnNodeApp scan
-`2d4a57666b0b5dc7ad6dce72` tried 4 of 12 selected candidates, had 4 additional
+Wordlist entries are scheduled round-robin, one candidate per job per round; a
+regression test confirms the order A1,B1,A2,B2. Full seven-app curriculum
+`20261101T020856-curriculum` passed; VulnNodeApp scan
+`083846c50a9606a9d0c8bac6` tried 4 of 12 selected candidates, had 4 additional
 matching entries capped and 8 selected entries untried after reproducing one marker.
 The finding stayed potential; duplicate reflection candidate count dropped from 3
 to 2 when the tested parameter was skipped. Patched negative, deterministic-order,
@@ -103,8 +105,8 @@ budget-stop and scan-cancellation accounting tests pass. `make build check`, rac
 suite and 63-case corpus pass.
 See [architecture](architecture.md#wordlist-and-payload-provenance),
 [lab matrix](lab-coverage-matrix.md), and [TODO](developer-todo.md).
-Source checkpoint: `cb92a72` (with implementation/documentation checkpoints
-`76b7db5`, `189c4a5`, `7f04a75` and `f50bce1`).
+Source checkpoint: `5d1334f` (round-robin wordlist scheduling); earlier related
+checkpoints: `cb92a72`, `76b7db5`, `189c4a5`, `7f04a75`, `f50bce1`.
 
 ## Next work and acceptance gates
 
@@ -114,9 +116,9 @@ Source checkpoint: `cb92a72` (with implementation/documentation checkpoints
    request correlation before claiming SSRF or blind-injection verification.
 3. Prove browser proxy containment and execution controls before enabling automatic
    browser XSS verification. Potential findings stay potential in the meantime.
-4. Add fairness across multiple explicit list request specs so earlier entries do
-   not consume the verifier budget before later ones; then review additional SecLists
-   categories. Add nested JSON and multipart support as separate request-format work.
+4. Find and exercise one authenticated JSON/API lesson from VulnerableApp through an
+   explicit request-file, with a patched/negative control. Add nested JSON and
+   multipart support as separate request-format work.
 5. Measure fresh-host installation, libc/Python compatibility and resource use for
    release packaging. Managed install success here is not portability evidence.
 6. Design complete stage-artifact fingerprints if tool-stage resume is needed.
