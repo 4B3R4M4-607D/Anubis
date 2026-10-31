@@ -22,6 +22,16 @@ profile. Explore one reversible, fixture-controlled request with explicit method
 body and session semantics before adding any automated write-route discovery. The
 InstaDeep scope list remains unverified, so do not resume external assessment.
 
+Targeted Juice Shop auth-route control: direct POST to `/rest/user/login` with
+deliberately invalid dummy credentials returned 401 and the generic login error.
+Anubis scan `7e8569d79ac99d4c5637d88a` used an explicit JSON POST request-file entry
+and a one-page root seed (11 requests total); it recorded an `access` gap for the
+401 and did not probe/mutate the request body. This confirms access-gate behavior,
+not login-abuse detection or a clean security result. A first exploratory run used
+the POST-only endpoint as a GET seed and got HTTP 500; that run was discarded as a
+test setup error, and the corrected run seeded `/` instead. No account or app data
+was created or changed.
+
 ## 2026-11-01: SecLists as the curated payload source
 
 Architecture now treats SecLists as the upstream source for reviewed payload and

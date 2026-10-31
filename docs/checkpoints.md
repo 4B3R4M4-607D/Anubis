@@ -10,7 +10,12 @@ all seven seeds again; latest raw results are in the ignored
 per-app counts are in [lab coverage matrix](lab-coverage-matrix.md). The scans
 remain partial. VulnNodeApp's pinned SecLists canary check reproduced as expected
 with 4/12 candidates tried; the result remains potential. No external target was
-contacted. Changes are local and must be committed after diff review.
+contacted. Source checkpoint: `9f971d8`.
+
+Juice Shop follow-up `7e8569d79ac99d4c5637d88a` sent one explicit JSON login POST
+with dummy invalid credentials and received HTTP 401. The scanner recorded an
+access gap and did not continue body probes. This is a gate control only, not
+authenticated write coverage; see the lab matrix.
 
 ## Same-action POST ambiguity and gateway field allowlist — 2026-11-01
 

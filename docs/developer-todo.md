@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base commit sesi ini: `83b99f5`; perubahan POST
-ambiguity/JSON SQLi dan validasi terbaru sedang disiapkan sebagai checkpoint.
+Terakhir diperbarui: 2026-11-01. Source checkpoint: `9f971d8`; follow-up Juice Shop
+login access-gate control dan dokumentasinya masih di working tree.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -122,9 +122,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [~] VulnNodeApp `/blind-sqli` menerima JSON POST eksplisit; parser dan bounded
   SQLi JSON replay bekerja, tetapi lab response tidak menghasilkan DB-error atau
   differential yang lolos threshold. Blind/time-based SQLi belum ada.
-- [ ] Juice Shop write endpoints belum dijalankan. Lanjutkan dengan request yang
-  reversible dan session fixture; parsing katalog API/JSON link tetap read-only
-  sampai endpoint/method mendapat kontrol lab yang jelas.
+- [~] Juice Shop `/rest/user/login` menerima explicit JSON POST; dummy invalid
+  credentials mendapat 401 dan Anubis berhenti dengan access gap tanpa memodifikasi
+  body. Ini menguji guard saja; authenticated API/write route belum diuji.
+- [ ] Lanjutkan dengan request yang reversible dan session fixture; parsing katalog
+  API/JSON link tetap read-only sampai endpoint/method mendapat kontrol lab yang jelas.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:
   (a) header injection lewat interpolasi, (b) probe SQL kehilangan token preflight,
   (c) form GET yang butuh nilai tombol submit. Ketiganya punya uji regresi.

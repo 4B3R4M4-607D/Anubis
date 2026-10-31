@@ -196,3 +196,11 @@ scoped path independent of built-in candidate generation. bWAPP low returned 4
 additional Dalfox potential records; high explicit control returned none.
 `make build check` and the 63-case corpus passed again. Details and tool request accounting
 are in [Hermes](hermes.md) and [matrix](lab-coverage-matrix.md).
+
+## Juice Shop explicit login POST control (2026-11-01)
+
+An explicit JSON POST to `/rest/user/login` with dummy invalid credentials
+returned HTTP 401. Scan `7e8569d79ac99d4c5637d88a` recorded the access gap and did
+not mutate/probe the body after denial. No account or application data was changed.
+This validates access-gate handling only; authenticated writes and login-abuse
+detection remain open.

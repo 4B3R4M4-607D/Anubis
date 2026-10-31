@@ -39,6 +39,7 @@ Latest seven-app scan IDs: Juice Shop `8c7625546ec8c874a3588c1d`, DVWA low
 | Module / endpoint | Method | Expected control | Observed | Verdict | Scan ID |
 | --- | --- | --- | --- | --- | --- |
 | Juice Shop `/rest/products/search?q=` | GET | SQLi present in the shipped app | `Error-based SQL injection` (high) on `q`, verified by signature + control + repeat | correct positive | `462544ef240a3c879eebfeff` |
+| Juice Shop `/rest/user/login` | explicit JSON POST with dummy invalid credentials | login rejection must not be promoted to a vulnerability; protected/denied responses are coverage gaps | HTTP 401; Anubis recorded `access: explicit request denied` and did not mutate/probe body fields after rejection | access gate behaved as designed; login-abuse detection remains unassessed | `7e8569d79ac99d4c5637d88a` |
 | DVWA `/vulnerabilities/sqli/` (low) | GET | SQLi present at low security | `Error-based SQL injection` (high) on `id`; MySQL/MariaDB signature via HTTP 500 fatal-error body | correct positive | `40d828e4f864126a94307900` |
 | DVWA `/vulnerabilities/sqli/` (impossible) | GET | parameterised, must not fire | no SQLi finding, no reflection candidate; two-step nonce workflow passed | correct negative | `bcec3f6eaeb77da98e735527` |
 | DVWA `/vulnerabilities/open_redirect/` | GET | open redirect present | `Parameter-controlled external HTTP redirect` (verified) with relative-value control | correct positive | `83b6bd341e19f8379f7998e9` |
