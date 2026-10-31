@@ -210,18 +210,14 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
 
 ### Milestone aktif
 
-1. **Wordlist manager berbasis SecLists.** Sediakan sumber payload terpilih dari
-   repo resmi SecLists untuk LFI/path traversal, content discovery dan fuzzing
-   input yang relevan. Jangan clone seluruh repo atau mengambil `master` saat scan:
-   gunakan manifest Anubis berisi commit upstream tetap, path, hash, kategori,
-   tujuan, lisensi dan batas ukuran. Install/update eksplisit ke data home tanpa
-   sudo; scan merekam versi/hash daftar. Pilih subset per detector dan urutkan
-   deterministik. Brute force kredensial, password spraying, web shell, evasion,
-   DoS dan payload destruktif tidak dijalankan otomatis. Tiap penggunaan harus
-   dibatasi jumlah kandidat, concurrency/rate, timeout dan request budget serta
-   mencatat item yang dilewati. SecLists mengelompokkan daftar fuzzing dan payload
-   di direktori berbeda dan menyatakan lisensi MIT; tetap simpan atribusi serta
-   periksa lisensi/asal subset yang didistribusikan.
+1. **Integrasi wordlist ke modul pemindai.** Core manager SecLists sekarang punya
+   satu LFI list pinned dengan `list/install/update/verify`, verifikasi SHA-256,
+   mode file privat, dan notice MIT. Belum ada scan yang membaca daftar. Selanjutnya
+   hanya modul eksplisit terpilih yang boleh memakai candidate dengan per-parameter
+   budget, deterministic order, rate/deadline, stage/hash provenance dan verifier
+   cocok; catat tried/duplicate/skipped/stop reason. Jangan masukkan brute force
+   kredensial, password spraying, web shell, evasion, DoS atau destructive lists.
+   [Checklist](developer-todo.md#2a-wordlist-manager-seclists--core-manager-selesai-scan-integration-todo).
 2. **Fairness dan coverage kandidat.** Perluas fair scheduling dari rotasi crawl
    origin ke sampling verifier yang deterministik per origin, keluarga input dan
    wordlist. Catat jumlah kandidat dibuat, disaring, dicoba, dibatasi dan alasan;

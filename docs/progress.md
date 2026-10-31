@@ -50,14 +50,16 @@ Build, vet and race tests pass. Labelled corpus: 63/63 cases; verified TP/FP/FN/
 17/0/0/32, reflection 5/0/0/4, coverage gates 2/0/0/3. These are corpus metrics, not
 real-world accuracy estimates.
 
-Six applications plus the WebWolf companion are running. Curriculum rerun
-2026-11-01 (built-in engine only): Juice Shop 63 requests/30 endpoints (1 verified
-SQLi), VulnerableApp 69/60 (0 verified, method-profile gap), DVWA low 117/54
-(1 verified SQLi, 1 verified open redirect, 1 potential reflection), DVWA impossible
-114/56 (0 findings, negative control), VulnNodeApp 252/24 (2 verified SQLi,
-1 potential), bWAPP 101/60 (4 potential reflections). WebGoat/WebWolf were not run
-this round because the operator-owned account was not re-supplied. Per-module
-expected-versus-observed detail: [lab coverage matrix](lab-coverage-matrix.md).
+All seven applications are running. Latest full curriculum (built-in engine only)
+reached all seven: Juice Shop 63/30 (1 verified SQLi), VulnerableApp 69/60 (4
+observations; method-profile gap), DVWA low 117/54 (2 verified, 1 potential),
+DVWA impossible 114/56 (0 findings; fresh-token workflow 2/2 passed), VulnNodeApp
+256/25 (2 verified, 3 potential including canary path traversal), bWAPP 101/60
+(4 potential reflections), WebGoat 38/12 (7 observations), and WebWolf 38/11
+(9 observations). All scans are partial. Per-module expected-versus-observed detail
+and scan IDs: [lab coverage matrix](lab-coverage-matrix.md). Raw summaries are under
+ignored `anubis-data/training/20261101T013959-curriculum/` and
+`20261101T014128-curriculum/`.
 
 Real-target integration check (InstaDeep, one explicitly scoped wildcard, GET-only,
 1 rps, 45 requests): 39 out-of-scope URLs blocked without a request leaving scope,
@@ -84,11 +86,17 @@ verified findings; the explicit OS metadata marker was detected. This proves the
 canary control only; impact review remains manual. Raw artifacts are ignored under
 `anubis-data/training/20261101T013126-curriculum/summary.json`.
 
-SecLists is now part of the design: a curated, pinned, hash-verified list manager
-with reproducible candidate ordering and per-list request accounting. This is a
-design decision only; no wordlists are downloaded or consumed by scans yet. Details
-and source/license links are in [architecture](architecture.md#wordlist-and-payload-provenance)
-and the implementation checklist is in [developer TODO](developer-todo.md).
+SecLists manager is implemented for one curated LFI list: pinned commit
+`00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, path, SHA-256, byte/line count,
+category, purpose and attribution. `wordlists list/install/update/verify` operates
+in `<ANUBIS_HOME>/wordlists`; install writes privately and atomically, verifies
+content before replacement, and stores the MIT notice. Unit tests cover pinned URL,
+install, verification and tamper detection. `make build check` passed, and actual
+upstream install/list/verify passed. The installed list is ignored user data. The
+scan engine does **not** consume it yet. Next is explicitly budgeted candidate-to-
+verifier integration with positive/control fixtures; no blind LFI list traffic is
+enabled. Details: [architecture](architecture.md#wordlist-and-payload-provenance)
+and [developer TODO](developer-todo.md).
 
 ## Next work and acceptance gates
 
@@ -98,10 +106,10 @@ and the implementation checklist is in [developer TODO](developer-todo.md).
    request correlation before claiming SSRF or blind-injection verification.
 3. Prove browser proxy containment and execution controls before enabling automatic
    browser XSS verification. Potential findings stay potential in the meantime.
-4. Implement the SecLists manager and bounded list-driven fuzzing after its manifest,
-   accounting and deterministic order are specified; current path traversal support
-   remains explicit-canary only. Add nested JSON and multipart support as separate
-   request-format work.
+4. Integrate the installed SecLists list with explicit endpoint/parameter selection,
+   request budgets, candidate accounting, and deterministic canary verification;
+   current path traversal support remains explicit-canary only. Add nested JSON and
+   multipart support as separate request-format work.
 5. Measure fresh-host installation, libc/Python compatibility and resource use for
    release packaging. Managed install success here is not portability evidence.
 6. Design complete stage-artifact fingerprints if tool-stage resume is needed.

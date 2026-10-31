@@ -1,0 +1,255 @@
+// Package wordlists manages small, pinned upstream wordlists for explicit use.
+package wordlists
+
+import (
+	"context"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const upstream = "https://raw.githubusercontent.com/danielmiessler/SecLists"
+
+//go:embed SecLists-LICENSE.txt
+var secListsLicense []byte
+
+const secListsLicenseSHA256 = "3dbdc93d5f8829de0941744841730a09c106d0732e5ae0e98ca1d77be7ded66c"
+
+type Entry struct {
+	ID          string `json:"id"`
+	Repository  string `json:"repository"`
+	Commit      string `json:"commit"`
+	Path        string `json:"path"`
+	SHA256      string `json:"sha256"`
+	Bytes       int64  `json:"bytes"`
+	Lines       int    `json:"lines"`
+	Category    string `json:"category"`
+	Purpose     string `json:"purpose"`
+	License     string `json:"license"`
+	Attribution string `json:"attribution"`
+}
+
+type Status struct {
+	Entry
+	Installed bool   `json:"installed"`
+	Verified  bool   `json:"verified"`
+	Error     string `json:"error,omitempty"`
+}
+
+type Manager struct {
+	Dir     string
+	Client  *http.Client
+	entries []Entry // test seam; production uses the embedded pinned manifest
+	baseURL string
+}
+
+// Manifest is intentionally curated. New lists must be pinned and reviewed.
+var Manifest = []Entry{{
+	ID: "lfi-path-test", Repository: "https://github.com/danielmiessler/SecLists",
+	Commit: "00f80ec9cc39bed63ee40cf6805a6b1b77e87644",
+	Path:   "Fuzzing/LFI/LFI-LFISuite-pathtotest.txt",
+	SHA256: "aa19c81e1048550749dadc4b6fee70816be9e33a84587eb5e9eea5d95b1a40e8",
+	Bytes:  22238, Lines: 570, Category: "fuzzing/lfi",
+	Purpose: "LFI/path traversal candidate generation; does not prove file disclosure",
+	License: "MIT (repository license; preserve upstream notice)", Attribution: "Daniel Miessler / SecLists",
+}}
+
+func (m Manager) client() *http.Client {
+	if m.Client != nil {
+		return m.Client
+	}
+	return &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+func (m Manager) manifest() []Entry {
+	if m.entries != nil {
+		return m.entries
+	}
+	return Manifest
+}
+
+func (m Manager) path(e Entry) string { return filepath.Join(m.Dir, e.ID+".txt") }
+
+func (m Manager) List() []Status {
+	entries := m.manifest()
+	out := make([]Status, 0, len(entries))
+	for _, e := range entries {
+		s := Status{Entry: e}
+		info, err := os.Lstat(m.path(e))
+		if err == nil {
+			s.Installed = true
+			if !info.Mode().IsRegular() || info.Size() != e.Bytes {
+				s.Error = "installed file type or size mismatch"
+			} else if err = m.Verify(e.ID); err != nil {
+				s.Error = err.Error()
+			} else {
+				s.Verified = true
+			}
+		} else if !os.IsNotExist(err) {
+			s.Error = err.Error()
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func (m Manager) entry(id string) (Entry, error) {
+	for _, e := range m.manifest() {
+		if e.ID == id {
+			return e, nil
+		}
+	}
+	return Entry{}, fmt.Errorf("unknown curated wordlist %q", id)
+}
+
+func (m Manager) Verify(id string) error {
+	e, err := m.entry(id)
+	if err != nil {
+		return err
+	}
+	licensePath := filepath.Join(m.Dir, "SecLists-LICENSE.txt")
+	licenseInfo, err := os.Lstat(licensePath)
+	if err != nil {
+		return fmt.Errorf("SecLists license notice: %w", err)
+	}
+	if !licenseInfo.Mode().IsRegular() {
+		return fmt.Errorf("SecLists license notice is not a regular file")
+	}
+	licenseBytes, err := os.ReadFile(licensePath)
+	if err != nil {
+		return err
+	}
+	licenseHash := sha256.Sum256(licenseBytes)
+	if hex.EncodeToString(licenseHash[:]) != secListsLicenseSHA256 {
+		return fmt.Errorf("SecLists license notice failed integrity check")
+	}
+	info, err := os.Lstat(m.path(e))
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() != e.Bytes {
+		return fmt.Errorf("%s: file type or size does not match pinned manifest", id)
+	}
+	b, err := os.ReadFile(m.path(e))
+	if err != nil {
+		return err
+	}
+	h := sha256.Sum256(b)
+	if hex.EncodeToString(h[:]) != e.SHA256 {
+		return fmt.Errorf("%s: SHA-256 does not match pinned manifest", id)
+	}
+	return nil
+}
+
+func (m Manager) Install(ctx context.Context, id string) error {
+	e, err := m.entry(id)
+	if err != nil {
+		return err
+	}
+	if err = os.MkdirAll(m.Dir, 0700); err != nil {
+		return err
+	}
+	licenseHash := sha256.Sum256(secListsLicense)
+	if hex.EncodeToString(licenseHash[:]) != secListsLicenseSHA256 {
+		return fmt.Errorf("bundled SecLists license notice failed integrity check")
+	}
+	if err = atomicWrite(filepath.Join(m.Dir, "SecLists-LICENSE.txt"), secListsLicense, 0600); err != nil {
+		return fmt.Errorf("install SecLists license notice: %w", err)
+	}
+	base := upstream
+	if m.baseURL != "" {
+		base = m.baseURL
+	}
+	url := base + "/" + e.Commit + "/" + e.Path
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "anubis-wordlists/0.2")
+	resp, err := m.client().Do(req)
+	if err != nil {
+		return fmt.Errorf("download %s: %w", id, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("download %s: HTTP %d", id, resp.StatusCode)
+	}
+	tmp, err := os.CreateTemp(m.Dir, ".wordlist-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err = tmp.Chmod(0600); err != nil {
+		tmp.Close()
+		return err
+	}
+	h := sha256.New()
+	n, copyErr := io.Copy(io.MultiWriter(tmp, h), io.LimitReader(resp.Body, e.Bytes+1))
+	if copyErr != nil {
+		tmp.Close()
+		return copyErr
+	}
+	if n != e.Bytes {
+		tmp.Close()
+		return fmt.Errorf("download %s: expected %d bytes, received %d", id, e.Bytes, n)
+	}
+	if hex.EncodeToString(h.Sum(nil)) != e.SHA256 {
+		tmp.Close()
+		return fmt.Errorf("download %s: SHA-256 mismatch; pinned content was not installed", id)
+	}
+	if err = tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	if err = os.Rename(tmpName, m.path(e)); err != nil {
+		return err
+	}
+	return nil
+}
+
+func atomicWrite(path string, data []byte, mode os.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".wordlist-meta-*.tmp")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	if err = tmp.Chmod(mode); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err = tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
+}
+
+func (e Entry) RawURL() string {
+	return upstream + "/" + e.Commit + "/" + strings.TrimPrefix(e.Path, "/")
+}
+
+func WriteManifest(w io.Writer) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(Manifest)
+}

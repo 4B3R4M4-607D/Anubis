@@ -55,10 +55,10 @@ actions; tools that ignore proxy settings are outside its containment guarantees
 
 ### Wordlist and payload provenance
 
-Future fuzzing modules use a small, curated SecLists subset through an Anubis
-wordlist manager. The manager pins the upstream commit and each file's path,
+The Anubis wordlist manager currently contains one curated SecLists LFI list. It
+pins the upstream commit and each file's path,
 SHA-256, category, purpose, license/attribution and size in a manifest. Lists are
-installed and updated explicitly under the user's Anubis data home (no sudo),
+installed and re-fetched explicitly under the user's Anubis data home (no sudo),
 verified before use, and never fetched from a moving branch during a scan. A scan
 records the exact list hash and version so a candidate run can be reproduced.
 Each detector selects its own deterministic subset; candidate count, tried,
@@ -69,7 +69,12 @@ payloads and denial-of-service lists. Initial path traversal lists will be usabl
 only in an explicitly enabled, operator-scoped module; the current canary verifier
 requires an operator-supplied parameter, payload and marker. SecLists upstream:
 [repository](https://github.com/danielmiessler/SecLists) and
-[license](https://github.com/danielmiessler/SecLists/blob/master/LICENSE).
+[license](https://github.com/danielmiessler/SecLists/blob/00f80ec9cc39bed63ee40cf6805a6b1b77e87644/LICENSE).
+The installer stores the upstream license notice with the list. `wordlists update`
+re-downloads the currently pinned manifest; maintainers must review and pin a new
+commit/hash to advance upstream. The scanner does not yet consume installed lists:
+the next step is explicit endpoint/parameter selection, per-module budgets, and
+candidate-to-verifier correlation before any list-driven requests are enabled.
 
 The crawler parses HTML links, forms, inline JavaScript and bounded static literal
 JavaScript API/module references. A discovered form includes the value of the submit

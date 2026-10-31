@@ -10,6 +10,7 @@ import (
 	"anubis/internal/config"
 	"anubis/internal/redact"
 	"anubis/internal/toolchain"
+	"anubis/internal/wordlists"
 )
 
 func toolsCommand(ctx context.Context, args []string, paths config.Paths, out, errOut io.Writer) error {
@@ -72,6 +73,62 @@ func toolsCommand(ctx context.Context, args []string, paths config.Paths, out, e
 	default:
 		return fmt.Errorf("unknown tools command")
 	}
+}
+
+func wordlistsCommand(ctx context.Context, args []string, paths config.Paths, out, errOut io.Writer) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: wordlists list|install|update|verify [ID|all]")
+	}
+	m := wordlists.Manager{Dir: paths.Wordlists}
+	ids := args[1:]
+	switch args[0] {
+	case "list":
+		if len(ids) != 0 {
+			return fmt.Errorf("usage: wordlists list")
+		}
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		return enc.Encode(m.List())
+	case "install", "update":
+		if len(ids) == 0 {
+			return fmt.Errorf("specify a curated wordlist ID or all")
+		}
+	case "verify":
+		if len(ids) == 0 {
+			return fmt.Errorf("specify a curated wordlist ID or all")
+		}
+	default:
+		return fmt.Errorf("unknown wordlists command %q", args[0])
+	}
+	if len(ids) == 1 && ids[0] == "all" {
+		ids = make([]string, 0, len(wordlists.Manifest))
+		for _, entry := range wordlists.Manifest {
+			ids = append(ids, entry.ID)
+		}
+	}
+	var failures int
+	for _, id := range ids {
+		var err error
+		if args[0] == "verify" {
+			err = m.Verify(id)
+		} else {
+			err = m.Install(ctx, id)
+		}
+		if err != nil {
+			failures++
+			fmt.Fprintf(errOut, "[wordlists] %s: %s\n", id, redact.Text(err.Error()))
+			continue
+		}
+		if args[0] == "verify" {
+			fmt.Fprintf(out, "[wordlists] %s verified\n", id)
+		} else {
+			fmt.Fprintf(out, "[wordlists] %s installed and hash-verified\n", id)
+		}
+	}
+	if failures > 0 {
+		return fmt.Errorf("%d wordlist operations failed", failures)
+	}
+	return nil
 }
 
 func templatesCommand(ctx context.Context, args []string, paths config.Paths, out, errOut io.Writer) error {

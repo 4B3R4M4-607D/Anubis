@@ -631,3 +631,24 @@ scope, rate, concurrency, deadline, dan budget global; daftar brute force kreden
 web shell, evasion, destructive, dan DoS dikecualikan dari profil otomatis. Ini masih
 desain; implementasi wordlist manager belum ada. Rujukan: [SecLists upstream](https://github.com/danielmiessler/SecLists),
 [lisensi upstream](https://github.com/danielmiessler/SecLists/blob/master/LICENSE).
+
+### Lanjutan: manager SecLists terimplementasi
+
+CLI memiliki `wordlists list/install/update/verify`. Manifest awal memuat satu
+list LFI terkurasi dengan commit `00f80ec9cc39bed63ee40cf6805a6b1b77e87644`,
+path upstream, SHA-256, ukuran 22,238 byte/570 baris, kategori, tujuan, MIT dan
+atribusi. Install menyimpan file mode `0600` di `<ANUBIS_HOME>/wordlists`, memakai
+file sementara lalu rename atomik setelah size dan hash cocok; MIT notice disimpan
+bersama data wordlist. `update` mengunduh ulang manifest yang sama dan tidak
+mengikuti branch bergerak.
+
+Verifikasi: `make build check` lulus dengan race suite; unit test memakai HTTP
+fixture untuk pinned path/install/hash dan mendeteksi tamper. Uji CLI terhadap
+upstream lulus: install, list menampilkan verified, lalu verify; file 22,238 byte
+mode `0600`. Data tinggal di `anubis-data/wordlists/` yang di-ignore Git.
+
+Batas: engine belum mengonsumsi list untuk request. Integrasi berikutnya harus
+memerlukan endpoint/parameter eksplisit, batas kandidat/request/rate/deadline,
+candidate accounting, dan verifier plus kontrol positif/patched sebelum traffic
+list diaktifkan. `wordlists update` tidak mengubah commit; maintainer harus review
+konten, provenance dan hash sebelum memperbarui manifest.

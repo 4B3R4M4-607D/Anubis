@@ -8,7 +8,7 @@ import (
 
 // Paths keeps Anubis state separate from tools installed by the operator.
 type Paths struct {
-	Root, Tools, Artifacts, Logs, Database string
+	Root, Tools, Wordlists, Artifacts, Logs, Database string
 }
 
 func Resolve(root string) (Paths, error) {
@@ -33,11 +33,11 @@ func Resolve(root string) (Paths, error) {
 	if err != nil {
 		return Paths{}, err
 	}
-	return Paths{Root: root, Tools: filepath.Join(root, "tools"), Artifacts: filepath.Join(root, "artifacts"), Logs: filepath.Join(root, "logs"), Database: filepath.Join(root, "anubis.db")}, nil
+	return Paths{Root: root, Tools: filepath.Join(root, "tools"), Wordlists: filepath.Join(root, "wordlists"), Artifacts: filepath.Join(root, "artifacts"), Logs: filepath.Join(root, "logs"), Database: filepath.Join(root, "anubis.db")}, nil
 }
 
 func (p Paths) Ensure() error {
-	for _, dir := range []string{p.Root, p.Tools, p.Artifacts, p.Logs} {
+	for _, dir := range []string{p.Root, p.Tools, p.Wordlists, p.Artifacts, p.Logs} {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			return fmt.Errorf("create %s: %w", dir, err)
 		}

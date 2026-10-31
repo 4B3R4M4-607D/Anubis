@@ -29,7 +29,7 @@ func TestHomePrecedenceAndPermissions(t *testing.T) {
 	if e = p.Ensure(); e != nil {
 		t.Fatal(e)
 	}
-	for _, dir := range []string{p.Root, p.Tools, p.Artifacts, p.Logs} {
+	for _, dir := range []string{p.Root, p.Tools, p.Wordlists, p.Artifacts, p.Logs} {
 		info, e := os.Stat(dir)
 		if e != nil || info.Mode().Perm() != 0700 {
 			t.Fatal(dir, e)

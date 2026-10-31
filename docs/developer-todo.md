@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01 (sore). Baseline implementasi: commit `05d7dec`,
-sesi pengembangan terakhir dicatat di [hermes.md](hermes.md).
+Terakhir diperbarui: 2026-11-01. Baseline implementasi sebelum sesi ini: commit
+`20622f6`; sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
 
@@ -45,26 +45,34 @@ Port lab 38101–38107.
   secret saat ekstraksi, dan uji end-to-end CLI memastikan nonce tidak muncul di
   stdout/stderr, `result.json`, Markdown, maupun SQLite. (Audit subprocess tidak
   relevan: workflow tidak menjalankan subprocess.)
-- [~] JSON top-level scalar request probing, parsing JSON response reflection,
+- [x] JSON top-level scalar request probing, parsing JSON response reflection,
   PoC JSON content type/body, dan workflow JSON interpolation sudah diterapkan.
   Unit/engine test mencakup preservation shape dan encoding; race suite serta scan
-  lab VulnerableApp sedang berjalan. Nested object/array fields dan multipart
-  belum didukung. Catat hasil run serta batas tiap API lesson sebelum selesai.
+  lab VulnerableApp telah diulang. Nested object/array fields dan multipart belum
+  didukung. API lesson JSON masih belum ditemukan/dijalankan.
 
-## 2A. Wordlist manager SecLists — DESIGN DISETUJUI, IMPLEMENTASI BELUM
+## 2A. Wordlist manager SecLists — CORE MANAGER SELESAI; SCAN INTEGRATION TODO
 
-- [ ] Buat manifest curated untuk daftar fuzz/LFI/content discovery yang relevan;
-  pin commit upstream, path, SHA-256, atribusi, license, kategori dan ukuran.
-- [ ] Tambahkan `wordlists list/install/update/verify` yang menaruh daftar di
-  data home Anubis, tanpa sudo; download/update eksplisit, atomic, dan tidak
-  mengubah daftar global di host.
-- [ ] Scan memilih keluarga daftar per detector, dengan urutan deterministik,
-  dedup yang mempertahankan konteks, dan snapshot hash pada evidence scan.
-- [ ] Wajib ada limit kandidat, global rate/concurrency, deadline dan coverage
-  accounting. Tampilkan total, dicoba, duplikat, dibatasi, dan alasan stop.
-- [ ] Awali dengan payload path traversal hanya pada endpoint/parameter yang
-  operator tentukan dan canary fixture. Jangan otomatis mencoba daftar terhadap
-  semua parameter dari crawler.
+- [x] Manifest curated awal: `lfi-path-test`, pin commit upstream,
+  `Fuzzing/LFI/LFI-LFISuite-pathtotest.txt`, SHA-256, size, kategori, purpose,
+  lisensi dan attribution.
+- [x] Tambahkan `wordlists list/install/update/verify` di data home Anubis,
+  tanpa sudo; install atomic, private mode, hash-checked, dan memelihara notice MIT.
+- [x] Uji installer melalui HTTP fixture, verifikasi hash, deteksi file tamper;
+  jalankan install/list/verify CLI terhadap SecLists upstream yang dipatok.
+- [ ] Tambah manifest curated untuk kategori lain (content discovery, XSS, SQLi)
+  hanya setelah payload dan safe-use profile ditinjau.
+- [ ] Implementasikan explicit endpoint/parameter selection, deterministic
+  candidate ordering, per-list hash snapshot, bounded request budget/rate dan
+  coverage accounting. Wordlist saat ini belum dipakai oleh scanner.
+- [ ] Pertahankan provenance: manifest memuat pin commit upstream, path, SHA-256,
+  lisensi, attribution, kategori dan ukuran; tidak clone seluruh repo.
+- [ ] Tambahkan test update gagal/tamper yang memastikan file valid sebelumnya
+  tidak rusak, serta cancellation dan HTTP error.
+- [ ] Integrasikan verifier deterministic per jenis input sebelum mengaktifkan
+  list-driven traffic; semua match tetap potential sampai evidence cukup.
+- [ ] Awali path traversal hanya pada endpoint/parameter yang operator tentukan
+  dan canary fixture. Jangan otomatis mencoba daftar terhadap semua parameter.
 - [ ] Username/password brute force, password spraying, web shell, evasion,
   destructive dan DoS list tidak masuk profil scan otomatis.
 
@@ -73,14 +81,16 @@ urutan sama; list corrupt/unpinned ditolak; budget berhenti sesuai limit; seluru
 candidate dan skipped count tercatat; positive/patched LFI fixture tidak bocor
 isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 
+
+
 ## 3. Latihan lab per modul — matriks dibuat, sebagian modul masih gap
 
 - [x] Matriks aplikasi/modul, session, method, kontrol positif, kontrol patched,
   expected/observed, scan ID, evidence path dan alasan gap:
   [lab-coverage-matrix.md](lab-coverage-matrix.md).
-- [x] Curriculum dijalankan untuk enam service (Juice Shop, VulnerableApp, DVWA low,
-  DVWA impossible, VulnNodeApp, bWAPP). WebGoat/WebWolf belum: sesi operator belum
-  diberikan pada sesi ini.
+- [x] Curriculum dijalankan untuk tujuh aplikasi: Juice Shop, VulnerableApp, DVWA
+  low/impossible, VulnNodeApp, bWAPP, WebGoat dan WebWolf. Seed WebGoat/WebWolf
+  tercapai dengan fixture account; semua hasil dan coverage gap dicatat di matriks.
 - [~] Pilih modul berikutnya berdasarkan gap matriks: bWAPP SQLi/XSS module (page
   budget), VulnerableApp (method profile JSON/POST), dan Juice Shop write endpoints.
   Ketiganya butuh perubahan engine, bukan sekadar menambah budget.

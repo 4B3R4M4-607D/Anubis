@@ -98,6 +98,21 @@ metrics describe this synthetic corpus only, not general scanner accuracy.
 `lab serve` can expose an individual fixture on loopback for manual or
 external-tool tests. Details: [docs/labs.md](docs/labs.md).
 
+Curated SecLists wordlists are installed only when explicitly requested. The
+initial pinned LFI list is available for future explicit modules; scan does not yet
+consume it automatically:
+
+```sh
+./bin/anubis --home ./anubis-data wordlists list
+./bin/anubis --home ./anubis-data wordlists install lfi-path-test
+./bin/anubis --home ./anubis-data wordlists verify lfi-path-test
+```
+
+Installation is user-local, requires no sudo, verifies the pinned SHA-256 and
+stores the upstream MIT notice. `wordlists update` re-fetches the same pinned
+manifest version; a newer upstream revision requires a reviewed Anubis manifest
+change. These list payloads are not automatically sent to targets.
+
 ## Scan and read evidence
 
 Put command flags before targets:
