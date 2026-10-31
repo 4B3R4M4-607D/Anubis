@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## Pinned SecLists content discovery — 2026-11-01
+
+Added the pinned SecLists `Discovery/Web-Content/common.txt` manifest entry
+(commit `00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, 38,536 bytes, SHA-256
+`47fb86ca6fb3f97e5491161581900d6d99851fb16764eacddf16aa85617c956a`). The
+request-file mode is GET-only, requires a queryless directory plus substring filter
+and max 1..25, rejects traversal/URL and action-like paths, and compares two unique
+not-found controls before probing. Unstable controls fail closed with every selected
+path counted untried; successful differences become endpoint observations, never
+vulnerability findings. Positive Juice Shop `/ftp` and SPA soft-404 `/AdminTools`
+negative controls passed. The bounded seven-app lesson summary is
+`anubis-data/training/20261101T044355-content-discovery/summary.json`; all seeds ran,
+VulnerableApp failed closed on dynamic controls, and other apps tried three of the
+fifteen selected-filter paths. Results are coverage measurements, not a clean scan.
+
 ## Explain external-tool budget stops — 2026-11-01
 
 External scanner cancellation caused by gateway budget reservation now reports the

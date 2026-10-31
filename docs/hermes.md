@@ -1,5 +1,33 @@
 # Hermes development log
 
+## Follow-up — pinned SecLists web-content discovery (2026-11-01)
+
+Added `web-content-common`, pinning SecLists
+`Discovery/Web-Content/common.txt` at commit `00f80ec9cc39bed63ee40cf6805a6b1b77e87644`
+(SHA-256 `47fb86ca6fb3f97e5491161581900d6d99851fb16764eacddf16aa85617c956a`,
+4,752 lines, 38,536 bytes). The local installer and hash verifier passed. The
+request-file feature is opt-in: queryless GET directory + substring filter + a
+1..25 cap. It strips one leading slash, rejects traversal, encoded and URL syntax,
+then requests two unique missing paths. An unstable control stops before candidates;
+otherwise paths whose normalized response differs are endpoint observations, not
+findings. This response-only heuristic is deliberately conservative and can miss
+dynamic routes; it does not claim completeness.
+
+Local positive `73996d00b0883008ea019c95` found Juice Shop `/ftp` among five
+selected paths. Soft-404 negative `9ab0cc19a99a009b7893c510` did not report the
+SPA's absent `/AdminTools` route even though it returned HTTP 200. Unit tests cover
+unsafe/action-like candidate rejection, unstable controls, budget accounting, and
+stable soft-404 suppression. Then `scripts/train-content-discovery.py` ran on all seven apps with a filter
+`Admin`, max three. An initial run exposed false route observations from dynamic
+404 bodies in VulnerableApp. The detector now ignores candidate 404s and normalizes
+ISO timestamps in response signatures. The latest rerun: six sent 3/3 with no
+differences; VulnerableApp controls remained unstable, so it sent 0 and left 3
+untried. Twelve of fifteen filter matches were limited, so clean prefixes do not
+imply absent routes. Summary: `anubis-data/training/20261101T044355-content-discovery/summary.json`;
+IDs are in the lab matrix. No external target was contacted. Next compare a
+curated, low-impact parameter candidate list against explicit deterministic
+verifiers, keeping payload matches as leads only.
+
 ## Follow-up — explain tool budget cancellation to operator (2026-11-01)
 
 Tool phases are capped at one third of `--max-requests` by the shared budget

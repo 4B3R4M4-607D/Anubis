@@ -82,6 +82,7 @@ type Result struct {
 // filtered out before any HTTP request is made.
 type WordlistRun struct {
 	ID            string `json:"id"`
+	Mode          string `json:"mode,omitempty"`
 	SHA256        string `json:"sha256"`
 	InputEntries  int    `json:"input_entries"`
 	Deduplicated  int    `json:"deduplicated"`

@@ -98,14 +98,16 @@ metrics describe this synthetic corpus only, not general scanner accuracy.
 `lab serve` can expose an individual fixture on loopback for manual or
 external-tool tests. Details: [docs/labs.md](docs/labs.md).
 
-Curated SecLists wordlists are installed only when explicitly requested. The
-initial pinned LFI list is available for future explicit modules; scan does not yet
-consume it automatically:
+Curated SecLists wordlists are installed only when explicitly requested. Both the
+LFI canary verifier and bounded content discovery require an explicit request-file
+entry; neither runs automatically during a normal crawl:
 
 ```sh
 ./bin/anubis --home ./anubis-data wordlists list
 ./bin/anubis --home ./anubis-data wordlists install lfi-path-test
 ./bin/anubis --home ./anubis-data wordlists verify lfi-path-test
+./bin/anubis --home ./anubis-data wordlists install web-content-common
+./bin/anubis --home ./anubis-data wordlists verify web-content-common
 ```
 
 Installation is user-local, requires no sudo, verifies the pinned SHA-256 and
@@ -233,6 +235,27 @@ hash, selected/tried/untried, filtered and limit counts. Markers and response
 contents are never copied into evidence. Findings remain **potential** for operator
 review. This example is for the local lab; operators must select an authorized
 endpoint, parameter, candidate filter, and non-sensitive canary marker.
+
+For GET-only content discovery, select a queryless directory URL and a small
+substring-filtered prefix of the pinned SecLists `common.txt` list:
+
+```json
+[{
+  "url":"http://127.0.0.1:38101/",
+  "method":"GET",
+  "content_discovery":{"wordlist":"web-content-common",
+    "candidate_contains":"ftp","max_candidates":5}
+}]
+```
+
+Anubis first requests two unique not-found paths. If their normalized responses
+differ, discovery stops as ambiguous (for example, a dynamic soft-404). Candidate
+paths must be plain relative paths; traversal, encodings, queries and URL syntax are
+filtered, as are obvious action routes such as logout, delete, update and checkout.
+Responses that differ from the stable not-found controls are added as endpoint
+observations only, never as vulnerability findings. Candidate requests are bounded
+by `max_candidates` (1..25), plus two not-found controls; the global rate and scan
+budget also apply.
 
 A selected request can refresh a form nonce with `token_source_url` and
 `token_field`. Before each baseline/probe the engine fetches that same-origin,

@@ -12,6 +12,15 @@ curriculum ran on 2026-11-01 with fixture login for DVWA, bWAPP, WebGoat, WebWol
 and VulnNodeApp. WebGoat and WebWolf seeds were reached. All scans are partial;
 the table records exercised coverage, not a clean result.
 
+SecLists content-discovery lesson also ran on all seven apps using anonymous GET,
+the same pinned `web-content-common` digest, filter `Admin`, and max 3. On an
+earlier run, VulnerableApp's dynamic 404 responses produced misleading route
+differences. The detector now ignores candidate HTTP 404 responses and normalizes
+ISO timestamps before comparing controls. In the latest rerun, six apps tried 3/3
+candidates with no route difference; VulnerableApp's controls were unstable, so it
+sent 0 and recorded 3 untried. Twelve of 15 matching paths were limited. This is a
+small sample and does not establish missing routes. Full counters appear below.
+
 Artifacts: latest rerun `anubis-data/training/20261101T041050-curriculum/`, previous
 `20261101T034659-curriculum/`, earlier
 round-robin baseline `anubis-data/training/20261101T020856-curriculum/`, plus the DVWA
@@ -21,6 +30,12 @@ Latest seven-app scan IDs: Juice Shop `1920e3a3475106047911dabe`, DVWA low
 `eba0101884aad72247106721`, VulnerableApp `9963ddbbbc893a02173e3791`, WebGoat
 `cc410ed3ac7e71c9a5604aac`, WebWolf `507c8eba0dcc4bcb47c69b32`, bWAPP
 `3cb5027da1acd2aed2e9b20e`, and VulnNodeApp `dbdae4de6249fbffd0336d50`.
+
+Latest seven-app content-discovery run: `20261101T044355-content-discovery`.
+Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
+`b03e72baa86c9c496d004210`, VulnerableApp `b8af75f0d9307592ad95d822`, WebGoat
+`f92abae93ccfeb03bba21c13`, WebWolf `120efda0ddc25c2c72b5f0b3`, bWAPP
+`010b681b52ca2b2e1a8ac8e0`, and VulnNodeApp `f43e24e5882e8a4be7cc175e`.
 
 ## Session and method matrix
 
@@ -41,6 +56,10 @@ Latest seven-app scan IDs: Juice Shop `1920e3a3475106047911dabe`, DVWA low
 | --- | --- | --- | --- | --- | --- |
 | Juice Shop `/rest/products/search?q=` | GET | SQLi present in the shipped app | `Error-based SQL injection` (high) on `q`, verified by signature + control + repeat | correct positive | `462544ef240a3c879eebfeff` |
 | Juice Shop `/rest/user/login` | explicit JSON POST with dummy invalid credentials | login rejection must not be promoted to a vulnerability; protected/denied responses are coverage gaps | HTTP 401; Anubis recorded `access: explicit request denied` and did not mutate/probe body fields after rejection | access gate behaved as designed; login-abuse detection remains unassessed | `7e8569d79ac99d4c5637d88a` |
+| Juice Shop `/` + SecLists content discovery | bounded GET-only `common.txt` subset (`ftp`, max 5) | existing `/ftp` differs from missing-path controls | 5 candidates tried; `/ftp` recorded HTTP 200 as `wordlist:web-content-common`; 1 path differs, 0 findings | route discovery positive; observation only | `73996d00b0883008ea019c95` |
+| Juice Shop `/` + SecLists content discovery | bounded GET-only `common.txt` subset (`AdminTools`, max 1) | SPA soft-404 returns HTTP 200 for absent routes | candidate returned same normalized response as two random not-found controls; 1 candidate tried, 0 discovered endpoints | soft-404 negative passed | `9ab0cc19a99a009b7893c510` |
+| Juice Shop content-discovery controls, rerun after 404/timestamp fix | `ftp` positive max 5; `AdminTools` SPA soft-404 negative max 1 | retain known `/ftp`; suppress absent SPA path | positive found `/ftp` among 5 (scan `e4c0deaa0ccd837f330a64cc`); negative tried 1, found 0 (scan `55271a4b999234bfc8554374`) | controls passed; endpoints remain observations | `e4c0deaa0ccd837f330a64cc`, `55271a4b999234bfc8554374` |
+| Seven app roots + SecLists content discovery | GET-only pinned `common.txt`, case-sensitive filter `Admin`, max 3 per app | all services handle a bounded candidate batch; dynamic not-found fails closed | Juice Shop, DVWA, WebGoat, WebWolf, bWAPP, VulnNodeApp tried 3/3 with 0 path differences; VulnerableApp unstable controls 0/3 tried, 3 untried. Candidate 404s are ignored; ISO timestamps are normalized. All 12 of 15 matching candidates past the selected prefix are limited. | traversal successful, but intentionally narrow; no-difference does not imply route absence | `59c82ade0dabf93a0493c407`, `b03e72baa86c9c496d004210`, `b8af75f0d9307592ad95d822`, `f92abae93ccfeb03bba21c13`, `120efda0ddc25c2c72b5f0b3`, `010b681b52ca2b2e1a8ac8e0`, `f43e24e5882e8a4be7cc175e` |
 | DVWA `/vulnerabilities/sqli/` (low) | GET | SQLi present at low security | `Error-based SQL injection` (high) on `id`; MySQL/MariaDB signature via HTTP 500 fatal-error body | correct positive | `40d828e4f864126a94307900` |
 | DVWA `/vulnerabilities/sqli/` (impossible) | GET | parameterised, must not fire | no SQLi finding, no reflection candidate; two-step nonce workflow passed | correct negative | `bcec3f6eaeb77da98e735527` |
 | DVWA `/vulnerabilities/open_redirect/` | GET | open redirect present | `Parameter-controlled external HTTP redirect` (verified) with relative-value control | correct positive | `83b6bd341e19f8379f7998e9` |

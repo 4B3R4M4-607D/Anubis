@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
+	"path"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -89,16 +92,18 @@ func jsonContainsString(body []byte, want string) bool {
 // RequestSpec is a runtime request. Private request files are operator-owned.
 type WordlistCandidateSource interface {
 	Candidates(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
+	ContentPaths(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
 }
 
 type RequestSpec struct {
-	TokenSourceURL string             `json:"token_source_url,omitempty"`
-	TokenField     string             `json:"token_field,omitempty"`
-	URL            string             `json:"url"`
-	Method         string             `json:"method"`
-	Headers        http.Header        `json:"headers,omitempty"`
-	Body           string             `json:"body,omitempty"`
-	PathTraversal  *PathTraversalSpec `json:"path_traversal,omitempty"`
+	TokenSourceURL   string                `json:"token_source_url,omitempty"`
+	TokenField       string                `json:"token_field,omitempty"`
+	URL              string                `json:"url"`
+	Method           string                `json:"method"`
+	Headers          http.Header           `json:"headers,omitempty"`
+	Body             string                `json:"body,omitempty"`
+	PathTraversal    *PathTraversalSpec    `json:"path_traversal,omitempty"`
+	ContentDiscovery *ContentDiscoverySpec `json:"content_discovery,omitempty"`
 }
 
 // PathTraversalSpec is an explicit operator-provided canary check. It never
@@ -111,6 +116,16 @@ type PathTraversalSpec struct {
 	MaxCandidates     int    `json:"max_candidates,omitempty"`
 	Marker            string `json:"marker"`
 }
+
+// ContentDiscoverySpec selects a small set of plain paths from a pinned list.
+// It only performs GETs and treats responses as route observations.
+type ContentDiscoverySpec struct {
+	Wordlist          string `json:"wordlist"`
+	CandidateContains string `json:"candidate_contains"`
+	MaxCandidates     int    `json:"max_candidates"`
+}
+
+var contentDiscoveryTimestamp = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b`)
 
 func validateRequest(s RequestSpec) error {
 	if s.TokenSourceURL != "" {
@@ -140,6 +155,12 @@ func validateRequest(s RequestSpec) error {
 	}
 	if s.Method == "GET" && s.Body != "" {
 		return fmt.Errorf("GET body unsupported")
+	}
+	if s.ContentDiscovery != nil {
+		p := s.ContentDiscovery
+		if s.Method != "GET" || s.PathTraversal != nil || s.Body != "" || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/") || p.Wordlist == "" || p.CandidateContains == "" || len(p.CandidateContains) > 128 || p.MaxCandidates < 1 || p.MaxCandidates > 25 || strings.ContainsAny(p.CandidateContains, "\r\n\x00") {
+			return fmt.Errorf("content discovery requires a queryless GET directory URL, a pinned wordlist, substring filter and max_candidates 1..25")
+		}
 	}
 	if p := s.PathTraversal; p != nil {
 		if p.Parameter == "" || sensitiveInput(p.Parameter) || len(p.Marker) < 8 || len(p.Marker) > 256 || strings.ContainsAny(p.Marker, "\r\n") {
@@ -210,6 +231,165 @@ func (e *Engine) verifyPathTraversal(ctx context.Context, contextID string, spec
 	e.verifyPathTraversalCandidate(ctx, contextID, spec, baseline, p.Payload, -1)
 }
 
+func (e *Engine) discoverContentPaths(ctx context.Context, contextID string, spec RequestSpec) {
+	p := spec.ContentDiscovery
+	if p == nil {
+		return
+	}
+	var source WordlistCandidateSource = e.options.WordlistSource
+	if source == nil {
+		source = wordlists.Manager{Dir: e.options.WordlistsDir}
+	}
+	selected, input, deduplicated, filtered, limited, digest, err := source.ContentPaths(p.Wordlist, p.CandidateContains, p.MaxCandidates)
+	safe := make([]string, 0, len(selected))
+	seen := map[string]bool{}
+	for _, candidate := range selected {
+		normalized, ok := wordlists.NormalizeContentPath(candidate)
+		if !ok || !strings.Contains(normalized, p.CandidateContains) {
+			filtered++
+			continue
+		}
+		if seen[normalized] {
+			deduplicated++
+			continue
+		}
+		seen[normalized] = true
+		safe = append(safe, normalized)
+	}
+	selected = safe
+	run := model.WordlistRun{ID: p.Wordlist, Mode: "content-discovery", SHA256: digest, InputEntries: input, Deduplicated: deduplicated, Filtered: filtered, Selected: len(selected), Limited: limited}
+	index := len(e.result.WordlistRuns)
+	e.result.WordlistRuns = append(e.result.WordlistRuns, run)
+	if err != nil {
+		e.result.WordlistRuns[index].StopReason = "wordlist-unavailable-or-invalid"
+		e.issue("coverage", spec.URL, "pinned content discovery wordlist unavailable or invalid")
+		return
+	}
+	if len(selected) == 0 {
+		e.result.WordlistRuns[index].StopReason = "candidate-filter-empty"
+		e.issue("coverage", spec.URL, "pinned content discovery wordlist has no safe candidates matching the explicit filter")
+		return
+	}
+	if limited > 0 {
+		e.result.WordlistRuns[index].StopReason = "candidate-limit-reached"
+	} else {
+		e.result.WordlistRuns[index].StopReason = "candidate-list-exhausted"
+	}
+	base, _ := url.Parse(spec.URL) // validateRequest already parsed this URL.
+	controlURLs := []string{
+		contentPathURL(base, ".anubis-missing-"+e.ID()+"-a"),
+		contentPathURL(base, ".anubis-missing-"+e.ID()+"-b"),
+	}
+	controlSignatures := make([]string, 0, len(controlURLs))
+	for _, raw := range controlURLs {
+		control, requestErr := e.http.request(ctx, RequestSpec{URL: raw, Method: http.MethodGet, Headers: spec.Headers}, stageCrawl)
+		if requestErr != nil {
+			e.fetchIssue("content-discovery", spec.URL, requestErr)
+			e.stopContentDiscovery(index, len(selected), requestErr)
+			return
+		}
+		if control.Truncated {
+			e.result.WordlistRuns[index].StopReason = "not-found-control-truncated"
+			e.result.WordlistRuns[index].Untried = len(selected)
+			e.issue("coverage", spec.URL, "content discovery stopped because the not-found control response was truncated")
+			return
+		}
+		controlSignatures = append(controlSignatures, contentResponseSignature(control, raw))
+	}
+	if controlSignatures[0] != controlSignatures[1] {
+		e.result.WordlistRuns[index].StopReason = "unstable-not-found-control"
+		e.result.WordlistRuns[index].Untried = len(selected)
+		e.issue("coverage", spec.URL, "content discovery stopped because not-found controls were unstable (possible soft-404 or dynamic response)")
+		return
+	}
+	for _, candidate := range selected {
+		if ctx.Err() != nil {
+			e.stopContentDiscovery(index, len(selected), ctx.Err())
+			return
+		}
+		raw := contentPathURL(base, candidate)
+		response, requestErr := e.http.request(ctx, RequestSpec{URL: raw, Method: http.MethodGet, Headers: spec.Headers}, stageCrawl)
+		if errors.Is(requestErr, errReservedBudget) || errors.Is(requestErr, errBudgetExhausted) || errors.Is(requestErr, context.Canceled) || errors.Is(requestErr, context.DeadlineExceeded) {
+			e.fetchIssue("content-discovery", raw, requestErr)
+			e.stopContentDiscovery(index, len(selected), requestErr)
+			return
+		}
+		e.result.WordlistRuns[index].Tried++
+		if requestErr != nil {
+			e.fetchIssue("content-discovery", raw, requestErr)
+			e.stopContentDiscovery(index, len(selected), requestErr)
+			return
+		}
+		if response.Truncated {
+			e.result.WordlistRuns[index].StopReason = "candidate-response-truncated"
+			e.result.WordlistRuns[index].Untried = len(selected) - e.result.WordlistRuns[index].Tried
+			e.issue("coverage", raw, "content discovery candidate response was truncated")
+			return
+		}
+		if response.Status == http.StatusNotFound || contentResponseSignature(response, raw) == controlSignatures[0] {
+			continue
+		}
+		e.result.WordlistRuns[index].Matches++
+		e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{Method: http.MethodGet, ContextID: contextID, URL: redact.URL(raw), StatusCode: response.Status, ContentType: response.Header.Get("Content-Type"), Source: "wordlist:" + p.Wordlist})
+	}
+	finalRun := &e.result.WordlistRuns[index]
+	finalRun.Untried = len(selected) - finalRun.Tried
+	if finalRun.Matches > 0 {
+		finalRun.StopReason = "candidate-paths-differ-from-not-found-control"
+		e.issue("discovery", spec.URL, fmt.Sprintf("%d candidate paths differ from the not-found control; inspect status and content manually", finalRun.Matches))
+	} else if finalRun.Limited > 0 {
+		finalRun.StopReason = "candidate-limit-reached-no-path-difference"
+	} else {
+		finalRun.StopReason = "candidate-list-exhausted-no-path-difference"
+	}
+}
+
+func contentPathURL(base *url.URL, candidate string) string {
+	u := *base
+	u.Path = strings.TrimSuffix(base.Path, "/") + "/" + candidate
+	u.RawPath = ""
+	u.RawQuery = ""
+	u.Fragment = ""
+	return u.String()
+}
+
+func contentResponseSignature(response response, requestURL string) string {
+	u, _ := url.Parse(requestURL)
+	variants := []string{u.EscapedPath(), u.Path, path.Base(u.Path), html.EscapeString(u.Path), url.QueryEscape(u.Path)}
+	sort.Slice(variants, func(i, j int) bool { return len(variants[i]) > len(variants[j]) })
+	body := string(response.Body)
+	body = contentDiscoveryTimestamp.ReplaceAllString(body, "<ANUBIS_TIME>")
+	for _, variant := range variants {
+		if variant != "" {
+			body = strings.ReplaceAll(body, variant, "<ANUBIS_PATH>")
+		}
+	}
+	location := response.Header.Get("Location")
+	for _, variant := range variants {
+		if variant != "" {
+			location = strings.ReplaceAll(location, variant, "<ANUBIS_PATH>")
+		}
+	}
+	return fmt.Sprintf("%d\x00%s\x00%s\x00%s", response.Status, response.Header.Get("Content-Type"), location, body)
+}
+
+func (e *Engine) stopContentDiscovery(index, selected int, err error) {
+	run := &e.result.WordlistRuns[index]
+	run.Untried = selected - run.Tried
+	switch {
+	case errors.Is(err, errReservedBudget):
+		run.BudgetLimited = true
+		run.StopReason = "request-budget-reserved"
+	case errors.Is(err, errBudgetExhausted):
+		run.BudgetLimited = true
+		run.StopReason = "request-budget-exhausted"
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		run.StopReason = "scan-cancelled"
+	default:
+		run.StopReason = "request-failed"
+	}
+}
+
 func (e *Engine) queueWordlistTraversal(contextID string, spec RequestSpec, baseline response) {
 	p := spec.PathTraversal
 	var source WordlistCandidateSource = e.options.WordlistSource
@@ -217,7 +397,7 @@ func (e *Engine) queueWordlistTraversal(contextID string, spec RequestSpec, base
 		source = wordlists.Manager{Dir: e.options.WordlistsDir}
 	}
 	selected, inputCount, deduplicated, filtered, limited, digest, err := source.Candidates(p.Wordlist, p.CandidateContains, p.MaxCandidates)
-	run := model.WordlistRun{ID: p.Wordlist, SHA256: digest, InputEntries: inputCount, Deduplicated: deduplicated, Filtered: filtered, Selected: len(selected), Limited: limited}
+	run := model.WordlistRun{ID: p.Wordlist, Mode: "path-traversal", SHA256: digest, InputEntries: inputCount, Deduplicated: deduplicated, Filtered: filtered, Selected: len(selected), Limited: limited}
 	if err != nil {
 		run.StopReason = "wordlist-unavailable-or-invalid"
 		e.result.WordlistRuns = append(e.result.WordlistRuns, run)
@@ -360,6 +540,7 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			continue
 		}
 		e.verifyPathTraversal(ctx, contextID, spec, r)
+		e.discoverContentPaths(ctx, contextID, spec)
 		jsonBody := spec.Method == "POST" && strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/json")
 		if spec.Method == "POST" && !strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/x-www-form-urlencoded") && !jsonBody {
 			continue

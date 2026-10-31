@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -59,6 +60,14 @@ var Manifest = []Entry{{
 	SHA256: "aa19c81e1048550749dadc4b6fee70816be9e33a84587eb5e9eea5d95b1a40e8",
 	Bytes:  22238, Lines: 570, Category: "fuzzing/lfi",
 	Purpose: "LFI/path traversal candidate generation; does not prove file disclosure",
+	License: "MIT (repository license; preserve upstream notice)", Attribution: "Daniel Miessler / SecLists",
+}, {
+	ID: "web-content-common", Repository: "https://github.com/danielmiessler/SecLists",
+	Commit: "00f80ec9cc39bed63ee40cf6805a6b1b77e87644",
+	Path:   "Discovery/Web-Content/common.txt",
+	SHA256: "47fb86ca6fb3f97e5491161581900d6d99851fb16764eacddf16aa85617c956a",
+	Bytes:  38536, Lines: 4752, Category: "discovery/web-content",
+	Purpose: "bounded GET-only content path discovery; responses are observations, not vulnerabilities",
 	License: "MIT (repository license; preserve upstream notice)", Attribution: "Daniel Miessler / SecLists",
 }}
 
@@ -153,6 +162,22 @@ func (m Manager) Verify(id string) error {
 // verified list. It never performs HTTP requests. The operator supplies both a
 // substring filter and a hard candidate limit at the request-file boundary.
 func (m Manager) Candidates(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
+	return m.selectCandidates(id, contains, limit, func(candidate string) (string, bool) {
+		if len(candidate) > 2048 || strings.ContainsRune(candidate, '\x00') || isEvasionCandidate(candidate) {
+			return "", false
+		}
+		return candidate, true
+	})
+}
+
+// ContentPaths selects plain relative web paths from a verified list. It strips
+// at most one leading slash and rejects traversal, encodings, queries and URL-like
+// strings before returning any candidate to the scanner.
+func (m Manager) ContentPaths(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
+	return m.selectCandidates(id, contains, limit, NormalizeContentPath)
+}
+
+func (m Manager) selectCandidates(id, contains string, limit int, normalize func(string) (string, bool)) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
 	e, err := m.entry(id)
 	if err != nil {
 		return
@@ -177,16 +202,17 @@ func (m Manager) Candidates(id, contains string, limit int) (selected []string, 
 			continue
 		}
 		input++
-		if seen[candidate] {
-			deduplicated++
-			continue
-		}
-		seen[candidate] = true
-		if len(candidate) > 2048 || strings.ContainsRune(candidate, '\x00') || !strings.Contains(candidate, contains) || isEvasionCandidate(candidate) {
+		normalized, ok := normalize(candidate)
+		if !ok || !strings.Contains(normalized, contains) {
 			filtered++
 			continue
 		}
-		filteredValues = append(filteredValues, candidate)
+		if seen[normalized] {
+			deduplicated++
+			continue
+		}
+		seen[normalized] = true
+		filteredValues = append(filteredValues, normalized)
 	}
 	if len(filteredValues) > limit {
 		limited = len(filteredValues) - limit
@@ -195,6 +221,40 @@ func (m Manager) Candidates(id, contains string, limit int) (selected []string, 
 	selected = filteredValues
 	digest = e.SHA256
 	return
+}
+
+func NormalizeContentPath(candidate string) (string, bool) {
+	if strings.HasPrefix(candidate, "/") {
+		candidate = strings.TrimPrefix(candidate, "/")
+		if strings.HasPrefix(candidate, "/") {
+			return "", false
+		}
+	}
+	trailingSlash := strings.HasSuffix(candidate, "/")
+	clean := strings.TrimSuffix(candidate, "/")
+	if clean == "" || len(clean) > 2048 || path.Clean(clean) != clean {
+		return "", false
+	}
+	for _, r := range clean {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || strings.ContainsRune("._-/", r)) {
+			return "", false
+		}
+	}
+	for _, part := range strings.Split(clean, "/") {
+		if part == "" || part == "." || part == ".." {
+			return "", false
+		}
+		stem := strings.TrimSuffix(strings.ToLower(part), path.Ext(part))
+		for _, action := range []string{"delete", "remove", "destroy", "reset", "logout", "logoff", "signout", "unsubscribe", "purge", "shutdown", "restart", "reboot", "disable", "deactivate", "drop", "truncate", "create", "update", "save", "submit", "send", "publish", "approve", "enable", "activate", "confirm", "execute", "run", "install", "uninstall", "upload", "import", "register", "subscribe", "vote", "purchase", "checkout", "transfer", "pay", "charge"} {
+			if strings.HasPrefix(stem, action) {
+				return "", false
+			}
+		}
+	}
+	if trailingSlash {
+		clean += "/"
+	}
+	return clean, true
 }
 
 // isEvasionCandidate omits encoded and obfuscated traversal variants from the

@@ -7,7 +7,9 @@ Dokumen ini melengkapi TODO dengan konteks lingkungan dan batas desain.
 
 Current continuation (2026-11-01):
 [hermes.md](hermes.md) is the latest session log: list-driven, hash-pinned SecLists
-LFI canary verifier; method-aware API coverage; managed Dalfox v3 with an explicit
+LFI canary verifier plus opt-in GET content-path discovery with stable soft-404
+controls (positive `/ftp`, soft-404 negative, seven-app bounded lesson); method-aware
+API coverage; managed Dalfox v3 with an explicit
 scoped target mode and bounded explicit-query parameter scan (bWAPP low retained
 four candidates with zero POST denials); explicit tool-budget cancellation messages;
 gateway-enforced subprocess cancellation; bWAPP positive and escaped synthetic

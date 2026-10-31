@@ -336,6 +336,179 @@ func (f fixtureWordlist) Candidates(id, contains string, limit int) ([]string, i
 	return selected, len(selected), 0, 0, 0, "fixture-sha256", nil
 }
 
+func (f fixtureWordlist) ContentPaths(id, contains string, limit int) ([]string, int, int, int, int, string, error) {
+	return f.Candidates(id, contains, limit)
+}
+
+func TestContentDiscoveryValidationRequiresBoundedQuerylessGETDirectory(t *testing.T) {
+	valid := RequestSpec{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 5}}
+	if err := validateRequest(valid); err != nil {
+		t.Fatalf("valid content discovery rejected: %v", err)
+	}
+	cases := []RequestSpec{
+		{URL: "http://lab.example/?q=x", Method: "GET", ContentDiscovery: valid.ContentDiscovery},
+		{URL: "http://lab.example/", Method: "POST", ContentDiscovery: valid.ContentDiscovery},
+		{URL: "http://lab.example", Method: "GET", ContentDiscovery: valid.ContentDiscovery},
+		{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "", MaxCandidates: 5}},
+		{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 26}},
+	}
+	for _, spec := range cases {
+		if err := validateRequest(spec); err == nil {
+			t.Fatalf("invalid content discovery accepted: %+v", spec)
+		}
+	}
+}
+
+func TestContentDiscoveryReportsOnlyPathsDifferentFromStableSoft404(t *testing.T) {
+	var requests []string
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
+		WordlistSource: fixtureWordlist{candidates: []string{"admin.php", "../admin.php", "admin.php"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 5}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			requests = append(requests, r.URL.Path)
+			status, body := http.StatusNotFound, "<h1>Not found "+r.URL.Path+"</h1>"
+			if r.URL.Path == "/" {
+				status, body = http.StatusOK, "<h1>Home</h1>"
+			} else if r.URL.Path == "/admin.php" {
+				status, body = http.StatusOK, "<h1>Admin portal</h1>"
+			}
+			return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(r.WordlistRuns) != 1 {
+		t.Fatalf("content discovery accounting missing: %+v", r.WordlistRuns)
+	}
+	w := r.WordlistRuns[0]
+	if w.Mode != "content-discovery" || w.Selected != 1 || w.Filtered != 1 || w.Deduplicated != 1 || w.Tried != 1 || w.Untried != 0 || w.Matches != 1 || w.StopReason != "candidate-paths-differ-from-not-found-control" {
+		t.Fatalf("unexpected content discovery accounting: %+v", w)
+	}
+	found, maliciousSent := false, false
+	for _, endpoint := range r.Endpoints {
+		if endpoint.Source == "wordlist:web-content-common" && endpoint.URL == "http://lab.example/admin.php" && endpoint.StatusCode == http.StatusOK {
+			found = true
+		}
+	}
+	for _, requestPath := range requests {
+		if strings.Contains(requestPath, "..") {
+			maliciousSent = true
+		}
+	}
+	if !found || maliciousSent {
+		t.Fatalf("content discovery path result mismatch: found=%t maliciousSent=%t endpoints=%+v requests=%q", found, maliciousSent, r.Endpoints, requests)
+	}
+	for _, finding := range r.Findings {
+		if finding.Title == "Content path discovered" {
+			t.Fatalf("route discovery was promoted to a vulnerability: %+v", finding)
+		}
+	}
+}
+
+func TestContentDiscoverySuppressesStableSoft404(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 30,
+		WordlistSource: fixtureWordlist{candidates: []string{"login.php"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "login.php", MaxCandidates: 5}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			body := "<html><h1>Not found " + r.URL.Path + "</h1></html>"
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Matches != 0 || r.WordlistRuns[0].StopReason != "candidate-list-exhausted-no-path-difference" {
+		t.Fatalf("stable soft-404 was not suppressed: %+v", r.WordlistRuns)
+	}
+	for _, endpoint := range r.Endpoints {
+		if endpoint.Source == "wordlist:web-content-common" {
+			t.Fatalf("soft-404 candidate appeared as a discovered endpoint: %+v", endpoint)
+		}
+	}
+}
+
+func TestContentDiscoveryNormalizesTimestampSoft404AndIgnores404Candidates(t *testing.T) {
+	var sequence int
+	var candidateRequests []int
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 30,
+		WordlistSource: fixtureWordlist{candidates: []string{"admin.php", "admin-service"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 2}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			sequence++
+			if r.URL.Path == "/admin.php" || r.URL.Path == "/admin-service" {
+				candidateRequests = append(candidateRequests, sequence)
+				body := fmt.Sprintf(`{"timestamp":"2026-11-01T04:42:%02d.123+00:00","status":404,"error":"Not Found","path":%q}`, sequence, r.URL.Path)
+				return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+			}
+			body := fmt.Sprintf(`{"timestamp":"2026-11-01T04:42:%02d.123+00:00","status":404,"error":"Not Found","path":%q}`, sequence, r.URL.Path)
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(candidateRequests) != 2 || len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Matches != 0 || r.WordlistRuns[0].StopReason != "candidate-list-exhausted-no-path-difference" {
+		t.Fatalf("dynamic soft-404 or 404 candidates were reported: candidateRequests=%v runs=%+v endpoints=%+v", candidateRequests, r.WordlistRuns, r.Endpoints)
+	}
+	for _, endpoint := range r.Endpoints {
+		if endpoint.Source == "wordlist:web-content-common" {
+			t.Fatalf("404 candidate became an endpoint lead: %+v", endpoint)
+		}
+	}
+}
+
+func TestContentDiscoveryStopsOnUnstableNotFoundControls(t *testing.T) {
+	sequence, candidateRequests := 0, 0
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 30,
+		WordlistSource: fixtureWordlist{candidates: []string{"admin.php"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 5}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			body := "<h1>Not found</h1>"
+			if r.URL.Path == "/" {
+				body = "<h1>Home</h1>"
+			} else if r.URL.Path == "/admin.php" {
+				candidateRequests++
+				body = "<h1>Admin</h1>"
+			} else {
+				sequence++
+				body = fmt.Sprintf("<h1>Not found %d</h1>", sequence)
+			}
+			return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if candidateRequests != 0 || len(r.WordlistRuns) != 1 || r.WordlistRuns[0].StopReason != "unstable-not-found-control" || r.WordlistRuns[0].Tried != 0 || r.WordlistRuns[0].Untried != 1 {
+		t.Fatalf("unstable soft-404 controls did not fail closed: requests=%d runs=%+v issues=%+v", candidateRequests, r.WordlistRuns, r.Issues)
+	}
+}
+
+func TestContentDiscoveryBudgetStopReportsUntriedCandidate(t *testing.T) {
+	candidateRequests := 0
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 3,
+		WordlistSource: fixtureWordlist{candidates: []string{"admin.php"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 1}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path == "/admin.php" {
+				candidateRequests++
+			}
+			return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader("not found " + r.URL.Path))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if candidateRequests != 0 || len(r.WordlistRuns) != 1 {
+		t.Fatalf("candidate escaped exhausted request budget: requests=%d runs=%+v", candidateRequests, r.WordlistRuns)
+	}
+	w := r.WordlistRuns[0]
+	if !w.BudgetLimited || w.Tried != 0 || w.Untried != 1 || w.StopReason != "request-budget-exhausted" {
+		t.Fatalf("content discovery budget coverage misreported: %+v", w)
+	}
+}
+
 func TestWordlistTraversalConfirmsMarkerAndStopsInOrder(t *testing.T) {
 	const marker = "fixture-root-marker"
 	var sent []string

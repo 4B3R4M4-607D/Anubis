@@ -52,7 +52,7 @@ Port lab 38101–38107.
   lab VulnerableApp telah diulang. Nested object/array fields dan multipart belum
   didukung.
 
-## 2A. Wordlist manager SecLists — SCAN INTEGRATION AWAL SELESAI; PERLUASAN TODO
+## 2A. Wordlist manager SecLists — LFI DAN CONTENT DISCOVERY AKTIF; PERLUASAN TODO
 
 - [x] Manifest curated awal: `lfi-path-test`, pin commit upstream,
   `Fuzzing/LFI/LFI-LFISuite-pathtotest.txt`, SHA-256, size, kategori, purpose,
@@ -69,9 +69,21 @@ Port lab 38101–38107.
   dan stop reason di result JSON, Markdown summary, serta CLI.
 - [x] Curriculum VulnNodeApp memakai SecLists dengan filter `etc/passwd`, batas
   12 kandidat, marker lab `root:x:0:0`; scan positif dan provenance tercatat.
-- [ ] Tambah manifest curated untuk content/path discovery dan kelas fuzzing
-  parameter yang low-impact; untuk tiap daftar pin commit/path/hash/lisensi,
-  tetapkan batas request dan jalankan kasus positif serta negatif di lab.
+- [x] Tambah manifest pinned `web-content-common` dari
+  `Discovery/Web-Content/common.txt` pada commit `00f80ec9…`; SHA-256 diverifikasi,
+  4.752 entry, ukuran 38.536 byte dan lisensi MIT ikut disimpan.
+- [x] Content discovery eksplisit GET-only, queryless directory, substring filter,
+  max 1..25; rejects traversal/URL syntax; dua kontrol not-found identik diperlukan,
+  hasil hanya endpoint observasi. Juice Shop `/ftp` positif dan SPA soft-404
+  `/AdminTools` negatif (scan `73996d00b0883008ea019c95` / `9ab0cc19a99a009b7893c510`).
+- [x] Jalankan lesson eksplisit pada tujuh app; status, allowance, stable/unstable
+  not-found kontrol, dan scan ID ada di matriks serta summary run
+  `20261101T044355-content-discovery`. Semua hanya memilih 3 dari 15 kandidat
+  filter `Admin`; hasil no-difference bukan bukti tidak ada path lain. Satu run
+  VulnerableApp yang sebelumnya membedakan 3 halaman 404 kini mengabaikan status
+  404 dan fail-closed pada timestamp/control dinamis.
+- [ ] Tambah dan uji daftar SecLists untuk kelas parameter fuzzing low-impact; pin
+  commit/path/hash/lisensi dan tetap kirim kandidat ke verifier, bukan sebagai finding.
 - [ ] Evaluasi daftar SecLists khusus XSS/SQLi sebagai sumber kandidat saja;
   teruskan kandidat ke Dalfox/sqlmap atau verifier deterministik terkait, jangan
   anggap kecocokan payload sebagai finding.
@@ -86,8 +98,9 @@ Port lab 38101–38107.
 - [x] Scan cancellation test memastikan kandidat yang tidak terkirim dihitung
   sebagai untried dan membedakan stop cancellation dari request-budget exhaustion.
 - [x] Report summary regression memverifikasi hitungan tampil tanpa marker/payload.
-- [ ] Username/password brute force, password spraying, web shell, evasion,
-  destructive dan DoS list tidak masuk profil scan otomatis.
+- [x] Tidak ada manifest/list/job otomatis untuk username/password brute force,
+  password spraying, web shell, evasion, destructive atau DoS. Candidate path
+  discovery menolak traversal/encoding dan action-like path seperti logout/delete.
 
 Acceptance: dua run dengan manifest/hash yang sama menghasilkan kandidat dengan
 urutan sama; list corrupt/unpinned ditolak; budget berhenti sesuai limit; seluruh

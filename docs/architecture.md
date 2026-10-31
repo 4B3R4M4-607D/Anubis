@@ -91,8 +91,8 @@ same-origin URL. The browser is not launched by Anubis.
 ### Wordlist and payload provenance
 
 SecLists is Anubis's source for reviewed payload and wordlist data; we should not
-hand-maintain duplicate payload collections. The manager currently contains one
-curated LFI list. Each entry pins the upstream commit and file path, SHA-256,
+hand-maintain duplicate payload collections. The manager contains a curated LFI
+canary list and a common web-content path list. Each entry pins the upstream commit and file path, SHA-256,
 category, purpose, license/attribution and size. Lists are installed and
 re-fetched explicitly under the user's Anubis data home (no sudo), verified
 before use, and never fetched from a moving branch during a scan. A scan records
@@ -128,6 +128,17 @@ rate, concurrency, timeout and request budgets still apply. SecLists upstream:
 The installer stores the upstream license notice with the list. `wordlists update`
 re-downloads the currently pinned manifest; maintainers must review and pin a new
 commit/hash to advance upstream.
+
+Content discovery also requires an explicit request-file entry for a queryless GET
+directory, substring filter and candidate maximum. Two unique missing paths establish
+a normalized soft-404 control; unstable controls fail closed. Plain path candidates
+are GETed once after traversal/encoding/URL syntax and common action-like route
+segments (logout, delete, update, checkout, etc.) are filtered. Responses that differ
+from the control are listed as endpoints with source provenance. They remain route
+observations, not vulnerabilities. Candidate count is capped at 25, in addition to
+two not-found controls. The current content list is SecLists
+`Discovery/Web-Content/common.txt`, pinned at the same commit and verified by size
+and SHA-256 before use.
 
 The crawler parses HTML links, forms, inline JavaScript and bounded static literal
 JavaScript API/module references. A discovered form includes the value of the submit

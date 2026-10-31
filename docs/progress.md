@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (fifth update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (seventh update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -21,6 +21,18 @@ own source versions and must not override this board.
   requests used, the one-third tool allowance, and the preserved-budget reason.
   Escaped-fixture scan `109e56783d0aa972621df515` reached the 30-request cap and
   verified this message end-to-end; the result remains partial.
+- SecLists now has a pinned `web-content-common` list alongside the LFI canary
+  list. Explicit request-file content discovery sends at most 25 safe GET paths,
+  checks two normalized not-found controls, fails closed on unstable soft-404s, ignores
+  candidate 404s and normalizes ISO timestamps before comparing responses; route
+  differences are endpoint observations only. Juice Shop `/ftp` positive and SPA
+  soft-404 `/AdminTools` negative controls passed (`73996d00…` / `9ab0cc19…`).
+- Content discovery then ran on all seven local apps with 3 candidates/app. Six
+  apps sent 3/3 and found no route difference in that narrow prefix; VulnerableApp
+  failed closed on unstable soft-404 controls (0 sent, 3 untried). Twelve of fifteen
+  matching list entries were limited, so these runs do not imply missing routes.
+  IDs and counters: [lab matrix](lab-coverage-matrix.md); private summary:
+  `anubis-data/training/20261101T044355-content-discovery/summary.json`.
 
 - Local deterministic Go CLI, SQLite schema 3, Markdown/JSON evidence and read-only
   localhost reader. Runtime has no LLM dependency.

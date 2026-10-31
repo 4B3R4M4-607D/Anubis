@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -63,6 +64,33 @@ func TestCandidateSelectionIsFilteredDeduplicatedAndBounded(t *testing.T) {
 	}
 	if len(selected) != 1 || selected[0] != "../etc/passwd" || input != 5 || deduplicated != 1 || filtered != 2 || limited != 1 || gotHash != entry.SHA256 {
 		t.Fatalf("unexpected candidate accounting: selected=%q input=%d deduplicated=%d filtered=%d limited=%d hash=%s", selected, input, deduplicated, filtered, limited, gotHash)
+	}
+}
+
+func TestContentPathsNormalizeAndRejectTraversalOrURLSyntax(t *testing.T) {
+	content := []byte("/admin.php\nadmin.php\n../admin.php\n%2e%2e/admin.php\nadmin/\n/admin/\n?x=1\nhttps://host/path\napi/v1/\nlogout.php\n")
+	expectedDigest := sha256.Sum256(content)
+	entry := Entry{ID: "fixture-web", Commit: "deadbeef", Path: "Discovery/Web-Content/test.txt", SHA256: hex.EncodeToString(expectedDigest[:]), Bytes: int64(len(content))}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(content) }))
+	defer server.Close()
+	m := Manager{Dir: filepath.Join(t.TempDir(), "wordlists"), Client: server.Client(), entries: []Entry{entry}, baseURL: server.URL}
+	if err := m.Install(context.Background(), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	selected, input, deduplicated, filtered, limited, gotDigest, err := m.ContentPaths(entry.ID, "admin", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(selected, ",") != "admin.php,admin/" || input != 10 || deduplicated != 2 || filtered != 6 || limited != 0 || gotDigest != entry.SHA256 {
+		t.Fatalf("unsafe content-path selection/accounting: selected=%q input=%d dedup=%d filtered=%d limited=%d hash=%s", selected, input, deduplicated, filtered, limited, gotDigest)
+	}
+}
+
+func TestNormalizeContentPathRejectsPotentiallyMutatingRoutes(t *testing.T) {
+	for _, candidate := range []string{"logout", "logout.php", "admin/delete-user", "reset/password", "api/restart", "create-account", "update-profile", "register.php", "checkout"} {
+		if normalized, ok := NormalizeContentPath(candidate); ok {
+			t.Fatalf("potentially mutating route %q was allowed as %q", candidate, normalized)
+		}
 	}
 }
 
