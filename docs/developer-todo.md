@@ -104,8 +104,10 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   membuat coverage gate seed jika POST eksplisit berhasil. LEVEL_9 secure control
   diuji dengan dua username dan generic error yang sama; tidak ada temuan. Ini
   validasi request/method, bukan validasi detector username-enumeration.
-- [x] bWAPP SQLi GET/Search positif dan security-level-high negatif dijalankan
-  dengan session fixture; hasil positif dibandingkan dengan patched control.
+- [x] bWAPP SQLi GET/Search positif dan security-level-high negatif, serta SQLi
+  POST/Search positif dan high negatif, dijalankan dengan session fixture. Action
+  POST hanya berjalan setelah `--post-form` eksplisit; hasil dan controls ada di
+  matriks lab.
 - [x] Temuan dari SQLmap yang terus mencoba setelah budget ditolak direproduksi:
   gateway sekarang membatalkan konteks subprocess pada penolakan budget; satu
   regression test memastikan proses tool berhenti.

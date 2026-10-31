@@ -144,10 +144,10 @@ validated changes. Do not publish private evidence or push without a request.
 
 ## Follow-up after method/API lesson (2026-11-01)
 
-The targeted bWAPP SQL Injection (GET/Search) low lesson produced one built-in
-verified finding after a database signature, same-type benign control, and repeat.
-The same endpoint at fixture security level `high` produced 0 verified/potential
-findings. Managed sqlmap reached its 33-request allowance; the gateway denied one
+The targeted bWAPP SQL Injection GET/Search and POST/Search low lessons each
+produced one built-in verified finding after a database signature, same-type benign
+control, and repeat. Both lessons at fixture security level `high` produced 0
+verified/potential findings. Managed sqlmap reached its 33-request allowance; the gateway denied one
 request and canceled the subprocess. Before that change it continued making 1,842
 denied proxy attempts. sqlmap did not produce an independent match before budget;
 do not count it as corroborating evidence. Scan IDs and partial-coverage reasons:

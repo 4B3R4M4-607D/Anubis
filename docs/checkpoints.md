@@ -16,9 +16,11 @@ claim username-enumeration detection. No account state was changed; only dummy
 credentials were used.
 
 Plan/TODO/matrix/Hermes updated. `make build check`, 63-case benchmark and the
-seven-app curriculum passed. Follow-up bWAPP GET/Search lesson: built-in SQLi low
-positive scan `b495f0ffd1ec88078b714143`, patched high negative scan
-`9791e2a6e88f4bc3225e076c`. Managed sqlmap used its 33-request allowance; after
+seven-app curriculum passed. Follow-up bWAPP GET/Search low/high scans:
+`b495f0ffd1ec88078b714143` / `9791e2a6e88f4bc3225e076c`; POST/Search low/high
+scans: `b1bf74a01ce097b84b1d32dc` / `53cf71c6be8cd59f10a35e04`. All positive
+low-level controls were verified and high-level controls had 0 SQLi findings.
+Managed sqlmap used its 33-request allowance; after
 the first gateway budget denial, its subprocess was terminated. The run
 `1e7df4dbba3705f003d5ae58` retained the built-in verified finding, while sqlmap
 itself did not match before budget. A pre-fix run generated 1,842 denied requests;

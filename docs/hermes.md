@@ -56,6 +56,14 @@ not SQLi verdicts; both scans remain partial because crawl depth was deliberatel
 zero and browser/template coverage is unavailable. Fixture level was restored to
 low afterward.
 
+The separate POST/Search lesson `/sqli_6.php` was exercised through exact
+`--post-form` authorization. At low, the form POST and built-in verifier produced
+a verified SQLi on `title`: `b1bf74a01ce097b84b1d32dc` (6 requests); the generated
+curl PoC uses POST and masks the session cookie. At high, the same form path
+returned 200 but no verified/potential SQLi:
+`53cf71c6be8cd59f10a35e04` (8 requests). Session security level was restored to
+low after the control.
+
 Installed managed sqlmap 1.10.11 without sudo. In a bounded low-level run, Anubis
 allowed its 33-request tool allotment and the built-in verifier still produced the
 verified finding. The first run revealed sqlmap continued probing the gateway after

@@ -228,8 +228,8 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
    berhenti, POST ambigu tidak retry, interpolasi tidak mengubah origin/path, dan
    nilai nonce tidak muncul di hasil tersimpan.
 4. **Curriculum modul aplikasi.** Isi matriks positif/patched per modul dari tujuh
-   service lokal. Targeted bWAPP SQLi GET/Search kini punya kontrol low positif dan
-   high negatif; SQLmap budget exhaustion juga memicu pembatalan subprocess. Lanjutkan
+   service lokal. Targeted bWAPP SQLi GET/Search dan POST/Search kini punya kontrol
+   low positif dan high negatif; SQLmap budget exhaustion juga memicu pembatalan subprocess. Lanjutkan
    ke bWAPP XSS, discovery SPA dan Juice Shop write surfaces. Setiap gap punya
    reproducer dan kontrol; semua temuan tool tetap status potential sampai operator
    mereproduksi atau verifier punya proof memadai.
