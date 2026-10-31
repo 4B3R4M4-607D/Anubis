@@ -2,16 +2,16 @@
 
 ## Follow-up — endpoint-specific WebGoat SQLi differential (2026-11-01)
 
-Inspected the local WebGoat lesson catalog and its lesson handler mapping, then
-added `scripts/train-webgoat-sqli.py`. Fixture login happens outside Anubis; the
-scanner receives a private Netscape jar. The explicit POST targets
-`/WebGoat/SqlInjection/attack2` with the lesson's read-only SELECT query over its
-seeded Marketing row. Anubis made 7 requests (1 crawl, 6 verify) and emitted one
-`potential` Boolean SQLi differential on `query`, with a curl PoC. It correctly kept
-the response-based differential potential rather than claiming verification. Cookie
-leak checks passed. Scan `093f1a81ed747d15971e9f9e`; summary:
-`anubis-data/training/20261101T051404-webgoat-sqli/summary.json`. A paired patched
-control is not yet tested. No non-lab target was contacted.
+Inspected the local WebGoat lesson catalog and handler mapping, then added a paired
+positive/patched run to `scripts/train-webgoat-sqli.py`. Fixture login happens outside
+Anubis; the scanner receives a private Netscape jar. The vulnerable route
+`/WebGoat/SqlInjection/attack2` accepts a read-only SELECT over the seeded Marketing
+row; the control route `/WebGoat/SqlInjectionMitigations/attack10a` checks a
+PreparedStatement exercise. One `potential` Boolean SQLi differential on `query`
+was recorded with a curl PoC; the control emitted zero SQLi findings. Total 22 requests
+(1 crawl, 21 verify). The positive remains potential, not verified. Cookie leak checks
+passed. Scan `433c4c0b082f871132e9c269`; summary:
+`anubis-data/training/20261101T051614-webgoat-sqli/summary.json`. No non-lab target was contacted.
 
 
 ## Follow-up — semantic parameter-name filter audit (2026-11-01)

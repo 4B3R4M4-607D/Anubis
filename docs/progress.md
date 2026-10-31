@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (twelfth update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (thirteenth update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -46,15 +46,15 @@ own source versions and must not override this board.
   `id=1`, bWAPP SQLi `title`, and VulnNodeApp SQLi `id` with `default=English` and
   `id=1`. All three produced a stable parameter observation and one built-in SQLi
   verified result; temporary fixture cookies passed leak checks. Summary:
-  `20261101T050855-auth-parameter-discovery` (latest replay; all three positives reconfirmed). WebGoat, WebWolf and VulnerableApp
-  still need endpoint-specific controls.
+  `20261101T050855-auth-parameter-discovery` (latest replay; all three positives reconfirmed). WebWolf and VulnerableApp
+  still need endpoint-specific controls; WebGoat has a paired SQLi lesson documented below.
 
-- WebGoat now has an endpoint-specific SQLi lesson: authenticated explicit POST to
-  `/WebGoat/SqlInjection/attack2`, 1 crawl + 6 verifier requests. The seeded SELECT
-  gives a stable truthy/falsy response differential; Anubis records one `potential`
-  Boolean SQLi with curl PoC and does not promote it to verified. Fixture cookie checks
-  pass. Summary: `20261101T051404-webgoat-sqli`; scan `093f1a81ed747d15971e9f9e`.
-  A patched endpoint control is still missing.
+- WebGoat has a paired endpoint-specific SQLi lesson: authenticated POST to
+  `/WebGoat/SqlInjection/attack2` (read-only SELECT) yields a truthy/falsy signal;
+  `/WebGoat/SqlInjectionMitigations/attack10a` is the PreparedStatement control.
+  Latest run: 22 requests (1 crawl, 21 verify), one SQLi `potential` on the vulnerable
+  lesson, zero SQLi findings on the patched control, curl PoC and cookie-leak checks
+  passed. Summary: `20261101T051614-webgoat-sqli`; scan `433c4c0b082f871132e9c269`.
 
 - Parameter-name safety filter now splits camelCase/acronyms and underscore/hyphen
   names into semantic tokens, while retaining a conservative check for compact

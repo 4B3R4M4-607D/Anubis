@@ -7,11 +7,13 @@ passes a private Netscape cookie jar to Anubis, and explicitly sends the lesson'
 read-only `SELECT * FROM employees WHERE department = 'Marketing'` to the mapped
 POST endpoint `/WebGoat/SqlInjection/attack2` as field `query`. The baseline, truthy
 and falsy lesson responses were stable; Anubis emitted one potential Boolean SQLi
-differential and a curl PoC. It correctly did not promote the differential to verified.
-Run: 7 requests (1 crawl, 6 verify), scan `093f1a81ed747d15971e9f9e`. Fixture session
-values were absent from CLI output and artifacts. Summary:
-`anubis-data/training/20261101T051404-webgoat-sqli/summary.json`. A paired patched
-WebGoat control is still outstanding; this is not a clean or verified result.
+differential and a curl PoC. The same scan sent blank exercise fields to the
+PreparedStatement mitigation route `/WebGoat/SqlInjectionMitigations/attack10a`; it
+produced zero SQLi findings. Run: 22 requests (1 crawl, 21 verify), scan
+`433c4c0b082f871132e9c269`. Fixture session values were absent from CLI output and
+artifacts. Summary: `anubis-data/training/20261101T051614-webgoat-sqli/summary.json`.
+This is a paired positive/patched control for the response-based SQLi signal; the
+positive remains potential, not verified.
 
 ## Semantic parameter-name filtering audit — 2026-11-01
 

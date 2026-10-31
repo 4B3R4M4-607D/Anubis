@@ -32,7 +32,7 @@ Latest replay (after semantic-filter audit): `anubis-data/training/20261101T0509
 
 Full pinned-name-list audit restored nine benign substring collisions while retaining
 conservative rejection for compact sensitive names. Tests and a seven-lab replay passed.
-WebGoat SQLi lesson summary: `anubis-data/training/20261101T051404-webgoat-sqli/summary.json`.
+WebGoat SQLi paired lesson summary: `anubis-data/training/20261101T051614-webgoat-sqli/summary.json`.
 
 An authenticated endpoint-specific follow-up covered three additional known SQLi
 GET routes. The fixture login ran outside Anubis; temporary Netscape cookies were
@@ -117,7 +117,7 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 | VulnNodeApp `/blind-sqli` | explicit authenticated JSON POST | JSON body parsed; bounded SQLi controls preserve JSON sibling fields | POST returned HTTP 200 HTML, 17 requests; no error signature/differential, 0 findings. Direct lab controls (baseline, quote, benign suffix, truthy/falsy) all returned 200 with no DB error. | transport verified; blind SQLi remains inconclusive for the current response-based checks | `31ba44e2cc1527af022ec41b` |
 | Juice Shop `/api/*` writes, basket, reviews | POST/PUT | not scheduled | latest curriculum remains GET-oriented; write routes are not covered | gap (policy) | `8c7625546ec8c874a3588c1d` |
 
-| WebGoat SQL Injection lesson 2 `/WebGoat/SqlInjection/attack2` | explicit authenticated POST | lesson uses read-only `SELECT` and seeded Marketing row; truthy and falsy SQL conjuncts should differ | 7 requests (1 crawl, 6 verify); one potential Boolean SQLi differential on `query`, curl PoC; cookie leak checks passed | positive differential signal; correctly remains potential; no patched counterpart yet | `093f1a81ed747d15971e9f9e` |
+| WebGoat SQL Injection lesson 2 `/WebGoat/SqlInjection/attack2` + PreparedStatement lesson `/WebGoat/SqlInjectionMitigations/attack10a` | explicit authenticated POST | SELECT lesson positive truthy/falsy control; mitigation lesson patched control | 22 requests (1 crawl, 21 verify); one potential Boolean SQLi on `query`; 0 SQLi findings on PreparedStatement control; cookie leak checks passed | paired positive/patched control passed; signal remains potential | `433c4c0b082f871132e9c269` |
 
 ## Gap reasons, kept separate from detector false negatives
 

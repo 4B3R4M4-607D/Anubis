@@ -106,8 +106,10 @@ Port lab 38101–38107.
   `candidate_value=1`), bWAPP `title`, dan VulnNodeApp `id` (`default=English`,
   `candidate_value=1`) masing-masing menghasilkan parameter observation dan SQLi
   verified pada 2 rps, 1 thread. Summary `20261101T050855-auth-parameter-discovery` (latest replay; verified positives reconfirmed).
-  Juice Shop `q` sudah menjadi positive sebelumnya. WebGoat, WebWolf dan VulnerableApp
-  masih perlu endpoint-specific positive/patched controls.
+  Juice Shop `q` sudah menjadi positive sebelumnya. WebGoat SQLi kini punya paired
+  positive/patched control, tetapi parameter-name discovery di lab tetap root-only.
+  Lesson endpoint-specific WebWolf dan VulnerableApp masih perlu positive/patched
+  controls.
 - [ ] Perluas parameter-name lesson ke tiga lab tersisa dan pasangkan kontrol negatif
   stabil per aplikasi; jangan simpulkan tidak ada parameter dari root/prefix terbatas.
 - [x] Audit semantic-name blocklist terhadap seluruh 6.453 entry SecLists. Tokenizer
@@ -155,10 +157,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   tercapai dengan fixture account; semua hasil dan coverage gap dicatat di matriks.
 - [x] WebGoat SQL Injection lesson 2 `/WebGoat/SqlInjection/attack2`: fixture
   login lalu explicit POST read-only `SELECT` menguji differential truthy/falsy.
-  Anubis mencatat satu potential Boolean SQLi, 7 request (1 crawl + 6 verify), curl
-  PoC tersedia, cookie leak checks lulus. Summary `20261101T051404-webgoat-sqli`;
-  scan `093f1a81ed747d15971e9f9e`. Ini lesson positif, bukan verified; patched app-level
-  control belum ada. Harness: `python3 scripts/train-webgoat-sqli.py`.
+  Anubis mencatat satu potential Boolean SQLi pada lesson rentan serta 0 SQLi pada
+  kontrol PreparedStatement `/WebGoat/SqlInjectionMitigations/attack10a`; 22 request
+  (1 crawl + 21 verify), curl PoC tersedia, cookie leak checks lulus. Summary
+  `20261101T051614-webgoat-sqli`; scan `433c4c0b082f871132e9c269`. Positive tetap
+  potential, bukan verified. Pair kontrol positif/negatif selesai untuk SQLi response-based. Harness: `python3 scripts/train-webgoat-sqli.py`.
 - [~] API/method lesson VulnerableApp: Authentication LEVEL_8 POST eksplisit
   melalui request-file mendapat HTTP 200 JSON; GET 405 yang expected tidak lagi
   membuat coverage gate seed jika POST eksplisit berhasil. LEVEL_9 secure control
@@ -180,8 +183,10 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [~] Juice Shop `/rest/user/login` menerima explicit JSON POST; dummy invalid
   credentials mendapat 401 dan Anubis berhenti dengan access gap tanpa memodifikasi
   body. Ini menguji guard saja; authenticated API/write route belum diuji.
-- [ ] Tambahkan paired patched/negative control untuk WebGoat SQLi, kemudian lesson
-  endpoint-specific WebWolf dan VulnerableApp.
+- [x] WebGoat SQLi paired positive/PreparedStatement negative control (lesson IDs di
+  atas).
+- [ ] Tambahkan lesson endpoint-specific WebWolf dan VulnerableApp; parameter-name
+  root samples belum menjadi kontrol positif untuk keduanya.
 - [ ] Lanjutkan dengan request yang reversible dan session fixture; parsing katalog
   API/JSON link tetap read-only sampai endpoint/method mendapat kontrol lab yang jelas.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:

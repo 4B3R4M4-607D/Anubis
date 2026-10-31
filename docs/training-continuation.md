@@ -152,7 +152,7 @@ browser-managed verification and automatic OAST probe correlation remain unimple
 
 Run `python3 scripts/train-webgoat-sqli.py` to replay the explicit, authenticated
 read-only SELECT lesson. The harness creates a temporary cookie jar outside Anubis,
-checks CLI/artifact redaction, and expects a potential truthy/falsy SQL differential
-with a curl PoC. It does not claim a verified SQLi or a patched control. Latest result
-was 7 requests (1 crawl, 6 verify), scan `093f1a81ed747d15971e9f9e`; private summary
-`anubis-data/training/20261101T051404-webgoat-sqli/summary.json`.
+checks CLI/artifact redaction, and expects a potential truthy/falsy SQL differential on the vulnerable lesson and no
+SQLi finding on the PreparedStatement mitigation lesson. The positive remains unverified.
+Latest result was 22 requests (1 crawl, 21 verify), scan `433c4c0b082f871132e9c269`;
+private summary `anubis-data/training/20261101T051614-webgoat-sqli/summary.json`.

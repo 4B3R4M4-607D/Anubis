@@ -215,9 +215,12 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
    VulnerableApp Authentication LEVEL_8 POST-only berhasil diuji melalui
    request-file dan menghasilkan HTTP 200 JSON. LEVEL_9 secure username-enumeration
    control mengembalikan pesan generik yang sama untuk dua username dan tidak
-   menghasilkan finding. Engine belum mendeteksi username enumeration dan belum
-   otomatis membaca katalog API. Lanjutkan ke lesson JSON/VulnNodeApp, lalu bangun
-   parser katalog/JSON link yang tetap hanya menjadwalkan GET atau request eksplisit.
+   menghasilkan finding. WebGoat kini memiliki pasangan SQLi lesson positif/patched
+   eksplisit POST; positif berupa differential tetap potential, PreparedStatement
+   control menghasilkan nol SQLi. Engine belum mendeteksi username enumeration dan
+   belum otomatis membaca katalog API. Lanjutkan dengan lesson endpoint-specific
+   WebWolf/VulnerableApp dan parser katalog/JSON link yang hanya menjadwalkan GET atau
+   request eksplisit.
 2. **Fairness dan coverage kandidat.** Wordlist jobs sekarang round-robin antar-entry;
    lanjutkan fair scheduling dari rotasi crawl
    origin ke sampling verifier yang deterministik per origin, keluarga input dan
