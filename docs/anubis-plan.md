@@ -190,7 +190,7 @@ Hal berikut tidak memblokir implementasi dan akan dikalibrasi melalui regression
 
 ## Roadmap aktif setelah review THORN/BLACK-RECON
 
-Diperbarui 2026-11-01 setelah implementation checkpoint `76b7db5`. Review source
+Diperbarui 2026-11-01 setelah implementation checkpoint `cb92a72`. Review source
 referensi tercatat di [reference-review.md](reference-review.md); tidak ada kode
 referensi yang disalin atau dijalankan. Ambil konsep lalu implementasikan dengan
 request boundary, redaksi, dan model bukti Anubis sendiri.
@@ -212,9 +212,9 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
 
 1. **Fair scheduling dan kontrol negatif untuk wordlist.** Satu LFI list pinned
    sudah dapat dipakai via request-file dengan endpoint/parameter/filter/limit/marker
-   eksplisit; hash dan hitungan kandidat tersimpan. Tambahkan fairness antar-entry,
-   budget-stop/cancel/patched negative fixtures dan summary tests sebelum memperluas
-   kategori atau mengubah safe-use profile. Brute force kredensial, password
+   eksplisit; hash dan hitungan kandidat tersimpan. Budget-stop, cancellation,
+   patched negative, deterministic order dan summary sudah diuji. Tambahkan fairness
+   antar-entry sebelum memperluas kategori atau mengubah safe-use profile. Brute force kredensial, password
    spraying, web shell, evasion, DoS dan destructive lists tetap dikecualikan.
    [Checklist](developer-todo.md#2a-wordlist-manager-seclists--core-manager-selesai-scan-integration-todo).
 2. **Fairness dan coverage kandidat.** Perluas fair scheduling dari rotasi crawl

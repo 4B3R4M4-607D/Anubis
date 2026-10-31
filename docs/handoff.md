@@ -32,8 +32,8 @@ an operator-provided marker. Read [README](../README.md) and the architecture se
 for the JSON contract. It never runs against crawler-discovered parameters. On the
 local VulnNodeApp fixture the marker repeated after four of twelve selected
 candidates; evidence stores only a potential finding and list/hash/candidate counts.
-The scan must remain partial when coverage issues exist. Next: list-run cancellation
-and fairness controls, followed by the other open [roadmap gates](progress.md).
+The scan must remain partial when coverage issues exist. Next: fairness across
+multiple list entries, followed by the other open [roadmap gates](progress.md).
 Do not run the external InstaDeep check until the full current program scope has been
 explicitly verified; the prior wildcard measurement is historical only.
 

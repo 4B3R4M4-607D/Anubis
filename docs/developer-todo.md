@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Source checkpoint saat ini: commit `76b7db5`;
+Terakhir diperbarui: 2026-11-01. Source checkpoint saat ini: commit `cb92a72`;
 sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -78,7 +78,8 @@ Port lab 38101–38107.
   tidak mengganti list valid; tamper terdeteksi oleh verify.
 - [x] Tambahkan kontrol patched negatif path traversal serta scan-level budget
   exhaustion test untuk accounting `untried`/budget stop.
-- [ ] Tambahkan scan-level cancellation test untuk list-driven scan.
+- [x] Scan cancellation test memastikan kandidat yang tidak terkirim dihitung
+  sebagai untried dan membedakan stop cancellation dari request-budget exhaustion.
 - [x] Report summary regression memverifikasi hitungan tampil tanpa marker/payload.
 - [ ] Username/password brute force, password spraying, web shell, evasion,
   destructive dan DoS list tidak masuk profil scan otomatis.

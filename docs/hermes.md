@@ -687,17 +687,17 @@ dikecualikan dari generic reflection/SQLi probing untuk menghindari duplikasi.
 `model.WordlistRun` merekam hash, input, deduplicated, filtered, selected, limited,
 tried, untried, matches, budget stop dan alasan berhenti. Report summary menampilkan
 semua hitungan. Uji unit mencakup order/repeat/stop setelah match, patched negative,
-request-budget exhaustion, selector bounds, ringkasan tanpa canary marker, kandidat
-dedup/filter/limit, serta failed refresh/cancellation/hash mismatch tidak menghapus
-list valid.
+request-budget exhaustion, scan cancellation accounting, selector bounds, ringkasan
+tanpa canary marker, kandidat dedup/filter/limit, serta failed refresh/cancellation/
+hash mismatch tidak menghapus list valid.
 
 Full curriculum tujuh app setelah integrasi: artifact ignored
-`anubis-data/training/20261101T015543-curriculum/`; semua seed tercapai dan semua
-scan partial. VulnNodeApp `529ee66d0526e8ab63bf6aaf`: 258 requests; 569 input entries,
+`anubis-data/training/20261101T020224-curriculum/`; semua seed tercapai dan semua
+scan partial. VulnNodeApp `2d4a57666b0b5dc7ad6dce72`: 258 requests; 569 input entries,
 553 filtered, 12 selected, 4 capped, 4 tried, 8 untried, 1 marker reproduction.
 Terdapat 2 verified SQLi, 2 potential (salah satunya canary path traversal), dan 58
 observations. Training harness memastikan marker tidak muncul di stdout, result,
 report atau SQLite. Benchmark 63/63.
 
-Validasi final setelah fixture patched: `make build check` lengkap dan race suite
+Validasi final setelah fixture cancellation: `make build check` lengkap dan race suite
 lulus; benchmark 63/63. Belum ada scan target eksternal.
