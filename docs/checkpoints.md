@@ -10,6 +10,9 @@ pass. The fresh-home Juice Shop scan `23ae71c0cde140c172e77119` completed with z
 Semgrep analysis errors; one bundle >1 MiB was skipped and remains a coverage gap.
 A synthetic JS taint pair `1628570711042cb5a95ec1ca` yielded one potential on the
 unsafe sink and none after `DOMPurify.sanitize` (2 files, no analysis errors).
+An isolated attempt to include the 1.24 MiB bundle with a 2 MiB Semgrep cap took
+8.58 seconds but returned a parser/syntax error; the default skip remains until
+large-bundle parsing can be handled explicitly.
 
 Fresh user-local tool install at ignored
 `anubis-data/training/clean-install-20261101`: `tools install all` completed for

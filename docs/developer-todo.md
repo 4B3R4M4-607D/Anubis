@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint `878ac67`; Semgrep timeout fix,
-fresh-home toolchain validation, dan curriculum terbaru sedang di working tree.
+Terakhir diperbarui: 2026-11-01. Base checkpoint `e283e98`; pengukuran batas
+Semgrep 2 MiB dan dokumentasi hasilnya masih di working tree.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -144,7 +144,9 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   `location.hash -> innerHTML` menghasilkan satu potential, `DOMPurify.sanitize`
   tidak. Timeout rule dinaikkan dari default 5 ke 10 detik; regression argument
   test lulus. Retest Juice Shop selesai tanpa timeout/analysis error; file bundle
-  >1 MiB tetap di-skip oleh Semgrep dan dicatat oleh stderr.
+  >1 MiB tetap di-skip oleh Semgrep dan dicatat oleh stderr. Menaikkan cap manual
+  ke 2 MB membuat Semgrep mencoba bundle 1.24 MB (8.58 s), tetapi menghasilkan
+  parse/syntax error; jangan menaikkan cap sebelum penanganan bundle tervalidasi.
 - [ ] Kurangi request Dalfox yang ditolak policy dengan meninjau method/path probes;
   pastikan semua penolakan tetap dicatat dan bukan dikirim upstream.
 - [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai

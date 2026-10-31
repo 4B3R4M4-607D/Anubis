@@ -26,6 +26,10 @@ Semgrep itself skipped one >1 MiB file. A loopback source-flow control
 innerHTML` and none on the `DOMPurify.sanitize` control (2 files, 0 Semgrep errors).
 These validate runtime, output parsing and one source/sink rule; the candidate
 remains potential, and skipped bundles still create a coverage limitation.
+An isolated second run forced the 1.24 MB Juice Shop bundle through a 2 MB target
+cap (8.58 seconds); Semgrep emitted a syntax/parse error for that file. Keep the
+current size guard until minified-bundle handling can preserve coverage without
+turning a tool parser error into a silent negative.
 
 Reran `python3 scripts/train-seven.py` against the seven loopback apps using the
 built-in engine. All seven seeds reached; scan IDs, endpoints and per-app verdicts

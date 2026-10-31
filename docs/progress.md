@@ -68,6 +68,8 @@ own source versions and must not override this board.
   JS flow fixture produced one potential on `location.hash -> innerHTML` and no
   finding when sanitized by DOMPurify. Both results remain bounded static coverage,
   not runtime XSS confirmation.
+  A manual 2 MB Semgrep cap made a 1.24 MiB bundle return a parser error after
+  8.58 seconds, so the default large-file skip remains explicit coverage debt.
 - Evidence IDs and method/context-aware correlation without automatic promotion;
   fair origin queue, adapter quotas, repeated-issue summaries.
 - Sanitized per-batch GET frontier checkpoints and builtin-only continuation into
