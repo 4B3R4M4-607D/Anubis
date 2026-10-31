@@ -92,7 +92,8 @@ same-origin URL. The browser is not launched by Anubis.
 
 SecLists is Anubis's source for reviewed payload and wordlist data; we should not
 hand-maintain duplicate payload collections. The manager contains a curated LFI
-canary list and a common web-content path list. Each entry pins the upstream commit and file path, SHA-256,
+canary list, a common web-content path list and a GET parameter-name list. Each
+entry pins the upstream commit and file path, SHA-256,
 category, purpose, license/attribution and size. Lists are installed and
 re-fetched explicitly under the user's Anubis data home (no sudo), verified
 before use, and never fetched from a moving branch during a scan. A scan records
@@ -139,6 +140,19 @@ observations, not vulnerabilities. Candidate count is capped at 25, in addition 
 two not-found controls. The current content list is SecLists
 `Discovery/Web-Content/common.txt`, pinned at the same commit and verified by size
 and SHA-256 before use.
+
+Parameter-name discovery is a separate explicit request-file mode on a queryless
+GET URL. The operator supplies one exact name or a case-sensitive substring and a
+1..25 maximum. Names that look like credentials, personal data, state changes or
+sensitive resource selectors are filtered. The baseline is repeated and each
+candidate is requested twice with the same plain alphanumeric marker; unstable or
+truncated responses fail closed. A stable difference is recorded as a parameter
+observation and queued for the existing deterministic GET checks. It is not a
+vulnerability verdict. Each selected candidate costs two discovery requests, plus
+the normal verifier spend. SecLists
+`Discovery/Web-Content/burp-parameter-names.txt` is pinned at commit
+`00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, SHA-256
+`91f7e457415ffd0e4278d13887804036b62240a135a022a6fd6e831a7151899f`.
 
 The crawler parses HTML links, forms, inline JavaScript and bounded static literal
 JavaScript API/module references. A discovered form includes the value of the submit

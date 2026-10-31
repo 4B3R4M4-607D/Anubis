@@ -21,6 +21,14 @@ candidates with no route difference; VulnerableApp's controls were unstable, so 
 sent 0 and recorded 3 untried. Twelve of 15 matching paths were limited. This is a
 small sample and does not establish missing routes. Full counters appear below.
 
+The first parameter-name lesson used SecLists `burp-parameter-names.txt`, filtered
+to three `Search` names at each root except Juice Shop's known search API, where
+the exact name `q` was selected. Juice Shop produced a stable parameter lead and
+the built-in SQL verifier confirmed its known SQLi. The other six root prefixes
+had no response differences; those six results do not establish that parameters
+are absent. Every run was partial and limited to 3 candidates (or one exact `q`).
+Summary: `anubis-data/training/20261101T045455-parameter-discovery/summary.json`.
+
 Artifacts: latest rerun `anubis-data/training/20261101T041050-curriculum/`, previous
 `20261101T034659-curriculum/`, earlier
 round-robin baseline `anubis-data/training/20261101T020856-curriculum/`, plus the DVWA
@@ -60,6 +68,8 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 | Juice Shop `/` + SecLists content discovery | bounded GET-only `common.txt` subset (`AdminTools`, max 1) | SPA soft-404 returns HTTP 200 for absent routes | candidate returned same normalized response as two random not-found controls; 1 candidate tried, 0 discovered endpoints | soft-404 negative passed | `9ab0cc19a99a009b7893c510` |
 | Juice Shop content-discovery controls, rerun after 404/timestamp fix | `ftp` positive max 5; `AdminTools` SPA soft-404 negative max 1 | retain known `/ftp`; suppress absent SPA path | positive found `/ftp` among 5 (scan `e4c0deaa0ccd837f330a64cc`); negative tried 1, found 0 (scan `55271a4b999234bfc8554374`) | controls passed; endpoints remain observations | `e4c0deaa0ccd837f330a64cc`, `55271a4b999234bfc8554374` |
 | Seven app roots + SecLists content discovery | GET-only pinned `common.txt`, case-sensitive filter `Admin`, max 3 per app | all services handle a bounded candidate batch; dynamic not-found fails closed | Juice Shop, DVWA, WebGoat, WebWolf, bWAPP, VulnNodeApp tried 3/3 with 0 path differences; VulnerableApp unstable controls 0/3 tried, 3 untried. Candidate 404s are ignored; ISO timestamps are normalized. All 12 of 15 matching candidates past the selected prefix are limited. | traversal successful, but intentionally narrow; no-difference does not imply route absence | `59c82ade0dabf93a0493c407`, `b03e72baa86c9c496d004210`, `b8af75f0d9307592ad95d822`, `f92abae93ccfeb03bba21c13`, `120efda0ddc25c2c72b5f0b3`, `010b681b52ca2b2e1a8ac8e0`, `f43e24e5882e8a4be7cc175e` |
+| Juice Shop `/rest/products/search` + SecLists parameter discovery | GET, exact `q`, one candidate, marker repeated for stability | parameter changes result data; SQLi verifier should identify the known SQLite error behavior | Stable `q` observation; built-in SQL verifier repeated its error signature against baseline/control. 19 total requests (4 crawl, 15 verify); one verified SQLi on `q`, observation only for discovery. | positive parameter discovery + verifier control; not an external target | `c8bbb16fa79a3dc1208ccb9e` |
+| Six app roots + SecLists parameter discovery | GET, case-sensitive substring `Search`, max 3 each | bounded search-name prefix; no assumption of absent parameters | 3/3 tried, 0 response differences per app; all 4 remaining safe filter matches marked limited. | limited negative observations only; endpoint-specific profiles still needed | DVWA `e294ebdb7d27daf1608fe3bc`, VulnerableApp `59155a2f5678198a5551eb53`, WebGoat `a6ed33349a6f53ae2ec4b2fa`, WebWolf `48b1e3f53885a5019bd26923`, bWAPP `d14b7790c3923a09ecf824a6`, VulnNodeApp `82f3d27cf143ce8837878638` |
 | DVWA `/vulnerabilities/sqli/` (low) | GET | SQLi present at low security | `Error-based SQL injection` (high) on `id`; MySQL/MariaDB signature via HTTP 500 fatal-error body | correct positive | `40d828e4f864126a94307900` |
 | DVWA `/vulnerabilities/sqli/` (impossible) | GET | parameterised, must not fire | no SQLi finding, no reflection candidate; two-step nonce workflow passed | correct negative | `bcec3f6eaeb77da98e735527` |
 | DVWA `/vulnerabilities/open_redirect/` | GET | open redirect present | `Parameter-controlled external HTTP redirect` (verified) with relative-value control | correct positive | `83b6bd341e19f8379f7998e9` |

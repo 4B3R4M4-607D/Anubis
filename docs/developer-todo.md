@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Development dilanjutkan dari checkpoint
-`ad551da`; perubahan terbaru tervalidasi pada lab lokal.
+Terakhir diperbarui: 2026-11-01. Base checkpoint `e711232`; perubahan parameter
+discovery divalidasi di tujuh lab dan menunggu checkpoint commit.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -82,8 +82,30 @@ Port lab 38101–38107.
   filter `Admin`; hasil no-difference bukan bukti tidak ada path lain. Satu run
   VulnerableApp yang sebelumnya membedakan 3 halaman 404 kini mengabaikan status
   404 dan fail-closed pada timestamp/control dinamis.
+- [x] Pin SecLists `Discovery/Web-Content/burp-parameter-names.txt` pada commit
+  `00f80ec9…`, SHA-256 `91f7e457…`, 6.453 baris, ukuran 54.157 byte, MIT.
+- [x] Tambahkan parameter discovery eksplisit untuk queryless GET: exact-name atau
+  substring filter, maksimum 25, marker alfanumerik, baseline dan kandidat diulang,
+  nama sensitif/aksi disaring; perbedaan stabil diteruskan ke built-in GET checks.
+- [x] Uji positive/patched engine fixture, exact-name selector dan validasi request;
+  Juice Shop `/rest/products/search?q=` menghasilkan satu parameter observation
+  dan built-in SQLi verified dengan kontrol/repeat. Run `c8bbb16fa79a3dc1208ccb9e`.
+- [x] Jalankan curriculum bounded pada tujuh app. Juice Shop endpoint khusus `q`
+  memberi positive; enam root lainnya memilih tiga kandidat `Search` dan tidak
+  menunjukkan perbedaan. Run awal root-only juga tidak menemukan parameter.
+  Ini bukan hasil clean: selain prefix Juice Shop, sampel sangat sempit. Summary:
+  `20261101T045455-parameter-discovery`; lesson ini dijalankan setelah safety
+  filter sensitif diperketat. Juice Shop menemukan `q` dan mengirimnya ke verifier;
+  enam aplikasi lain hanya menguji tiga nama `Search` di root.
+- [ ] Perluas parameter-name lesson ke endpoint-specific fixture yang terkonfirmasi
+  pada enam app lainnya dan pasangkan kontrol negatif stabil per aplikasi; jangan
+  simpulkan tidak ada parameter dari root atau prefix terbatas.
+- [ ] Verifikasi keamanan semantic-name blocklist terhadap SecLists lengkap; tambahkan
+  unit fixtures untuk alias camelCase/underscore dan parameter yang sensitif tetapi
+  tidak mengandung token yang sekarang diblokir.
 - [ ] Tambah dan uji daftar SecLists untuk kelas parameter fuzzing low-impact; pin
-  commit/path/hash/lisensi dan tetap kirim kandidat ke verifier, bukan sebagai finding.
+  commit/path/hash/lisensi dan perluas kandidat ke verifier tanpa menaikkan lead
+  menjadi finding. Nama parameter kini tersedia; payload class masih belum.
 - [ ] Evaluasi daftar SecLists khusus XSS/SQLi sebagai sumber kandidat saja;
   teruskan kandidat ke Dalfox/sqlmap atau verifier deterministik terkait, jangan
   anggap kecocokan payload sebagai finding.

@@ -1,5 +1,32 @@
 # Hermes development log
 
+## Follow-up — bounded SecLists parameter-name discovery (2026-11-01)
+
+Added pinned `web-parameter-names` from SecLists
+`Discovery/Web-Content/burp-parameter-names.txt` (commit
+`00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, SHA-256
+`91f7e457415ffd0e4278d13887804036b62240a135a022a6fd6e831a7151899f`, 6,453 lines,
+54,157 bytes, MIT). `wordlists install/verify` passed. The request-file mode is
+explicit, GET-only and queryless; it accepts one exact or case-sensitive substring
+selector and up to 25 names. Candidate names containing credential, personal-data,
+state-change or sensitive-resource terms are filtered. A plain alphanumeric marker
+is sent twice per candidate; the original baseline is repeated, dynamic/truncated
+responses fail closed, and stable differences are endpoint observations queued for
+the existing deterministic GET checks.
+
+The seven-app lesson used 1 thread, 2 rps and max 60 requests/app. Juice Shop's
+known `/rest/products/search` endpoint with exact `q` produced one stable parameter
+observation and the built-in SQL verifier confirmed the known SQLite error with a
+benign control and repeat: one high verified SQLi in 19 total requests (scan
+`c8bbb16fa79a3dc1208ccb9e`). Six other app roots tested only three `Search` names
+each and showed no difference; these narrow prefixes are not negative coverage.
+Summary: `anubis-data/training/20261101T045455-parameter-discovery/summary.json`.
+An initial all-roots lesson without the Juice Shop endpoint found no leads; the
+targeted known positive showed why root-only curriculum was insufficient. No
+external target was contacted. Next, expand endpoint-specific positive/patched
+parameter lessons across remaining labs and review safety-name coverage; only then
+evaluate additional SecLists payload classes for XSS/SQLi verifiers.
+
 ## Follow-up — pinned SecLists web-content discovery (2026-11-01)
 
 Added `web-content-common`, pinning SecLists

@@ -86,10 +86,42 @@ func TestContentPathsNormalizeAndRejectTraversalOrURLSyntax(t *testing.T) {
 	}
 }
 
+func TestParameterNamesSupportExactSelectionAndRejectSensitiveNames(t *testing.T) {
+	content := []byte("q\nquery\npassword\nq\n")
+	digest := sha256.Sum256(content)
+	entry := Entry{ID: "fixture-params", Commit: "deadbeef", Path: "Discovery/Web-Content/params.txt", SHA256: hex.EncodeToString(digest[:]), Bytes: int64(len(content))}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(content) }))
+	defer server.Close()
+	m := Manager{Dir: filepath.Join(t.TempDir(), "wordlists"), Client: server.Client(), entries: []Entry{entry}, baseURL: server.URL}
+	if err := m.Install(context.Background(), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	selected, input, deduplicated, filtered, limited, _, err := m.ParameterNamesExact(entry.ID, "q", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(selected, ",") != "q" || input != 4 || deduplicated != 1 || filtered != 2 || limited != 0 {
+		t.Fatalf("unexpected exact safe-name selection: selected=%q input=%d dedup=%d filtered=%d limited=%d", selected, input, deduplicated, filtered, limited)
+	}
+}
+
 func TestNormalizeContentPathRejectsPotentiallyMutatingRoutes(t *testing.T) {
 	for _, candidate := range []string{"logout", "logout.php", "admin/delete-user", "reset/password", "api/restart", "create-account", "update-profile", "register.php", "checkout"} {
 		if normalized, ok := NormalizeContentPath(candidate); ok {
 			t.Fatalf("potentially mutating route %q was allowed as %q", candidate, normalized)
+		}
+	}
+}
+
+func TestNormalizeParameterNameRejectsUnsafeSensitiveAndActionNames(t *testing.T) {
+	for _, candidate := range []string{"search", "safe_filter", "locale-2"} {
+		if got, ok := NormalizeParameterName(candidate); !ok || got != candidate {
+			t.Fatalf("safe parameter rejected: %q -> %q, %t", candidate, got, ok)
+		}
+	}
+	for _, candidate := range []string{"", "1x", "two words", "a&b", "delete", "isAdmin", "password", "csrfToken", "redirectUrl", "fileName", "amount", "apiKey", "userName", "destinationUrl", "command"} {
+		if got, ok := NormalizeParameterName(candidate); ok {
+			t.Fatalf("unsafe parameter accepted: %q -> %q", candidate, got)
 		}
 	}
 }

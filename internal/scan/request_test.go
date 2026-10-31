@@ -340,6 +340,14 @@ func (f fixtureWordlist) ContentPaths(id, contains string, limit int) ([]string,
 	return f.Candidates(id, contains, limit)
 }
 
+func (f fixtureWordlist) ParameterNames(id, contains string, limit int) ([]string, int, int, int, int, string, error) {
+	return f.Candidates(id, contains, limit)
+}
+
+func (f fixtureWordlist) ParameterNamesExact(id, name string, limit int) ([]string, int, int, int, int, string, error) {
+	return f.Candidates(id, name, limit)
+}
+
 func TestContentDiscoveryValidationRequiresBoundedQuerylessGETDirectory(t *testing.T) {
 	valid := RequestSpec{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 5}}
 	if err := validateRequest(valid); err != nil {
@@ -506,6 +514,150 @@ func TestContentDiscoveryBudgetStopReportsUntriedCandidate(t *testing.T) {
 	w := r.WordlistRuns[0]
 	if !w.BudgetLimited || w.Tried != 0 || w.Untried != 1 || w.StopReason != "request-budget-exhausted" {
 		t.Fatalf("content discovery budget coverage misreported: %+v", w)
+	}
+}
+
+func TestParameterDiscoveryValidationIsExplicitAndQuerylessGET(t *testing.T) {
+	valid := &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", MaxCandidates: 5}
+	if err := validateRequest(RequestSpec{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: valid}); err != nil {
+		t.Fatalf("valid parameter discovery rejected: %v", err)
+	}
+	for _, spec := range []RequestSpec{
+		{URL: "http://lab.example/?q=1", Method: "GET", ParameterDiscovery: valid},
+		{URL: "http://lab.example/", Method: "POST", ParameterDiscovery: valid},
+		{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "other", CandidateContains: "search", MaxCandidates: 5}},
+		{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "", MaxCandidates: 5}},
+		{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", CandidateExact: "search", MaxCandidates: 5}},
+		{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", MaxCandidates: 26}},
+	} {
+		if err := validateRequest(spec); err == nil {
+			t.Fatalf("invalid parameter discovery accepted: %+v", spec)
+		}
+	}
+}
+
+func TestParameterDiscoveryUsesStableGETCandidatesThenQueuesBuiltInChecks(t *testing.T) {
+	var candidateRequests, downstreamVerifierRequests int
+	candidateMarker := ""
+	transport := roundTrip(func(r *http.Request) (*http.Response, error) {
+		body := "home"
+		if value := r.URL.Query().Get("search"); value != "" {
+			if strings.HasPrefix(value, "anubis") {
+				if candidateMarker == "" {
+					candidateMarker = value
+				}
+				if value == candidateMarker {
+					candidateRequests++
+				} else {
+					downstreamVerifierRequests++
+				}
+				body = "results for " + value
+			} else {
+				downstreamVerifierRequests++
+				body = "results for " + value
+			}
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 100,
+		WordlistSource: fixtureWordlist{candidates: []string{"search", "delete", "password"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", MaxCandidates: 5}}},
+		Transport:      transport})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(r.WordlistRuns) != 1 {
+		t.Fatalf("parameter discovery accounting missing: %+v", r.WordlistRuns)
+	}
+	w := r.WordlistRuns[0]
+	if w.Mode != "parameter-discovery" || w.Selected != 1 || w.Tried != 1 || w.Untried != 0 || w.Matches != 1 || w.StopReason != "candidate-parameters-differ-from-baseline" {
+		t.Fatalf("unexpected parameter discovery accounting: %+v", w)
+	}
+	if candidateRequests != 3 { // two stability requests plus the baseline for the verifier.
+		t.Fatalf("candidate should be repeated once then sent to the verifier; got %d requests", candidateRequests)
+	}
+	if downstreamVerifierRequests == 0 {
+		t.Fatal("differing parameter candidate was not queued for built-in verification")
+	}
+	found := false
+	for _, endpoint := range r.Endpoints {
+		if endpoint.Source == "wordlist:web-parameter-names" && strings.Contains(endpoint.URL, "search=") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("parameter lead endpoint missing: %+v", r.Endpoints)
+	}
+}
+
+func TestParameterDiscoveryDropsUnstableCandidateResponse(t *testing.T) {
+	var count, candidateRequests int
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
+		WordlistSource: fixtureWordlist{candidates: []string{"search"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", MaxCandidates: 1}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			body := "home"
+			if r.URL.Query().Get("search") != "" {
+				candidateRequests++
+				count++
+				body = fmt.Sprintf("dynamic result %d", count)
+			}
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if candidateRequests != 2 || len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Matches != 0 {
+		t.Fatalf("unstable candidate response was accepted: requests=%d runs=%+v", candidateRequests, r.WordlistRuns)
+	}
+}
+
+func TestParameterDiscoveryFailsClosedOnUnstableBaseline(t *testing.T) {
+	var sequence, candidateRequests int
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 20,
+		WordlistSource: fixtureWordlist{candidates: []string{"search"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", MaxCandidates: 1}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			body := "home"
+			if r.URL.RawQuery != "" {
+				candidateRequests++
+			}
+			sequence++
+			body += fmt.Sprint(sequence)
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.runRequestSpecs(context.Background(), e.options.Requests)
+	if candidateRequests != 0 || len(e.result.WordlistRuns) != 1 || e.result.WordlistRuns[0].StopReason != "unstable-baseline-control" || e.result.WordlistRuns[0].Untried != 1 {
+		t.Fatalf("unstable baseline did not fail closed: requests=%d runs=%+v", candidateRequests, e.result.WordlistRuns)
+	}
+}
+
+func TestParameterDiscoveryBudgetAfterFirstAttemptAccountsTriedAndUntried(t *testing.T) {
+	var candidateRequests int
+	e, err := New(Options{Include: []string{"http://lab.example/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 3,
+		WordlistSource: fixtureWordlist{candidates: []string{"search-one", "search-two"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/", Method: "GET", ParameterDiscovery: &ParameterDiscoverySpec{Wordlist: "web-parameter-names", CandidateContains: "search", MaxCandidates: 2}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.RawQuery != "" {
+				candidateRequests++
+			}
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader("stable response"))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.runRequestSpecs(context.Background(), e.options.Requests)
+	if candidateRequests != 1 || len(e.result.WordlistRuns) != 1 {
+		t.Fatalf("budget did not stop during first candidate: requests=%d runs=%+v", candidateRequests, e.result.WordlistRuns)
+	}
+	got := e.result.WordlistRuns[0]
+	if got.Tried != 1 || got.Untried != 1 || !got.BudgetLimited || got.StopReason != "request-budget-exhausted" {
+		t.Fatalf("budget coverage misaccounted: %+v", got)
 	}
 }
 

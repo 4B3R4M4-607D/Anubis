@@ -1,5 +1,28 @@
 # Development checkpoints
 
+## Pinned SecLists parameter discovery — 2026-11-01
+
+Added `web-parameter-names`, pinned SecLists
+`Discovery/Web-Content/burp-parameter-names.txt` at commit
+`00f80ec9cc39bed63ee40cf6805a6b1b77e87644` (6,453 lines, 54,157 bytes,
+SHA-256 `91f7e457415ffd0e4278d13887804036b62240a135a022a6fd6e831a7151899f`).
+Explicit request-file mode takes a queryless GET URL, exactly one exact-name or
+case-sensitive substring selector, and 1..25 candidates. It filters credentials,
+PII, state-changing and sensitive resource names, uses a plain text marker, repeats
+baseline/candidate responses and fails closed on unstable/truncated results. Stable
+differences are observations and are passed to the existing deterministic GET
+checks; no parameter-name match is a finding.
+
+Seven-app lab curriculum was bounded to 3 candidates/app at 2 rps and one thread.
+Juice Shop exact `q` on `/rest/products/search` found one stable parameter and the
+built-in SQLi verifier confirmed the known SQLite signature with control and repeat
+(scan `c8bbb16fa79a3dc1208ccb9e`, 19 requests, 1 verified SQLi). Six app roots had
+no differences in their selected `Search` prefix; this is limited coverage, not a
+negative security result. Summary:
+`anubis-data/training/20261101T045455-parameter-discovery/summary.json`.
+`make build check` and the labelled 63-case corpus passed. External targets were
+not contacted.
+
 ## Pinned SecLists content discovery — 2026-11-01
 
 Added the pinned SecLists `Discovery/Web-Content/common.txt` manifest entry

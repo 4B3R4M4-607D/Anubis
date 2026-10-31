@@ -69,6 +69,14 @@ var Manifest = []Entry{{
 	Bytes:  38536, Lines: 4752, Category: "discovery/web-content",
 	Purpose: "bounded GET-only content path discovery; responses are observations, not vulnerabilities",
 	License: "MIT (repository license; preserve upstream notice)", Attribution: "Daniel Miessler / SecLists",
+}, {
+	ID: "web-parameter-names", Repository: "https://github.com/danielmiessler/SecLists",
+	Commit: "00f80ec9cc39bed63ee40cf6805a6b1b77e87644",
+	Path:   "Discovery/Web-Content/burp-parameter-names.txt",
+	SHA256: "91f7e457415ffd0e4278d13887804036b62240a135a022a6fd6e831a7151899f",
+	Bytes:  54157, Lines: 6453, Category: "discovery/parameters",
+	Purpose: "bounded GET parameter-name candidates; accepted response differences go to built-in verifiers",
+	License: "MIT (repository license; preserve upstream notice)", Attribution: "Daniel Miessler / SecLists",
 }}
 
 func (m Manager) client() *http.Client {
@@ -177,7 +185,16 @@ func (m Manager) ContentPaths(id, contains string, limit int) (selected []string
 	return m.selectCandidates(id, contains, limit, NormalizeContentPath)
 }
 
-func (m Manager) selectCandidates(id, contains string, limit int, normalize func(string) (string, bool)) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
+// ParameterNames selects syntactically valid low-impact GET parameter names.
+func (m Manager) ParameterNames(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
+	return m.selectCandidates(id, contains, limit, NormalizeParameterName)
+}
+
+func (m Manager) ParameterNamesExact(id, name string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
+	return m.selectCandidates(id, name, limit, NormalizeParameterName, true)
+}
+
+func (m Manager) selectCandidates(id, contains string, limit int, normalize func(string) (string, bool), exact ...bool) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
 	e, err := m.entry(id)
 	if err != nil {
 		return
@@ -203,7 +220,11 @@ func (m Manager) selectCandidates(id, contains string, limit int, normalize func
 		}
 		input++
 		normalized, ok := normalize(candidate)
-		if !ok || !strings.Contains(normalized, contains) {
+		matches := strings.Contains(normalized, contains)
+		if len(exact) > 0 && exact[0] {
+			matches = normalized == contains
+		}
+		if !ok || !matches {
 			filtered++
 			continue
 		}
@@ -255,6 +276,36 @@ func NormalizeContentPath(candidate string) (string, bool) {
 		clean += "/"
 	}
 	return clean, true
+}
+
+func NormalizeParameterName(candidate string) (string, bool) {
+	if len(candidate) == 0 || len(candidate) > 64 || !((candidate[0] >= 'a' && candidate[0] <= 'z') || (candidate[0] >= 'A' && candidate[0] <= 'Z')) {
+		return "", false
+	}
+	for _, r := range candidate {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-') {
+			return "", false
+		}
+	}
+	lower := strings.ToLower(candidate)
+	for _, blocked := range []string{
+		"action", "delete", "remove", "destroy", "reset", "logout", "logoff", "signout",
+		"create", "update", "save", "submit", "send", "publish", "approve", "enable",
+		"activate", "confirm", "execute", "install", "uninstall", "upload", "import",
+		"register", "subscribe", "vote", "purchase", "checkout", "transfer", "charge",
+		"drop", "truncate", "disable", "deactivate", "restart", "reboot", "shutdown",
+		"cancel", "export", "download", "command", "exec", "shell", "template", "include",
+		"password", "passwd", "secret", "token", "csrf", "auth", "login", "credential", "key",
+		"session", "cookie", "admin", "file", "path", "url", "host", "server", "endpoint",
+		"proxy", "target", "source", "destination", "callback", "email",
+		"phone", "address", "account", "permission", "amount", "quantity", "payment", "cart",
+		"user", "firstname", "lastname", "username", "role", "price", "order",
+	} {
+		if strings.Contains(lower, blocked) {
+			return "", false
+		}
+	}
+	return candidate, true
 }
 
 // isEvasionCandidate omits encoded and obfuscated traversal variants from the

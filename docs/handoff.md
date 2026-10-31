@@ -7,8 +7,9 @@ Dokumen ini melengkapi TODO dengan konteks lingkungan dan batas desain.
 
 Current continuation (2026-11-01):
 [hermes.md](hermes.md) is the latest session log: list-driven, hash-pinned SecLists
-LFI canary verifier plus opt-in GET content-path discovery with stable soft-404
-controls (positive `/ftp`, soft-404 negative, seven-app bounded lesson); method-aware
+LFI canary verifier, opt-in GET content-path discovery with stable soft-404
+controls, and opt-in GET parameter-name discovery routed to deterministic checks
+(Juice Shop exact-`q` positive SQLi); method-aware
 API coverage; managed Dalfox v3 with an explicit
 scoped target mode and bounded explicit-query parameter scan (bWAPP low retained
 four candidates with zero POST denials); explicit tool-budget cancellation messages;
@@ -42,7 +43,15 @@ the latest [checkpoint](checkpoints.md). The README is the operator entrypoint.
 Keep those documents synchronized when behavior changes. A completed development
 checkpoint is not a resumable scan.
 
-Latest tested SecLists feature: install one pinned LFI list with
+Latest tested SecLists features: install the pinned LFI, content-path or parameter
+list with `wordlists install <ID>`. Content and parameter discovery only run from
+explicit request-file entries. For parameter discovery, use a queryless GET URL,
+one `candidate_exact` or `candidate_contains` filter, and `max_candidates` (1..25).
+The baseline and candidates repeat for stability; stable parameter differences are
+sent to built-in GET checks but remain leads unless a verifier establishes a result.
+See [README](../README.md) and [architecture](architecture.md) for the contracts.
+
+For LFI canary verification, install the pinned list with
 `wordlists install lfi-path-test`, then explicitly select it in a private request
 file using endpoint, parameter, `candidate_contains`, `max_candidates` (1..25), and
 an operator-provided marker. Read [README](../README.md) and the architecture section

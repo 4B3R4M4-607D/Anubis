@@ -98,9 +98,9 @@ metrics describe this synthetic corpus only, not general scanner accuracy.
 `lab serve` can expose an individual fixture on loopback for manual or
 external-tool tests. Details: [docs/labs.md](docs/labs.md).
 
-Curated SecLists wordlists are installed only when explicitly requested. Both the
-LFI canary verifier and bounded content discovery require an explicit request-file
-entry; neither runs automatically during a normal crawl:
+Curated SecLists wordlists are installed only when explicitly requested. LFI canary,
+content-path and parameter-name checks require explicit request-file entries; they
+do not run automatically during a normal crawl:
 
 ```sh
 ./bin/anubis --home ./anubis-data wordlists list
@@ -108,6 +108,8 @@ entry; neither runs automatically during a normal crawl:
 ./bin/anubis --home ./anubis-data wordlists verify lfi-path-test
 ./bin/anubis --home ./anubis-data wordlists install web-content-common
 ./bin/anubis --home ./anubis-data wordlists verify web-content-common
+./bin/anubis --home ./anubis-data wordlists install web-parameter-names
+./bin/anubis --home ./anubis-data wordlists verify web-parameter-names
 ```
 
 Installation is user-local, requires no sudo, verifies the pinned SHA-256 and
@@ -256,6 +258,27 @@ Responses that differ from the stable not-found controls are added as endpoint
 observations only, never as vulnerability findings. Candidate requests are bounded
 by `max_candidates` (1..25), plus two not-found controls; the global rate and scan
 budget also apply.
+
+Parameter-name discovery is opt-in and requires an explicit queryless GET request.
+Choose one case-sensitive substring filter or one exact name. Anubis repeats the
+baseline and each candidate request to suppress unstable responses, uses a plain
+alphanumeric marker, and filters sensitive or action-like parameter names. Stable
+differences become endpoint observations and are passed to built-in deterministic
+checks; the wordlist match itself is never a finding. Each candidate costs two
+discovery requests, plus any verifier traffic under the ordinary request budget.
+Example for the local Juice Shop lab:
+
+```json
+[{
+  "url":"http://127.0.0.1:38101/rest/products/search",
+  "method":"GET",
+  "parameter_discovery":{"wordlist":"web-parameter-names",
+    "candidate_exact":"q","max_candidates":1}
+}]
+```
+
+GET handlers can still perform state changes. Use this only on explicitly
+authorized endpoints and session contexts.
 
 A selected request can refresh a form nonce with `token_source_url` and
 `token_field`. Before each baseline/probe the engine fetches that same-origin,

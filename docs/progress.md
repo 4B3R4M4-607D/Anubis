@@ -1,6 +1,6 @@
 # Current progress
 
-Updated 2026-11-01 (seventh update of the day). Status: experimental alpha; release
+Updated 2026-11-01 (eighth update of the day). Status: experimental alpha; release
 validation incomplete. Developer pengganti: mulai dari [TODO berurutan](developer-todo.md).
 Current behavior and measured evidence are detailed in
 [hermes.md](hermes.md) (latest session log), [lab coverage matrix](lab-coverage-matrix.md)
@@ -33,6 +33,15 @@ own source versions and must not override this board.
   matching list entries were limited, so these runs do not imply missing routes.
   IDs and counters: [lab matrix](lab-coverage-matrix.md); private summary:
   `anubis-data/training/20261101T044355-content-discovery/summary.json`.
+- Added pinned SecLists `burp-parameter-names.txt` and opt-in queryless GET
+  parameter discovery (exact-name or substring, 1..25 names, stable repeated
+  baseline/candidate, action and sensitive-name filter). Stable differences enter
+  built-in SQLi/reflection verification; leads themselves remain observations.
+  Juice Shop `q` on `/rest/products/search` yielded one stable lead and one verified
+  SQLi via existing error/control/repeat logic. Run `c8bbb16fa79a3dc1208ccb9e`;
+  seven-app summary `20261101T045455-parameter-discovery`. Six app roots showed no
+  difference for only three selected `Search` names each; this is narrow coverage,
+  not evidence of absent parameters.
 
 - Local deterministic Go CLI, SQLite schema 3, Markdown/JSON evidence and read-only
   localhost reader. Runtime has no LLM dependency.
