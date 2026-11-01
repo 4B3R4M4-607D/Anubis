@@ -565,6 +565,37 @@ provider publik atau target eksternal yang dipanggil.
   partial). A normal local scan with only Semgrep enabled recorded only Semgrep in
   `toolchain` and its scan snapshot (`3672b379aa1dd639d2424500`).
 
+## 6A. Distribusi dan operasi nyata (sesi 2026-11-02 lanjutan)
+
+- [x] Kebijakan TLS eksplisit: verifikasi default aktif; `--tls-ca FILE` mengganti
+  root store untuk scan itu (PKI internal), `--tls-insecure` dicatat sebagai bukti
+  terdegradasi. Keduanya berlaku juga untuk egress tool lewat gateway. Peer tanpa
+  kepercayaan gagal tertutup: nol endpoint + issue `fetch`, bukan hasil bersih.
+  Provenance tercatat di `result.json` (`tls_custom_ca` /
+  `tls_verification_disabled`) dan issue stage `tls`.
+- [x] Gate pipeline eksplisit `--fail-on none|verified|any`; hasil selalu
+  dipersist/dicetak sebelum exit code diterapkan; observation tidak memicu gate.
+- [x] Provenance build: `VERSION`, `anubis version`/`version --json` dengan
+  version+commit+build date+go, `-trimpath` dan ldflags.
+- [x] Distribusi: `make release` menghasilkan
+  `dist/anubis_<versi>_linux_amd64.tar.gz` (binary, README, LICENSE, VERSION) dan
+  `SHA256SUMS`; diuji dengan ekstraksi bersih + init + doctor + scan builtin.
+- [x] `LICENSE` (MIT) ditambahkan agar artefak bisa didistribusikan; pemilik repo
+  dapat menggantinya.
+- [x] Uji kondisi jaringan nyata (`internal/scan/realism_test.go`): TLS
+  self-signed (gagal tertutup / CA kustom / insecure tercatat), rantai redirect
+  dalam scope, redirect luar scope tidak diambil, 429 + Retry-After, body 2 MiB
+  terpotong, gzip tetap memberi discovery, WAF 403 hanya coverage, handler
+  menggantung dibatasi deadline, dan transport gateway memakai kepercayaan yang
+  sama.
+- [x] `docs/operations.md` (runbook operator) dan `docs/readiness.md` (matriks
+  go/no-go + gap) ditulis; README menandai status "supervised beta".
+- [x] `make verify` diperluas: artefak rilis + checksum + provenance binary ikut
+  diperiksa.
+- [ ] Belum: validasi provider OAST publik, eksekusi browser, taint bundle
+  minified, distribusi multi-platform/tertanda, dan pengukuran FP/FN pada target
+  nyata. Ini yang membatasi status "conditional".
+
 ## 7. Sebelum menyerahkan kembali
 
 - [x] `make build check` hijau; benchmark sintetis terbaru berlabel 69/69

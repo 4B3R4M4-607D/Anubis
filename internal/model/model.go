@@ -72,15 +72,17 @@ type Result struct {
 	// RequestsByStage splits the request budget into crawl, tool-gateway and
 	// built-in verification traffic. Verification traffic is reserved, so a zero
 	// verify count means the deterministic checks were never exercised.
-	RequestsByTool  map[string]int    `json:"requests_by_tool,omitempty"`
-	RequestsByStage map[string]int    `json:"requests_by_stage,omitempty"`
-	Endpoints       []Endpoint        `json:"endpoints"`
-	Surfaces        []Surface         `json:"surfaces,omitempty"`
-	Findings        []Finding         `json:"findings"`
-	Issues          []Issue           `json:"issues"`
-	Toolchain       map[string]string `json:"toolchain"`
-	RequestHeaders  []string          `json:"request_headers,omitempty"` // Names only.
-	HeaderOrigins   []string          `json:"header_origins,omitempty"`
+	RequestsByTool          map[string]int    `json:"requests_by_tool,omitempty"`
+	RequestsByStage         map[string]int    `json:"requests_by_stage,omitempty"`
+	Endpoints               []Endpoint        `json:"endpoints"`
+	Surfaces                []Surface         `json:"surfaces,omitempty"`
+	Findings                []Finding         `json:"findings"`
+	Issues                  []Issue           `json:"issues"`
+	Toolchain               map[string]string `json:"toolchain"`
+	TLSCustomCA             bool              `json:"tls_custom_ca,omitempty"`
+	TLSVerificationDisabled bool              `json:"tls_verification_disabled,omitempty"`
+	RequestHeaders          []string          `json:"request_headers,omitempty"` // Names only.
+	HeaderOrigins           []string          `json:"header_origins,omitempty"`
 }
 
 // ToolRun ties one execution to its binary/template provenance and request use.

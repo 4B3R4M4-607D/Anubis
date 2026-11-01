@@ -7,12 +7,15 @@ use current CLI help and progress for feature availability.
 
 Local, deterministic security assessment orchestration for authorized web targets.
 
-**Current status: experimental alpha.** Scoped HTTP scanning, labelled regression
-labs, managed tool installation/update, SQLite storage, Markdown evidence and a
-localhost reader are implemented. Six local Docker applications are deployed;
-adapter compatibility and detector coverage remain incomplete. This is not a
-completed V0 release. Runtime uses no LLM/API calls; authentication tokens supplied
-by an operator are independent of the zero-AI-token design.
+**Current status: supervised beta.** Scoped HTTP scanning, labelled regression
+labs, managed tool installation/update, SQLite storage, Markdown evidence, a
+localhost reader, TLS trust controls and an end-to-end OAST pipeline are
+implemented. It is approved for **supervised, authorized greybox testing**; it is
+not approved for unattended operation, for "verified XSS" claims, or for
+distribution as a service. Read [readiness](docs/readiness.md) for the go/no-go
+matrix and the exact gaps, and [operations](docs/operations.md) for the runbook.
+Runtime uses no LLM/API calls; authentication tokens supplied by an operator are
+independent of the zero-AI-token design.
 
 ## Documentation and developer entrypoint
 
@@ -28,6 +31,8 @@ by an operator are independent of the zero-AI-token design.
 | [Implementation history](docs/implementation-status.md) | Earlier milestones and measured integration results |
 | [Labelled labs](docs/labs.md) | Benchmark interpretation and reproducible detector cases |
 | [Docker labs](docs/docker-lab-todo.md) | Deploy/rebuild instructions, ports and fixture accounts |
+| [Operator runbook](docs/operations.md) | Scope, sessions, TLS, budgets, OAST, result reading, stop conditions |
+| [Readiness assessment](docs/readiness.md) | Go/no-go by engagement type, proven gates, known gaps |
 
 Start a handoff with `docs/handoff.md` and `docs/progress.md`. Development
 checkpoints use local Git commits. Runtime evidence and private inputs are
@@ -58,6 +63,29 @@ permissions are not changed.
 ```sh
 make verify          # scripts/verify-readiness.sh
 ```
+
+### Distribution
+
+```sh
+make release                     # dist/anubis_<version>_linux_amd64.tar.gz + SHA256SUMS
+sha256sum -c dist/SHA256SUMS
+```
+
+The tarball contains the binary, `README.md`, `LICENSE` and `VERSION`. The binary
+is stamped with version, commit and build date (`anubis version`, `anubis version
+--json`), built with `-trimpath`, and runs from any directory with a user-local
+data home:
+
+```sh
+mkdir -p ~/opt/anubis && tar -C ~/opt/anubis -xzf anubis_<version>_linux_amd64.tar.gz
+~/opt/anubis/anubis version
+~/opt/anubis/anubis --home ~/.local/share/anubis init
+```
+
+Releases are linux/amd64 and unsigned; CGO is required for the bundled SQLite
+driver, so other architectures need their own C toolchain. No sudo is used at any
+point. Treat a distributed binary as a tool an operator runs under supervision
+(see [readiness](docs/readiness.md)).
 
 `make verify` is the single command to run before handing a build to an operator.
 It builds, runs `go vet` plus the full race suite, runs the labelled corpus
@@ -211,6 +239,16 @@ Coverage gates: an HTTP 200 page containing a login form, a body reporting a
 database connection failure, HTTP 401/403, or a non-2xx seed URL records an
 access/availability/coverage gap. Those gaps mark the scan `partial`; they are not
 vulnerabilities and an empty finding list never implies a clean application.
+
+TLS verification uses the system roots. For a private PKI add
+`--tls-ca private/root-ca.pem` (replaces the root store for that scan); for a
+deliberately unverified peer use `--tls-insecure`. Both apply to every request,
+including tool egress through the gateway, and both are recorded in `result.json`
+(`tls_custom_ca` / `tls_verification_disabled`) plus a `tls` issue. Without either
+flag an untrusted peer fails closed: zero endpoints and a `fetch` coverage issue.
+
+For pipelines, `--fail-on none|verified|any` exits non-zero after persisting the
+results when the finding class is reached (observations never trip it).
 
 The request budget has classes (`crawl`, `verify`, `tool`) and a reserved
 verifier tail, so discovery traffic cannot consume every request before the

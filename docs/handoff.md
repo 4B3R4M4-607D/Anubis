@@ -1,6 +1,32 @@
 # Developer handoff
 
-## Current checkpoint — 2026-11-02 (OAST end-to-end, classic-script fixtures)
+## Current checkpoint — 2026-11-02 (distribution + operating readiness)
+
+Operating-readiness work landed on top of the OAST/DOM SAST checkpoint:
+
+- **TLS**: default verification; `--tls-ca FILE` replaces roots for the scan,
+  `--tls-insecure` disables verification with a warning. Both apply to tool egress
+  via the gateway, are recorded as `tls_custom_ca` / `tls_verification_disabled`
+  in `result.json` and add a `tls` issue. Untrusted peers fail closed.
+- **Pipeline**: `--fail-on none|verified|any` persists results first, then exits
+  non-zero when the class is reached; observations never trip it.
+- **Distribution**: `VERSION`, ldflags stamping (`anubis version --json`),
+  `make release` → `dist/anubis_<version>_linux_amd64.tar.gz` + `SHA256SUMS`,
+  MIT `LICENSE`, clean-extract smoke test.
+- **Realistic-network tests**: `internal/scan/realism_test.go` (self-signed TLS,
+  redirect scope, 429/Retry-After, truncation, gzip, WAF 403, hanging handler,
+  gateway trust inheritance).
+- **Docs**: `docs/operations.md` runbook and `docs/readiness.md` go/no-go matrix;
+  README status is "supervised beta".
+
+Verified: `make check` (vet + race) green, benchmark 69/69, `make verify` →
+`all readiness gates passed` (now including the release artifact), TLS lab
+end-to-end, and `--fail-on verified` exiting 1 with a persisted result. No external
+target was contacted. Read [readiness](readiness.md) §3 before promising a client
+anything: verified-XSS, public OAST provider, minified-bundle taint, JSON API
+discovery, authentication automation and real-app FP/FN rates remain open.
+
+## Prior checkpoint — 2026-11-02 (OAST end-to-end, classic-script fixtures)
 
 OAST now has three separated roles and an end-to-end loopback proof. New
 `internal/oast` package: 128-bit tokens bound to scan id / request context id /

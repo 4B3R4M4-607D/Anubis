@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -42,11 +43,15 @@ type Options struct {
 	Threads, Rate, MaxPages, MaxDepth, MaxRequests int
 	ToolMaxRequests                                int
 	AllowPrivate                                   bool
+	TLSCAFile                                      string
+	TLSInsecure                                    bool
 	Transport                                      http.RoundTripper // Test seam; never exposed through CLI.
 	Progress                                       func(string)
 	Seeds                                          []string
 	Discovered                                     map[string]bool
 	Headers                                        http.Header // Runtime only; never persisted.
+
+	tlsConfig *tls.Config // Derived by New; never set by callers.
 }
 
 type Engine struct {
@@ -75,6 +80,10 @@ type Engine struct {
 	sqlSeen          map[string]bool
 	oastBase         string
 	oastRegistry     oast.Registry
+	tlsCustomCA      bool
+	tlsInsecure      bool
+
+	tlsConfig *tls.Config
 }
 
 type DalfoxCandidate struct {
@@ -255,8 +264,13 @@ func New(opts Options) (*Engine, error) {
 			return nil, e
 		}
 	}
+	tlsConfig, tlsCustomCA, tlsErr := buildTLSConfig(opts.TLSCAFile, opts.TLSInsecure)
+	if tlsErr != nil {
+		return nil, tlsErr
+	}
+	opts.tlsConfig = tlsConfig
 	f := newFetcher(p, opts)
-	return &Engine{options: opts, policy: p, http: f, secrets: secrets, oastBase: oastBase, oastRegistry: oast.Registry{SchemaVersion: oast.SchemaVersion}, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", ToolRequestLimit: f.toolMaxRequests, Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
+	return &Engine{options: opts, policy: p, http: f, secrets: secrets, oastBase: oastBase, oastRegistry: oast.Registry{SchemaVersion: oast.SchemaVersion}, tlsCustomCA: tlsCustomCA, tlsInsecure: opts.TLSInsecure, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", ToolRequestLimit: f.toolMaxRequests, Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
 }
 
 func (e *Engine) ID() string              { return e.result.ID }
@@ -623,6 +637,13 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 		}
 		sort.Strings(e.result.RequestHeaders)
 		sort.Strings(e.result.HeaderOrigins)
+	}
+	if e.tlsInsecure {
+		e.result.TLSVerificationDisabled = true
+		e.issue("tls", "", "TLS certificate verification is disabled by operator request; results describe an unverified peer and must not be reported as normal production evidence")
+	} else if e.tlsCustomCA {
+		e.result.TLSCustomCA = true
+		e.issue("tls", "", "a private TLS root CA was supplied; peer identity depends on the operator-provided CA file")
 	}
 	e.result.Duration = time.Since(e.result.Started)
 	sort.Slice(e.result.Findings, func(i, j int) bool { return e.result.Findings[i].ID < e.result.Findings[j].ID })

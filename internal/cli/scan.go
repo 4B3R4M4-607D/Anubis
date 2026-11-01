@@ -44,6 +44,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	oastCallback := fs.String("oast-callback", "", "explicit OAST callback base URL used by request-file oast_probe entries; no target data is sent to it")
 	oastHits := fs.String("oast-hits", "", "collector hit summary to correlate with injected OAST tokens after the scan")
 	oastWait := fs.Duration("oast-wait", 0, "bounded wait for callbacks before correlating (0..120s)")
+	tlsCA := fs.String("tls-ca", "", "private PEM root CA bundle for this scan (replaces system roots; enterprise PKI)")
+	tlsInsecure := fs.Bool("tls-insecure", false, "explicitly disable TLS certificate verification for this scan; recorded in the result as degraded evidence")
+	failOn := fs.String("fail-on", "none", "exit non-zero after persisting when findings reach this class: none|verified|any")
 	requestFile := fs.String("request-file", "", "private JSON array of explicitly authorized GET/POST requests")
 	var postForms values
 	fs.Var(&postForms, "post-form", "authorize one exact POST form action URL; repeatable; credential forms remain manual")
@@ -116,6 +119,17 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	if *oastCallback != "" && *resumeID != "" {
 		return fmt.Errorf("OAST callback injection cannot be combined with --resume-from")
+	}
+	if *failOn != "none" && *failOn != "verified" && *failOn != "any" {
+		return fmt.Errorf("--fail-on must be none, verified or any")
+	}
+	if *tlsCA != "" {
+		if info, statErr := os.Stat(*tlsCA); statErr != nil || !info.Mode().IsRegular() {
+			return fmt.Errorf("--tls-ca must point to a readable regular file: %w", statErr)
+		}
+	}
+	if *tlsInsecure {
+		fmt.Fprintln(errOut, "[tls] certificate verification disabled by operator; findings describe an unverified peer")
 	}
 	includes = append(includes, fs.Args()...)
 	if *resumeID != "" {
@@ -275,7 +289,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return db.SaveResult(saveCtx, r)
-	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, APICatalog: *apiCatalog, OASTCallback: *oastCallback, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, ToolMaxRequests: *toolMaxRequests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, APICatalog: *apiCatalog, OASTCallback: *oastCallback, TLSCAFile: *tlsCA, TLSInsecure: *tlsInsecure, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, ToolMaxRequests: *toolMaxRequests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err
@@ -729,7 +743,45 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			}
 		}
 	}
-	return persistResult(db, paths, result, out)
+	if err := persistResult(db, paths, result, out); err != nil {
+		return err
+	}
+	return failOnThreshold(*failOn, result)
+}
+
+// failOnThreshold turns a completed assessment into a pipeline gate. Results are
+// always persisted and printed first so a non-zero exit never hides evidence.
+// Observations (missing headers, informational echoes) never trip the gate.
+func failOnThreshold(mode string, result model.Result) error {
+	switch mode {
+	case "any":
+		for _, finding := range result.Findings {
+			if finding.Status == "potential" || finding.Status == "verified" {
+				return fmt.Errorf("scan %s recorded %d potential/verified finding(s) (--fail-on any)", result.ID, countAtLeastPotential(result.Findings))
+			}
+		}
+	case "verified":
+		verified := 0
+		for _, finding := range result.Findings {
+			if finding.Status == "verified" {
+				verified++
+			}
+		}
+		if verified > 0 {
+			return fmt.Errorf("scan %s recorded %d verified finding(s) (--fail-on verified)", result.ID, verified)
+		}
+	}
+	return nil
+}
+
+func countAtLeastPotential(findings []model.Finding) int {
+	count := 0
+	for _, finding := range findings {
+		if finding.Status == "potential" || finding.Status == "verified" {
+			count++
+		}
+	}
+	return count
 }
 
 func semgrepStageStatus(stageErr error, cancelled bool) string {

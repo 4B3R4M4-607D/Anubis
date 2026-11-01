@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -90,8 +91,9 @@ func publicIP(ip netip.Addr) bool {
 }
 
 // Resolve, validate and dial the same IP. No second resolver pass is allowed.
-func safeTransport(allowPrivate bool) *http.Transport {
-	return &http.Transport{Proxy: nil, MaxIdleConns: 20, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 15 * time.Second,
+// tlsConfig may be nil (system roots, verification on).
+func safeTransport(allowPrivate bool, tlsConfig *tls.Config) *http.Transport {
+	return &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, MaxIdleConns: 20, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 15 * time.Second,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			host, port, e := net.SplitHostPort(address)
 			if e != nil {
@@ -125,7 +127,7 @@ func safeTransport(allowPrivate bool) *http.Transport {
 func newFetcher(p scope.Policy, opts Options) *fetcher {
 	transport := opts.Transport
 	if transport == nil {
-		transport = safeTransport(opts.AllowPrivate)
+		transport = safeTransport(opts.AllowPrivate, opts.tlsConfig)
 	}
 	origins := map[string]bool{}
 	for _, raw := range opts.Include {

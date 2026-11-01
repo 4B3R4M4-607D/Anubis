@@ -38,6 +38,20 @@ log "toolchain inventory ($LAB_HOME)"
 grep -q 'semgrep *detected' "$WORK/doctor.log" || fail "semgrep is not detected in $LAB_HOME"
 grep -q 'dom-sast *detected' "$WORK/doctor.log" || fail "dom-sast is not detected in $LAB_HOME"
 
+log "distribution artifact"
+make release >"$WORK/release.log" 2>&1 || { tail -20 "$WORK/release.log" >&2; fail "make release"; }
+tarball=$(ls dist/anubis_*_linux_amd64.tar.gz | head -1)
+[ -n "$tarball" ] || fail "release tarball missing"
+[ -f dist/SHA256SUMS ] || fail "release checksum file missing"
+( cd dist && sha256sum -c SHA256SUMS ) >"$WORK/sums.log" 2>&1 || { cat "$WORK/sums.log" >&2; fail "release checksum"; }
+install -d "$WORK/unpacked"
+tar -C "$WORK/unpacked" -xzf "$tarball" || fail "release tarball unreadable"
+[ -x "$WORK/unpacked/anubis" ] || fail "release tarball has no executable"
+"$WORK/unpacked/anubis" version | grep -q "commit=" || fail "released binary lost version provenance"
+"$WORK/unpacked/anubis" version --json >"$WORK/version.json" || fail "released binary cannot print JSON provenance"
+grep -q '"commit"' "$WORK/version.json" || fail "released binary has no JSON provenance"
+printf 'release: %s\n' "$(basename "$tarball")"
+
 log "checkpoint/resume isolation"
 python3 scripts/test-checkpoint-resume.py >"$WORK/resume.log" 2>&1 || { tail -20 "$WORK/resume.log" >&2; fail "checkpoint resume"; }
 tail -1 "$WORK/resume.log"

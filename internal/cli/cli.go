@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strings"
 
 	"anubis/internal/config"
@@ -18,7 +19,13 @@ import (
 	"anubis/internal/webui"
 )
 
-const Version = "0.2.0-dev"
+// Version, Commit and BuildDate are stamped at build time by the Makefile so a
+// distributed binary can be tied back to an exact source revision.
+var (
+	Version   = "0.2.0-dev"
+	Commit    = "unknown"
+	BuildDate = "unknown"
+)
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	global := flag.NewFlagSet("anubis", flag.ContinueOnError)
@@ -38,7 +45,13 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 	switch args[0] {
 	case "version":
-		fmt.Fprintln(out, "anubis", Version)
+		if len(args) > 1 && args[1] == "--json" {
+			return json.NewEncoder(out).Encode(map[string]string{"version": Version, "commit": Commit, "build_date": BuildDate, "go": runtime.Version()})
+		}
+		if len(args) > 1 {
+			return fmt.Errorf("usage: anubis version [--json]")
+		}
+		fmt.Fprintf(out, "anubis %s commit=%s built=%s go=%s\n", Version, Commit, BuildDate, runtime.Version())
 		return nil
 	case "help":
 		fmt.Fprintln(out, usage)

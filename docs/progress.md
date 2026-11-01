@@ -1,5 +1,48 @@
 # Current progress
 
+## 2026-11-02 (lanjutan 2) — distribution and real-target operating readiness
+
+Closed four operational gaps that blocked real engagements and one distribution
+gap:
+
+1. **TLS trust is explicit.** Default verification against system roots; `--tls-ca
+   FILE` replaces the root store for that scan (private PKI), `--tls-insecure`
+   disables verification with a stderr warning. Both apply to every request
+   including tool egress through the gateway, are recorded in `result.json`
+   (`tls_custom_ca` / `tls_verification_disabled`) and add a `tls` issue, which
+   makes the scan `partial`. Without either flag an untrusted peer fails closed
+   (zero endpoints + `fetch` issue).
+2. **Pipeline gate.** `--fail-on none|verified|any` persists and prints results,
+   then exits non-zero when the class is reached; observations never trip it.
+   Verified end-to-end: VulnerableApp `LEVEL_2` scan exits 1 with one `verified`
+   finding and a stored artifact.
+3. **Distribution.** `VERSION` + ldflags stamping (`anubis version`,
+   `version --json` with commit/build date/go), `make release` producing
+   `dist/anubis_<version>_linux_amd64.tar.gz` (binary, README, LICENSE, VERSION)
+   with `SHA256SUMS`, an MIT `LICENSE`, and a clean-extract smoke test.
+4. **Hostile-network behaviour tests** (`internal/scan/realism_test.go`): self-signed
+   TLS fail-closed/custom-CA/insecure, in-scope redirect chains, out-of-scope
+   redirect refusal, 429 + `Retry-After`, 2 MiB truncation, gzip discovery, WAF 403
+   as coverage only, hanging handler bounded by the scan deadline, and gateway
+   transport sharing the same trust decision.
+5. **Runbook and assessment.** `docs/operations.md` (authorization, scope, sessions,
+   TLS, budgets, OAST, reading results, exit codes, evidence, stop conditions) and
+   `docs/readiness.md` (go/no-go per engagement type, proven gates, known gaps).
+   README status is now "supervised beta"; `make verify` also validates the release
+   artifact, checksum and provenance.
+
+Executed evidence: `make check` (vet + full race) green; benchmark 69/69; `make
+verify` reports `all readiness gates passed` including
+`release: anubis_0.2.0-dev_linux_amd64.tar.gz`; TLS end-to-end against a loopback
+OpenSSL server produced 0 endpoints without flags, 1 endpoint with `--tls-ca`
+(`tls_custom_ca: true`) and 1 with `--tls-insecure`
+(`tls_verification_disabled: true`). No external target was contacted.
+
+Readiness verdict: **conditionally ready** for supervised, authorized greybox web
+testing; not ready for unattended operation, verified-XSS claims, or
+service-level distribution. Remaining blockers are listed in
+[readiness](readiness.md) §3.
+
 ## 2026-11-02 (lanjutan) — OAST collect/inject/correlate, fixture classic-script, lesson API JSON
 
 **OAST end-to-end.** New `internal/oast` package: 128-bit tokens bound to

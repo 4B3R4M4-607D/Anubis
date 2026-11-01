@@ -1921,3 +1921,86 @@ passed`.
   dari DOM SAST.
 - Browser XSS tetap manual; §5 TODO masih opsional dan belum dikerjakan.
 - Semua scan lab tetap `partial`; tidak ada klaim kesiapan produksi dari angka lab.
+
+## Sesi 2026-11-02 (lanjutan 2) — kesiapan distribusi dan operasi target nyata
+
+Pertanyaan yang dijawab sesi ini: *apakah Anubis sudah siap didistribusikan atau
+dioperasikan ke target nyata?* Jawaban terukur: **siap bersyarat** untuk pengujian
+greybox yang diawasi pada target berizin; **belum** untuk operasi tanpa pengawasan,
+klaim XSS terverifikasi, atau distribusi sebagai layanan. Matriks go/no-go dan
+seluruh gap ada di [readiness](readiness.md); prosedur operasi ada di
+[operations](operations.md).
+
+### 1. Celah operasional yang ditemukan dan ditutup
+
+1. **TLS hanya system roots.** Target dengan PKI internal (umum di enterprise)
+   sebelumnya mustahil dipindai: semua request gagal dan hasilnya hanya coverage
+   gap. Sekarang ada dua keputusan eksplisit:
+   - `--tls-ca FILE` memuat root CA privat (PEM, maks 1 MiB) dan menggantikan root
+     store untuk scan itu;
+   - `--tls-insecure` mematikan verifikasi, mencetak peringatan ke stderr, dan
+     menandai hasil sebagai bukti terdegradasi.
+   Keduanya berlaku juga untuk egress tool karena gateway meneruskan request lewat
+   fetcher yang sama. Provenance masuk `result.json`
+   (`tls_custom_ca`/`tls_verification_disabled`) plus issue stage `tls`, sehingga
+   scan menjadi `partial` secara otomatis. Tanpa flag, peer tak tepercaya gagal
+   tertutup: nol endpoint + issue `fetch` — bukan "bersih".
+
+2. **Tidak ada kontrak exit code untuk pipeline.** Ditambahkan
+   `--fail-on none|verified|any`. Hasil selalu dipersist dan dicetak lebih dulu,
+   lalu exit code diterapkan; `observation` tidak pernah memicu gate. Diuji
+   end-to-end: scan VulnerableApp `LEVEL_2` dengan `--fail-on verified` keluar
+   dengan kode 1, satu finding `verified`, artefak tetap tersimpan dan tercatat di
+   `scans list`.
+
+3. **Tidak ada mekanisme distribusi.** Ditambahkan `VERSION`, stamping
+   version/commit/build date lewat ldflags, `anubis version --json`,
+   `make release` yang menghasilkan `dist/anubis_<versi>_linux_amd64.tar.gz`
+   (binary + README + LICENSE + VERSION) dan `SHA256SUMS`, serta `LICENSE` MIT agar
+   artefak legal untuk didistribusikan. Tarball diuji dengan ekstraksi bersih:
+   `version`, `init`, `doctor`, dan scan builtin terhadap Juice Shop loopback
+   berjalan tanpa data home lama.
+
+4. **Ketiadaan uji kondisi jaringan nyata.** Ditambahkan
+   `internal/scan/realism_test.go` (10 test): TLS self-signed gagal-tertutup/CA
+   kustom/insecure, rantai 302 dalam scope, redirect luar scope tidak diambil,
+   429 + `Retry-After` diulang dan dihitung, body >2 MiB terpotong + issue,
+   respons gzip tetap menggerakkan discovery, WAF 403 hanya coverage, handler
+   menggantung dibatasi deadline, dan transport gateway memakai kepercayaan TLS
+   yang sama. Satu temuan desain terkonfirmasi dan didokumentasikan: include
+   ber-scope path (`https://host/app`) memang memblokir redirect ke path saudara —
+   operator harus memakai scope origin bila ingin crawl.
+
+5. **Tidak ada runbook.** `docs/operations.md` menulis alur lengkap: otorisasi dan
+   scope, data home, session, TLS, budget, pemilihan cek, OAST, cara membaca hasil
+   (`verified`/`potential`/`observation`/`partial`), exit code, penanganan bukti,
+   dan stop conditions.
+
+### 2. Bukti eksekusi
+
+- `make check` (vet + race suite penuh) hijau; benchmark tetap 69/69
+  (`Verified 15/0/0/38`, reflection `5/0/0/4`, API echo `1/0/0/1`, coverage
+  `2/0/0/3`).
+- `make verify` lulus seluruh gate, sekarang termasuk artefak rilis:
+  `release: anubis_0.2.0-dev_linux_amd64.tar.gz`, `sha256sum -c` OK, binary
+  ter-ekstrak melaporkan `version`/`version --json` dengan commit.
+- Uji TLS end-to-end terhadap server HTTPS self-signed loopback (OpenSSL,
+  SAN IP 127.0.0.1):
+  - tanpa flag → `partial`, 0 endpoint, issue `fetch`+`coverage`;
+  - `--tls-ca cert.pem` → 1 endpoint, `tls_custom_ca: true`, issue `tls`;
+  - `--tls-insecure` → 1 endpoint, `tls_verification_disabled: true`, warning
+    stderr + issue `tls`.
+- `--fail-on verified` end-to-end → exit 1 dengan 1 verified, artefak tersimpan.
+- Distribusi: tarball 5,3 MB, `SHA256SUMS` valid, binary berjalan dari direktori
+  hasil ekstraksi dengan home baru.
+
+### 3. Yang masih membatasi status "conditional"
+
+Tidak berubah dari penilaian sebelumnya dan sekarang tercatat eksplisit di
+[readiness](readiness.md) §3: tanpa eksekusi browser untuk XSS, tanpa validasi
+provider OAST publik, Semgrep tetap gagal pada bundle minified besar, tanpa
+discovery API JSON otomatis, tanpa otomasi autentikasi, hanya linux/amd64 dan
+artefak belum ditandatangani, dan **belum ada pengukuran FP/FN pada aplikasi
+nyata** — semua kontrol positif/patched berasal dari fixture loopback atau lab
+Docker. Karena itu laporan klien wajib menyebut angka lab sebagai angka lab, dan
+setiap temuan tetap direproduksi manusia.

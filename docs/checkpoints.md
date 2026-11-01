@@ -1,5 +1,21 @@
 # Development checkpoints
 
+## 2026-11-02 — distribution artifact, TLS trust controls, operating readiness
+
+Added explicit TLS trust decisions (`--tls-ca`, `--tls-insecure`) that are recorded
+in `result.json` and apply to tool egress too; default behaviour on an untrusted
+peer is fail-closed. Added the `--fail-on none|verified|any` pipeline gate (results
+persist before the exit code), version/commit/build-date stamping with
+`anubis version --json`, `make release` (tarball + SHA256SUMS) and an MIT LICENSE.
+Added `internal/scan/realism_test.go` covering self-signed TLS, redirect scope,
+429/Retry-After, 2 MiB truncation, gzip discovery, WAF 403, hanging handlers and
+gateway trust inheritance. Wrote `docs/operations.md` (runbook) and
+`docs/readiness.md` (go/no-go matrix, gaps). `make verify` now also validates the
+release artifact and checksum. Verified: `make check` green, benchmark 69/69,
+`make verify` → `all readiness gates passed`, TLS lab end-to-end (0 endpoints
+without flags, 1 with custom CA or insecure), `--fail-on verified` exits 1 with a
+stored result. No external target contacted.
+
 ## 2026-11-02 — OAST collection/injection/correlation and classic-script fixtures
 
 Added the `internal/oast` package: 128-bit tokens bound to scan id, request context
