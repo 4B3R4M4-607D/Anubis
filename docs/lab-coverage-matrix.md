@@ -1,5 +1,33 @@
 # Lab coverage matrix (2026-11-01)
 
+## Latest integrated managed-tool sweep (2026-11-01)
+
+Replay `python3 scripts/train-tools-seven.py` summary:
+`anubis-data/training/20261101T232913-tools-seven/summary.json`. Same profile as
+the prior replay: one thread, 1 rps, 90 requests/app, 8 pages/depth 2, no tool or
+template updates, loopback ports 38101–38107. The harness completed all seven apps,
+checked auth-cookie values against CLI output and report artifacts, and required
+Nuclei template provenance. Every scan stayed below cap and was `partial`.
+The Nuclei fallback SHA-256 was
+`a3cee04d134196542055f85264e3568ac80f2e79ff31996453402c8a2e9f6ca7` on all seven
+tool-run records. No external target or OAST provider was contacted.
+
+| App | Scan | Requests: crawl/tool/verify | Tool runs (requests/status) | Static stages | Findings: verified/potential/observation | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Juice Shop | `e810d8698e550c9052c7a989` | 10/18/23 | Katana 10 completed; Nuclei 8 completed | Semgrep partial (5), DOM SAST completed (5) | 0/11/8 | partial; Semgrep parser/coverage gap |
+| DVWA | `8ea8f8ab0b6effbfe5b4d7df` | 10/30/16 | Katana 10 cancelled; Nuclei 8 completed; Dalfox 12 cancelled | Semgrep completed (1), DOM SAST partial (1) | 0/1/15 | partial; ESLint fatal parse yielded tool-run `failed`, correctly mapped to stage `partial` |
+| VulnerableApp | `275d111304330922a2521010` | 8/6/10 | Katana 6 completed; Nuclei 0 completed | Semgrep and DOM SAST completed (1 each) | 0/6/5 | partial; bounded discovery/gateway coverage |
+| WebGoat | `89b8e07bdba7fb1d1e3126a1` | 8/1/17 | Katana 1 completed; Nuclei 0 completed | Semgrep and DOM SAST completed (1 each) | 0/0/5 | partial; policy/scope/discovery limits |
+| WebWolf | `f7ac0a45b3215e314f93a0b1` | 8/10/13 | Katana 10 cancelled; Nuclei 0 completed | Semgrep and DOM SAST completed (29 each) | 0/6/8 | partial; Katana allowance and policy limits |
+| bWAPP | `208bc6a1ef1d6a0277a87801` | 10/21/37 | Katana 1 completed; Nuclei 8 completed; Dalfox 12 cancelled | Semgrep and DOM SAST completed (1 each) | 0/3/13 | partial; bounded Dalfox/gateway/scope |
+| VulnNodeApp | `4789bfc787dbbc12c94bb83f` | 10/13/45 | Katana 10 cancelled; Nuclei 3 cancelled | Semgrep and DOM SAST completed (1 each) | 1/3/22 | partial; known verified SQLi `id` positive repeated |
+
+The DVWA DOM SAST execution artifact summarizes the parser result without retaining
+the raw linter message: one file, zero warnings, one fatal parse error. This is a
+coverage gap, not a new scanner finding. The VulnNodeApp SQLi repeats the known lab
+positive; counts are not false-positive/false-negative accuracy metrics. The prior
+integrated replay below remains as historical evidence.
+
 ## Integrated managed-tool sweep (2026-11-01)
 
 Harness `python3 scripts/train-tools-seven.py`, private summary

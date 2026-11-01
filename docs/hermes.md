@@ -1682,3 +1682,17 @@ The diagnostic now includes up to three original source line/column ranges as we
 as the total skipped-token count. A host-local Espree 9.4.1 parser accepted the
 static-block control; this is not a taint verifier, so Anubis does not depend on it.
 Adapter tests and full race checks passed after adding the position mapping.
+## Follow-up — repeat integrated seven-lab tool training (2026-11-01)
+
+Re-ran `python3 scripts/train-tools-seven.py` with one thread, 1 rps, 90 requests
+per app, no tool/template updates, and only the seven loopback lab origins. All
+seven app scans completed under cap and remained `partial`; authenticated cookie
+leak checks passed. Nuclei fallback template SHA-256 appears on every Nuclei run.
+Known VulnNodeApp `id` SQLi repeated. DVWA's one DOM SAST input hit a fatal parser
+error (zero warnings); the tool-run records `failed`, while the DOM SAST stage
+correctly reports `partial`, preserving the coverage gap. No external target or
+OAST provider was contacted.
+
+Summary: `anubis-data/training/20261101T232913-tools-seven/summary.json`; app-level
+request counts, scan IDs and stages are in [lab-coverage-matrix.md](lab-coverage-matrix.md).
+`make check` passed before this replay. No code changed in this follow-up.

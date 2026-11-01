@@ -9,7 +9,9 @@ provider/korelasi dan browser XSS masih terbuka. Dalfox doctor sekarang 10/10
 detected di data home default; integrated seven-lab tool replay + Nuclei fallback
 template provenance checkpoint `f5903f0`. Lihat §6 untuk inventory tiap home.
 Resource baseline: `20261101T192111-curriculum`.
-Sesi terbaru dicatat di [hermes.md](hermes.md).
+Replay tool tujuh lab terbaru `20261101T232913-tools-seven` selesai: semua di bawah
+90 request, cookies tidak bocor, dan seluruh scan partial; DVWA DOM SAST tetap partial
+karena fatal parser error. Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
 
@@ -271,6 +273,8 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   bWAPP. Juice Shop Semgrep parser gap dan DVWA DOM parser gap tetap. Summary
   `20261101T231854-tools-seven`, rincian di [matriks](lab-coverage-matrix.md).
   Nuclei fallback template SHA-256 kini tercatat pada ketujuh tool-run.
+  Replay ulang `20261101T232913-tools-seven` mengonfirmasi cap dan leak checks; DOM
+  SAST DVWA tetap partial karena parser gagal. Scan IDs ada di bagian terbaru matriks.
 - [x] WebGoat SQL Injection lesson 2 `/WebGoat/SqlInjection/attack2`: fixture
   login lalu explicit POST read-only `SELECT` menguji differential truthy/falsy.
   Anubis mencatat satu potential Boolean SQLi pada lesson rentan serta 0 SQLi pada

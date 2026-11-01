@@ -1,5 +1,15 @@
 # Development checkpoints
 
+## 2026-11-01 — repeat seven-app integrated tool replay
+
+Re-ran `scripts/train-tools-seven.py`; latest private summary is
+`anubis-data/training/20261101T232913-tools-seven/summary.json`. Seven loopback
+apps, 1 thread/1 rps, 90 request cap/app, no updates. All scans stayed under cap,
+were partial, and passed cookie-leak checks. Nuclei's bundled fallback template
+digest appears on every run. DVWA ESLint had a fatal parser error and DOM SAST
+remained partial; VulnNodeApp repeated a known verified SQLi positive. `make check`
+passed. No non-loopback target/provider was used. See the current lab matrix.
+
 ## 2026-11-01 — integrated external-tool training across seven loopback labs
 
 Added `scripts/train-tools-seven.py` using the ordinary scan plan without tool or

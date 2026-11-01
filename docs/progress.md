@@ -1,5 +1,17 @@
 # Current progress
 
+## 2026-11-01 — repeat integrated tool training across seven labs
+
+Replayed the ordinary managed tool plan with `scripts/train-tools-seven.py` after
+the previous checkpoint. Summary `20261101T232913-tools-seven`: all seven loopback
+apps reached, 1 thread/1 rps, 90-request cap per app, no tool/template updates,
+all scans `partial` and under budget. Auth-cookie leak checks passed. All Nuclei
+tool runs carry the bundled fallback template SHA-256. The known VulnNodeApp SQLi
+positive repeated. DVWA's DOM SAST subprocess returned a fatal parser error (one
+input, zero warnings); adapter mapped it to stage `partial`, preserving the actual
+coverage gap. No external target or callback provider was contacted. Details and
+scan IDs are in the [lab matrix](lab-coverage-matrix.md). `make check` passed.
+
 ## 2026-11-01 — integrated Katana/Nuclei/Dalfox/SAST replay on seven labs
 
 Added `scripts/train-tools-seven.py` to exercise the regular external-tool scan plan
