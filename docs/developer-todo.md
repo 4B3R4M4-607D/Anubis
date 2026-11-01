@@ -1,11 +1,11 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Probe status Dalfox diperbaiki dan terdeteksi lagi;
-Semgrep 1.183.0 terkonfirmasi paling baru oleh `tools update`. Juice Shop `main.js`
-1,24 MB kini mencapai parser tetapi masih partial karena syntax error, bahkan dengan
-`--no-strict`/`--experimental`. Curriculum `20261101T214115` mencapai 7/7 seed;
-benchmark 67/67. Gap parser bundle Juice Shop dan OAST provider/korelasi tetap
-terbuka. Source checkpoint terbaru `1bcabb8`.
+Terakhir diperbarui: 2026-11-01. Probe Dalfox diperbaiki. Semgrep 1.183.0 masih gagal
+parse Juice Shop `main.js` 1,24 MB; ESLint 10.14.0 + plugin no-unsanitized 4.1.5
+berhasil parse dan memberi 7 sink warning, tetapi belum membuktikan taint flow dan
+belum masuk product. Curriculum `20261101T214115` mencapai 7/7 seed; benchmark
+67/67. Gap parser/SAST fallback Juice Shop dan OAST provider/korelasi tetap terbuka.
+Source checkpoint terbaru akan dicatat setelah commit sesi ini.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
@@ -335,9 +335,12 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   tetapi parser tetap mengembalikan syntax error sehingga stage partial. Ini
   memperbaiki skip batas ukuran, bukan gap parsing atau cakupan SAST-nya. Diagnosis
   langsung Semgrep 1.183.0 memberi `Syntax error` code 3 dan nol result; `--no-strict`
-  maupun `--experimental` tidak memperbaikinya. Selanjutnya evaluasi versi/parser
-  alternatif atau analyzer JS deterministik kedua dengan kontrol vulnerable/patched;
-  jangan tandai stage clean saat parse gagal. Semgrep 1.183.0 juga
+  maupun `--experimental` tidak memperbaikinya. Evaluasi ESLint 10.14.0 + plugin
+  Mozilla `no-unsanitized` 4.1.5 berhasil parse dan memberi 7 sink warnings pada
+  Juice Shop; positive `innerHTML` fixture 1 warning dan patched `textContent` 0.
+  Karena ini tidak membuktikan taint, integrasi harus menghasilkan `potential`,
+  mempertahankan coverage Semgrep `partial`, dan dikalibrasi pada tujuh app sebelum
+  aktif. Jangan tandai stage clean saat parser Semgrep gagal. Semgrep 1.183.0 juga
   gagal parse fixture JavaScript `static {}` (termasuk `--experimental`); formatter
   membuat bundle parse sebagian saja. Error bertag kini dilaporkan sebagai
   `PartialParsing` beserta jumlah skipped token ranges dan line/column yang

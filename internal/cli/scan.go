@@ -910,7 +910,7 @@ func semgrepStageFingerprint(manager toolchain.Manager, engine *scan.Engine, js 
 		Stage: "semgrep", Adapter: adapters.SemgrepAdapterVersion(), Tool: "semgrep",
 		ToolVersion: lock.Version, ToolSHA256: lock.SHA256, RulesSHA256: adapters.SemgrepRulesSHA256(),
 		Include: policy.Include, Exclude: policy.Exclude, AllowPrivate: allowPrivate,
-		Methods: []string{"GET"}, Options: []string{"max-target-bytes=1000000", "timeout=3m", "json-output", "verified-inline-js-sourcemaps=100-files,4MiB"}, Inputs: inputs,
+		Methods: []string{"GET"}, Options: adapters.SemgrepFingerprintOptions(), Inputs: inputs,
 	})
 	return fingerprint, count, err
 }

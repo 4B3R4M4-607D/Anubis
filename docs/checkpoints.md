@@ -1,5 +1,16 @@
 # Development checkpoints
 
+## 2026-11-01 — evaluate modern JavaScript DOM sink analyzer
+
+Temporary, no-lifecycle-script install of ESLint 10.14.0 plus Mozilla
+`eslint-plugin-no-unsanitized` 4.1.5 parsed the Juice Shop 1,242,633-byte bundle
+and emitted seven DOM sink warnings. It emitted one warning on the `innerHTML`
+positive fixture and zero on the paired `textContent` control. This plugin identifies
+unsafe sinks but does not prove user-controlled data flow; it is not yet integrated,
+and such output must remain `potential`. No npm dependency tree or source bundle was
+retained. Next: implement managed installation/adapter and calibrate across the lab
+matrix before enabling it in scans.
+
 ## 2026-11-01 — correct Dalfox status probe
 
 Changed the Dalfox version probe from the unsupported `--version` flag to its

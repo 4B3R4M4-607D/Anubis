@@ -1,5 +1,19 @@
 # Current progress
 
+## 2026-11-01 — evaluate parser-capable DOM sink fallback
+
+In an isolated temp npm project with lifecycle scripts disabled, ESLint 10.14.0 and
+Mozilla `eslint-plugin-no-unsanitized` 4.1.5 parsed Juice Shop's 1,242,633-byte
+bundle that Semgrep rejects. The plugin emitted seven unsafe-DOM-sink warnings for
+that bundle, one warning for a fixture assigning `location.hash` to `innerHTML`, and
+zero for the paired `textContent` control. This confirms syntax coverage and a
+deterministic sink signal, not source-to-sink taint or exploitability. The package
+was not added to Anubis or its runtime toolchain; warnings remain an evaluated
+candidate, not findings. Next work is a reproducible managed installation and
+adapter that keeps these results at `potential`, plus calibration across the seven
+apps and existing vulnerable/patched controls. No downloaded bundle or npm tree was
+retained.
+
 ## 2026-11-01 — fix Dalfox tool-status version probe
 
 `tools status` used `dalfox --version`, but the managed Dalfox CLI exposes the
@@ -18,9 +32,9 @@ environment. The JSON diagnostic is `Syntax error` (code 3), with zero results.
 Tested both `--no-strict` and `--experimental`; each still returned zero results and
 one syntax error. The diagnostic process used a temporary directory and deleted it;
 no bundle or raw parser output was retained. The Anubis scan remains `partial`, which
-is the correct coverage state. Next: evaluate a supported Semgrep/parser update or an
-independent deterministic JS analyzer, with the same vulnerable/patched controls and
-no clean status while parsing is incomplete.
+is the correct coverage state. A separate parser-capable DOM sink analyzer was then
+evaluated; see the next entry. Do not convert sink warnings to verified XSS or mark
+the Semgrep stage complete while parsing is incomplete.
 
 ## 2026-11-01 — raise bounded Semgrep file size for real app bundles
 

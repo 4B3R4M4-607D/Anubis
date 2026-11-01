@@ -67,6 +67,13 @@ func TestSemgrepPerFileLimitStaysWithinAggregateJSBudget(t *testing.T) {
 	}
 }
 
+func TestSemgrepFingerprintOptionsMatchRuntimeLimit(t *testing.T) {
+	want := []string{"max-target-bytes=4194304", "timeout=3m", "json-output", "verified-inline-js-sourcemaps=100-files,4MiB"}
+	if got := SemgrepFingerprintOptions(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("SemgrepFingerprintOptions() = %#v, want %#v", got, want)
+	}
+}
+
 func TestSelectSemgrepInputsReportsOversizeAssets(t *testing.T) {
 	js := map[string][]byte{
 		"https://app.example/small.js": make([]byte, semgrepMaxTargetBytes),

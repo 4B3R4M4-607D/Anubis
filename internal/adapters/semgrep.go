@@ -28,6 +28,11 @@ const semgrepMaxTargetBytes = 4 << 20
 
 const semgrepAdapterVersion = "semgrep-js-v3"
 
+// SemgrepFingerprintOptions returns policy settings that affect stage reuse.
+func SemgrepFingerprintOptions() []string {
+	return []string{fmt.Sprintf("max-target-bytes=%d", semgrepMaxTargetBytes), "timeout=3m", "json-output", "verified-inline-js-sourcemaps=100-files,4MiB"}
+}
+
 // CoverageIncompleteError means Semgrep ran or inputs were assessed, but one or
 // more JavaScript assets could not be analyzed. Partial findings remain usable;
 // callers must not report the stage as wholly failed or cache it as complete.
