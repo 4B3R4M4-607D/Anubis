@@ -18,7 +18,7 @@ Artifacts and summary remain under
 were checked absent. Both scans are partial; this does not claim XSS verification.
 After the code change: `make check`, build, labelled benchmark 67/67, and all
 seven lab seeds passed (`20261101T190056-curriculum`; all partial). No external
-target ran. Source checkpoint pending.
+target ran. Source checkpoint `f2b5f91`.
 
 ## 2026-11-01 — exact SecLists route selector and authenticated WebWolf lesson
 

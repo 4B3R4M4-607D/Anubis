@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terbaru akan dicatat setelah perbaikan
-normalisasi token untuk parameter-name discovery di-commit. `make check`, build,
+Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `f2b5f91` memperbaiki
+normalisasi token untuk parameter-name discovery. `make check`, build,
 benchmark 67/67 dan tujuh-lab curriculum lulus; summary
 `20261101T190056-curriculum`. Lesson DVWA low/impossible menemukan parameter
 `name` pada keduanya, dengan satu potential pada low dan nol pada impossible.

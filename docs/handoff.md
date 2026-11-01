@@ -8,7 +8,7 @@ had one lead and zero XSS potentials. Scans
 `anubis-data/training/20261101T190218-dvwa-parameter-discovery/summary.json`.
 Both are partial and this is not verified XSS. Full checks and seven-app
 curriculum passed (`20261101T190056-curriculum`, all partial); no external target.
-Source checkpoint pending. Harness: `scripts/train-dvwa-parameter-discovery.py`.
+Source checkpoint `f2b5f91`. Harness: `scripts/train-dvwa-parameter-discovery.py`.
 
 Latest continuation (2026-11-01): content discovery supports exact selection
 (`candidate_exact`) as well as substring selection. This lets an operator choose a
