@@ -19,7 +19,8 @@ the patched `textContent` control produced none. Authenticated seven-lab replay
 `20261101T224228-dom-sast-seven` is documented in the lab matrix; DVWA's legacy JS
 parser error correctly remains partial. Cookie-leak checks passed. `make check`,
 build, benchmark 67/67, and clean-home install/status passed. No non-loopback target
-was contacted. Work is not yet committed at this checkpoint.
+was contacted. Code/docs checkpoint `23d2e45`; a follow-up handoff metadata edit is
+pending its documentation checkpoint.
 
 ## Follow-up — exact OAST payload matching (2026-11-01)
 

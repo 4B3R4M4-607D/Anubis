@@ -10,8 +10,9 @@ temporary data home succeeded without sudo; `tools status` detected `v10.14.0`.
 `python3 scripts/train-dom-sast.py` passed the vulnerable/patched fixture. The
 authenticated seven-lab replay is recorded in `docs/lab-coverage-matrix.md` and
 `docs/progress.md`; DVWA retains a known parser gap. Full race checks, build and the
-67-case benchmark passed before the fresh-install check. Current work is not yet
-committed; inspect `git status` and the full diff before checkpointing.
+67-case benchmark and fresh-install check passed. Local checkpoint: `23d2e45`.
+The working tree should be checked before continuing in case the operator has made
+new edits.
 
 SecLists guidance is already implemented and documented in
 [`architecture.md`](architecture.md#wordlist-and-payload-provenance): curated
