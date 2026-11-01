@@ -98,6 +98,13 @@ metrics describe this synthetic corpus only, not general scanner accuracy.
 `lab serve` can expose an individual fixture on loopback for manual or
 external-tool tests. Details: [docs/labs.md](docs/labs.md).
 
+The local Docker application curriculum and per-scanner resource profile run with
+`python3 scripts/train-seven.py`. Its ignored summary records request counts by
+stage, wall/CPU time, peak RSS, process block I/O, and per-app data-home size.
+Resource sampling uses Linux procfs and measures the Anubis process, not lab
+containers or whole-host usage. Current baseline details are in
+[docs/lab-coverage-matrix.md](docs/lab-coverage-matrix.md).
+
 Curated SecLists wordlists are installed only when explicitly requested. LFI canary,
 content-path, parameter-name, and XSS candidate checks require explicit request-file
 entries; they do not run automatically during a normal crawl:

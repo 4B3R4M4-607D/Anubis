@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-11-01 — seven-lab resource baseline
+
+`scripts/train-seven.py` now samples the Anubis scanner process without sudo or an
+external binary: elapsed wall time, Linux procfs CPU ticks, peak RSS, process block
+read/write bytes, per-stage HTTP requests, and the resulting per-app data-home
+bytes. Measurement is sampled every 50 ms; artifacts retain exact per-service
+metrics. It measures the built-in scanner process, not Docker service resource use.
+
+The fixed seven-app run `20261101T192111-curriculum` spent 688 requests in about
+69.1 scanner-process seconds total, about 3.26 sampled CPU seconds, and 1.78 MB of
+per-app data-home files combined. Peak scanner RSS was 46.6 MiB (Juice Shop). The
+largest run was VulnNodeApp: 258 requests, 25.94 s, 1.30 CPU s, 27.1 MiB peak RSS,
+and 0.41 MB data home. Full per-app data is in the summary. These are one-host
+baseline observations, not capacity guarantees.
+
 ## 2026-11-01 — bounded nested JSON API link discovery
 
 Crawler now extracts navigation candidates from nested JSON fields named `href`,

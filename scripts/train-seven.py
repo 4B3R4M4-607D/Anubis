@@ -16,6 +16,79 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 
+def proc_metrics(pid):
+    """Return Linux procfs CPU, peak RSS and block-I/O counters for one child."""
+    base = Path('/proc') / str(pid)
+    try:
+        stat = (base / 'stat').read_text()
+        fields = stat[stat.rfind(')') + 2:].split()
+        ticks = int(fields[11]) + int(fields[12])  # utime + stime
+        status = (base / 'status').read_text()
+        peak = next((int(line.split()[1]) * 1024 for line in status.splitlines()
+                     if line.startswith('VmHWM:')), None)
+        io = {}
+        for line in (base / 'io').read_text().splitlines():
+            key, value = line.split(':', 1)
+            if key in ('read_bytes', 'write_bytes'):
+                io[key] = int(value.strip())
+        return {'cpu_ticks': ticks, 'peak_rss_bytes': peak,
+                'read_bytes': io.get('read_bytes'), 'write_bytes': io.get('write_bytes')}
+    except (OSError, ValueError, IndexError, StopIteration):
+        return None
+
+def run_measured(command, cwd, timeout, temp):
+    """Capture a scanner child and sample its procfs metrics without a helper binary."""
+    stdout_path, stderr_path = temp / 'anubis.stdout', temp / 'anubis.stderr'
+    start = time.monotonic()
+    first = None
+    peak = 0
+    last = None
+    with stdout_path.open('wb') as stdout_file, stderr_path.open('wb') as stderr_file:
+        process = subprocess.Popen(command, cwd=cwd, stdout=stdout_file, stderr=stderr_file)
+        while process.poll() is None:
+            sample = proc_metrics(process.pid)
+            if sample:
+                if first is None:
+                    first = sample
+                last = sample
+                peak = max(peak, sample.get('peak_rss_bytes') or 0)
+            if time.monotonic() - start > timeout:
+                process.kill()
+                process.wait()
+                raise subprocess.TimeoutExpired(command, timeout)
+            time.sleep(0.05)
+        returncode = process.returncode
+        # Procfs disappears at exit; the most recent sample is the last live sample.
+    elapsed = time.monotonic() - start
+    stdout = stdout_path.read_text(errors='replace')
+    stderr = stderr_path.read_text(errors='replace')
+    try:
+        ticks_per_second = os.sysconf('SC_CLK_TCK')
+    except (OSError, ValueError):
+        ticks_per_second = None
+    metrics = {
+        'wall_seconds': round(elapsed, 3),
+        'cpu_seconds': round((last['cpu_ticks'] - first['cpu_ticks']) / ticks_per_second, 3)
+            if first and last and ticks_per_second else None,
+        'peak_rss_bytes': peak or None,
+        'process_read_bytes': max(0, last['read_bytes'] - first['read_bytes'])
+            if first and last and last['read_bytes'] is not None and first['read_bytes'] is not None else None,
+        'process_write_bytes': max(0, last['write_bytes'] - first['write_bytes'])
+            if first and last and last['write_bytes'] is not None and first['write_bytes'] is not None else None,
+        'procfs_sampled': bool(first and last),
+    }
+    return subprocess.CompletedProcess(command, returncode, stdout, stderr), metrics
+
+def tree_bytes(root):
+    total = 0
+    for path in root.rglob('*'):
+        try:
+            if path.is_file():
+                total += path.stat().st_size
+        except OSError:
+            pass
+    return total
+
 def main():
     home = ROOT / 'anubis-data' / 'training' / time.strftime('%Y%m%dT%H%M%S-curriculum')
     home.mkdir(parents=True, mode=0o700)
@@ -112,7 +185,7 @@ def main():
                 for endpoint in ['/vulnerabilities/csrf','/vulnerabilities/exec','/vulnerabilities/brute']:
                     command+=['--exclude',base+endpoint]
             command+=[base+path]
-            run=subprocess.run(command,cwd=ROOT,capture_output=True,text=True,timeout=110)
+            run, process_metrics = run_measured(command, ROOT, 110, temp)
             secrets=[c.value for c in jar if len(c.value)>=6]
             assert not any(s in run.stdout+run.stderr for s in secrets),'credential in CLI output'
             if login=='node':
@@ -121,11 +194,14 @@ def main():
             files=list((home/name/'artifacts').glob('*/result.json'))
             assert files and run.returncode==0,name+' scan failed: '+run.stdout+run.stderr
             result=json.loads(files[0].read_text())
+            process_metrics['data_home_bytes'] = tree_bytes(home/name)
             for file in (home/name).rglob('*'):
                 if file.is_file() and 'toolchain' not in file.parts:
                     assert not any(s.encode() in file.read_bytes() for s in secrets),'credential persisted'
                     if login=='node':assert b'root:x:0:0' not in file.read_bytes(),'canary marker persisted'
             row={'service':name,'session':'fixture' if login else 'anonymous','scan_id':result['id'],'requests':result['requests'],'endpoints':len(result['endpoints']),'surfaces':len(result.get('surfaces',[])),'status':result['status'],'verdicts':{},'issue_stages':{}}
+            row['resource_metrics'] = process_metrics
+            row['requests_by_stage'] = result.get('requests_by_stage', {})
             row['wordlist_runs']=result.get('wordlist_runs',[])
             for f in result['findings']:row['verdicts'][f['status']]=row['verdicts'].get(f['status'],0)+1
             if login=='node':

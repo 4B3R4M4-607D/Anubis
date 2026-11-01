@@ -374,7 +374,11 @@ provider publik atau target eksternal yang dipanggil.
   tanpa menjalankan sudo; `doctor --json` mendeteksi 9/9 tool. `templates update`
   menghasilkan snapshot 14.126 file dengan hash terkunci, dan scan Nuclei pada
   fixture lokal berhasil. Ini belum membuktikan portabilitas OS/host yang terisolasi.
-- [ ] Ukur waktu, CPU/RAM/disk dan request spend pada baseline tetap.
+- [x] Ukur wall/CPU/peak RSS/process I/O, request spend per stage, dan ukuran data
+  home per service pada fixed seven-lab baseline. Summary
+  `20261101T192111-curriculum`; measurements are Anubis process only, not Docker
+  target containers or host-wide utilization. See the resource table in the lab
+  matrix. Not a capacity guarantee.
 - [~] Semgrep fresh-home scan Juice Shop 24 request/8 endpoint berjalan 35.6 detik;
   setelah timeout 10 detik tidak ada analysis error, tetapi bundle >1 MiB tidak
   dianalisis. Ukuran/resource coverage lintas aplikasi belum diukur.

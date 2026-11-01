@@ -1,5 +1,15 @@
 # Hermes development log
 
+## Follow-up — reproducible seven-app resource measurement (2026-11-01)
+
+`train-seven.py` now samples scanner-process wall time, CPU ticks, peak RSS,
+process read/write bytes, request-stage counts and per-service data-home bytes
+without sudo or a helper program. The fixed run `20261101T192111-curriculum`
+recorded 688 requests, 69.1 summed scanner seconds, 3.26 CPU seconds, 46.6 MiB
+maximum RSS and 1.78 MB combined service data homes. Data excludes Docker container
+resource use and is not a capacity guarantee. Full per-app metrics are in the lab
+matrix and ignored summary artifact.
+
 ## Follow-up — nested JSON navigation extraction (2026-11-01)
 
 Added bounded link extraction for nested JSON allowlist keys (`href`, `url`, `uri`,

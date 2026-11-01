@@ -1,5 +1,19 @@
 # Development checkpoints
 
+## 2026-11-01 — seven-app scanner resource profile
+
+Extended `scripts/train-seven.py` to sample each built-in Anubis process using
+Linux procfs: wall/CPU seconds, peak RSS, process block I/O, total requests,
+`requests_by_stage`, and post-run per-service data-home bytes. The 50 ms sampler
+requires no sudo/helper binary and records a `procfs_sampled` flag. It does not
+measure Docker target containers or host-wide resource use.
+
+Run `20261101T192111-curriculum`: 688 total requests; 69.1 summed scanner-process
+seconds; 3.26 sampled CPU seconds; 46.6 MiB maximum peak RSS; 1.78 MB combined
+per-service data homes. Largest service: VulnNodeApp, 258 requests/25.94 s. The
+full per-app table and raw counters are in the lab matrix and ignored summary JSON.
+All seven scans partial. Harness smoke check passed. Source checkpoint pending.
+
 ## 2026-11-01 — bounded nested JSON API links
 
 Added deterministic nested JSON link extraction for a small key allowlist. Only

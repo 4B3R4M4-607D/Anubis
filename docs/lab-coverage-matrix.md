@@ -1,5 +1,28 @@
 # Lab coverage matrix (2026-11-01)
 
+## Fixed seven-app resource baseline
+
+Run: `anubis-data/training/20261101T192111-curriculum/summary.json`. Scanner
+settings are unchanged from `train-seven.py`: built-in only, 2 threads, 10 rps,
+60 pages, depth 3, 500-request cap. Resource sampler reads the Anubis PID from
+Linux procfs every 50 ms; wall/CPU/RSS and process I/O exclude Docker target
+containers. Data-home size is measured after each scan. Metrics are estimates from
+one host and one run, not capacity guarantees.
+
+| App | Requests (crawl/verify) | Wall s | CPU s | Peak RSS MiB | Data home MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Juice Shop | 67 (35/32) | 6.773 | 0.40 | 46.6 | 0.135 |
+| DVWA | 117 (56/61) | 11.787 | 0.63 | 27.8 | 0.540 |
+| VulnerableApp | 69 (60/9) | 6.926 | 0.28 | 24.9 | 0.184 |
+| WebGoat | 38 (12/26) | 3.791 | 0.11 | 24.7 | 0.106 |
+| WebWolf | 38 (11/27) | 3.795 | 0.13 | 32.7 | 0.107 |
+| bWAPP | 101 (62/39) | 10.115 | 0.41 | 26.4 | 0.271 |
+| VulnNodeApp | 258 (25/233) | 25.938 | 1.30 | 27.1 | 0.435 |
+
+Combined: 688 requests, 69.125 summed scanner seconds, 3.26 sampled CPU seconds,
+46.6 MiB maximum peak RSS, and 1.778 MB service data homes. Process-level read /
+write byte counters are retained in the JSON summary.
+
 Nested JSON link extraction and OpenAPI catalog indexing are covered by synthetic
 engine fixtures. The seven-app curriculum did not expose a positive OpenAPI catalog
 or JSON hypermedia link; no app-level positive is claimed.

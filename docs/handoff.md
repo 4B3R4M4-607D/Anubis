@@ -1,5 +1,11 @@
 # Developer handoff
 
+`scripts/train-seven.py` now records per-scanner wall/CPU time, peak RSS, process
+I/O, stage request counts and per-service data-home bytes via Linux procfs. Latest
+resource baseline: `anubis-data/training/20261101T192111-curriculum/summary.json`;
+see the lab matrix for per-app figures. This measures the Anubis built-in process,
+not Docker service or host-wide use.
+
 Latest code addition: nested JSON navigation extraction from a five-key allowlist,
 with same-origin/queryless requirements and 12-level/100-link limits. Rejected
 endpoint-like fields and exhausted limits are visible as coverage issues. Synthetic
