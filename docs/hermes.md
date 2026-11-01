@@ -19,7 +19,7 @@ runs record `a3cee04d134196542055f85264e3568ac80f2e79ff31996453402c8a2e9f6ca7`.
 Matrix lists updated scan IDs, tool hashes, requests and gaps. Juice Shop Semgrep
 and DVWA DOM parser gaps remain. No non-loopback target/provider was contacted.
 `make check`, build, benchmark 67/67 and Python compilation passed; checkpoint is
-pending commit.
+`f5903f0`.
 
 ## Follow-up — offline Dalfox compatibility probe (2026-11-01)
 

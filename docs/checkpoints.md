@@ -16,7 +16,7 @@ Nuclei template provenance. Added a helper for the bundled Git HEAD template SHA
 and made the harness reject missing template hashes; all seven replayed Nuclei runs
 now record `a3cee04d134196542055f85264e3568ac80f2e79ff31996453402c8a2e9f6ca7`.
 `make check`, build, benchmark 67/67 and `python3 -m py_compile` passed. No
-non-loopback target/provider was contacted.
+non-loopback target/provider was contacted. Code/docs checkpoint `f5903f0`.
 
 ## 2026-11-01 — keep Dalfox compatibility probes offline
 

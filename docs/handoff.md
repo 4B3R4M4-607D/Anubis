@@ -26,10 +26,10 @@ by `scripts/train-tools-seven.py`, summary
 `anubis-data/training/20261101T231854-tools-seven/summary.json`. The profile is
 1 thread/1 rps/90 requests per app with tool updates disabled; all seven results
 were partial and below cap. Cookie leak checks passed. VulnNodeApp repeated a known
-verified SQLi; this is not an external assessment. Current uncommitted changes add
+verified SQLi; this is not an external assessment. Checkpoint `f5903f0` adds
 SHA-256 provenance for Nuclei's bundled fallback template; `make check`, build,
-benchmark and the seven-app replay pass. Review and checkpoint these changes before
-moving on.
+benchmark and the seven-app replay pass. The harness and report are committed;
+continue with the remaining unchecked API/OAST work after checking the working tree.
 
 SecLists guidance is already implemented and documented in
 [`architecture.md`](architecture.md#wordlist-and-payload-provenance): curated

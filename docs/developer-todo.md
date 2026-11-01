@@ -6,7 +6,8 @@ no-unsanitized 4.1.5) sudah masuk scan sebagai stage terpisah dan hanya menghasi
 DVWA parser gap tetap `partial`. `make check`, build, benchmark 67/67 lulus.
 DOM SAST `23d2e45`, triage `3d0100a`, toolchain probe fix `f6ee18e`. OAST
 provider/korelasi dan browser XSS masih terbuka. Dalfox doctor sekarang 10/10
-detected di data home default; lihat §6 untuk inventory tiap home.
+detected di data home default; integrated seven-lab tool replay + Nuclei fallback
+template provenance checkpoint `f5903f0`. Lihat §6 untuk inventory tiap home.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
