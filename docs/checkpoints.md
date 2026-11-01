@@ -1,5 +1,23 @@
 # Development checkpoints
 
+## 2026-11-01 — explicit Semgrep bundle coverage
+
+Semgrep's installed 1.183.0 help confirms a default 1,000,000-byte target limit.
+Anubis now applies that cap explicitly, excludes larger JS assets before invoking
+Semgrep, and emits a sanitized URL coverage issue instead of leaving the omission to
+tool stderr. Structured Semgrep parse errors now report type and mapped asset URL
+without copying raw error messages/source snippets. Tests cover the cap, args, path
+mapping and secret redaction. Scan `f963e0694c044b67a71ae5a6` on local Juice Shop
+reached Semgrep and reported the 1,242,633-byte `main.js`; 28 requests, partial,
+zero Semgrep findings. This improves coverage accounting but does not analyze the
+large bundle. `make build` and focused adapter/scan/CLI tests passed; full validation
+passed: `make check` (vet + race suite), followed by seven-app curriculum
+`20261101T193134-curriculum` (all 7 seeds reached, 688 requests, all partial).
+Curriculum scans are builtin-only and do not exercise Semgrep; the separate Juice
+Shop run is the adapter integration evidence. The 67-case benchmark also passed
+(TP/FP/FN/TN 15/0/0/38; reflection 5/0/0/4; coverage 2/0/0/3). These corpus
+metrics are not estimates for live applications.
+
 ## 2026-11-01 — SecLists flow clarification and tool-stage resume design
 
 Clarified the SecLists architecture as an operator-selected pipeline: validate the

@@ -564,8 +564,10 @@ DNS dialing currently use the built-in guarded transport rather than dnsx/httpx
 subprocesses. Nuclei uses its imported/updated HTTP templates, or a single bundled
 Git HEAD template when that corpus is missing. Semgrep uses bundled local rules;
 no LLM/API token is required. Semgrep allows up to ten seconds per rule/file and
-three minutes for the whole subprocess; Semgrep-reported skipped files or analysis
-errors remain coverage gaps. Browser execution is not implemented. Existing
+three minutes for the whole subprocess. The per-file target cap is 1,000,000 bytes;
+Anubis reports oversized JavaScript assets by sanitized URL, and parse/analysis
+errors are summarized without copying source snippets into diagnostics. These remain
+coverage gaps, not negative results. Browser execution is not implemented. Existing
 authenticated sessions are supported through the headers above.
 
 External HTTP scanners receive an ephemeral HTTP/HTTPS proxy that applies scope,

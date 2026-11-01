@@ -1543,3 +1543,21 @@ runtime. Resume tool stage harus fail-closed saat scope, policy, input, tool, ad
 template/list atau hasil berubah. Schema awal mengecualikan authenticated/session,
 POST dan workflow karena belum ada pembuktian konteks rahasia yang aman. Resume GET
 frontier yang ada tetap tidak berubah. `git diff --check` lulus; belum dibuat commit.
+
+## Follow-up — explicit Semgrep bundle coverage (2026-11-01)
+
+Semgrep 1.183.0 help reports a default 1,000,000-byte per-file target limit. The
+adapter now applies this cap explicitly, omits oversized JavaScript before invoking
+the tool, and returns a coverage issue containing only sanitized asset URLs.
+Semgrep parse/analysis errors are summarized by type and mapped input URL; raw
+messages and source snippets are not copied into the issue. Focused tests cover
+argument selection, exact size boundary, path mapping and query-secret redaction.
+
+A local Juice Shop run (`f963e0694c044b67a71ae5a6`) fetched 10 endpoints in 28
+requests and reported `/main.js` (1,242,633 bytes) as not analyzed. Scan remained
+partial with zero Semgrep findings. This closes silent omission, not the large-bundle
+analysis gap. `make check` (vet + race suite), build and 67/67 labelled benchmark
+passed; benchmark metrics remain limited to that corpus. Seven-app curriculum
+`20261101T193134-curriculum` reached all 7 seeds in 688 requests; all scans partial.
+The curriculum is builtin-only, while the separate Juice Shop run exercised Semgrep.
+No external target was scanned.

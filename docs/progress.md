@@ -1,5 +1,21 @@
 # Current progress
 
+## 2026-11-01 — report Semgrep's per-file coverage limit
+
+Semgrep help for managed version 1.183.0 confirmed the 1,000,000-byte default
+target limit. The adapter now applies this limit explicitly and reports oversized
+JavaScript assets by sanitized URL. Parse/analysis errors are summarized by type and
+mapped asset without persisting the tool's source snippets. Juice Shop scan
+`f963e0694c044b67a71ae5a6` (28 requests, 10 endpoints, partial) named its
+1,242,633-byte `main.js`; no Semgrep finding was reported. This makes the blind spot
+visible, but large-bundle analysis is still incomplete. Focused adapter/scan/CLI
+tests, `make build`, and full `make check` passed. Seven-app curriculum
+`20261101T193134-curriculum` reached all 7 seeds in 688 requests; all scans remain
+partial. This harness uses builtin-only scans, so Semgrep-specific coverage is the
+separate Juice Shop run above. The labelled benchmark passed 67/67 (verified
+TP/FP/FN/TN 15/0/0/38; reflection 5/0/0/4; coverage 2/0/0/3). These numbers apply
+only to the synthetic regression corpus.
+
 ## 2026-11-01 — SecLists architecture and stage-resume contract
 
 Clarified the SecLists flow in [architecture](architecture.md): explicit check/list

@@ -317,10 +317,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] Semgrep managed adapter diuji pada fixture JS positif/patched: source
   `location.hash -> innerHTML` menghasilkan satu potential, `DOMPurify.sanitize`
   tidak. Timeout rule dinaikkan dari default 5 ke 10 detik; regression argument
-  test lulus. Retest Juice Shop selesai tanpa timeout/analysis error; file bundle
-  >1 MiB tetap di-skip oleh Semgrep dan dicatat oleh stderr. Menaikkan cap manual
-  ke 2 MB membuat Semgrep mencoba bundle 1.24 MB (8.58 s), tetapi menghasilkan
-  parse/syntax error; jangan menaikkan cap sebelum penanganan bundle tervalidasi.
+  test lulus. Batas 1,000,000 byte kini eksplisit dan Anubis melaporkan file yang
+  dilewati dengan URL tersanitasi. Juice Shop `main.js` 1.24 MB memberi issue
+  coverage pada scan `f963e0694c044b67a71ae5a6`; tidak dinaikkan ke 2 MB karena
+  uji manual Semgrep 1.183.0 pada file itu hanya menghasilkan syntax error setelah
+  8.58 s. Large bundle SAST masih gap, bukan hasil negatif.
 - [x] Dalfox v3 menggunakan GET dan parameter dari URL eksplisit, melewati discovery
   agar tidak mencoba POST ke form hasil crawl. bWAPP low menghasilkan 4 Dalfox
   potential dengan 30 request tool dan 0 POST denial; run tetap partial karena
@@ -377,9 +378,11 @@ provider publik atau target eksternal yang dipanggil.
   `20261101T192111-curriculum`; measurements are Anubis process only, not Docker
   target containers or host-wide utilization. See the resource table in the lab
   matrix. Not a capacity guarantee.
-- [~] Semgrep fresh-home scan Juice Shop 24 request/8 endpoint berjalan 35.6 detik;
-  setelah timeout 10 detik tidak ada analysis error, tetapi bundle >1 MiB tidak
-  dianalisis. Ukuran/resource coverage lintas aplikasi belum diukur.
+- [~] Semgrep Juice Shop pada scan `f963e0694c044b67a71ae5a6` berjalan tanpa
+  error tool dan secara eksplisit melaporkan `main.js` 1.24 MB sebagai tidak
+  dianalisis. Corpus valid 67/67; tujuh-app builtin-only curriculum mencapai 7/7
+  seed (`20261101T193134-curriculum`). Ukuran/resource coverage Semgrep lintas
+  aplikasi belum diukur dan large-bundle SAST tetap gap.
 - [x] Tes isolasi cache, redacted frontier, origin/port fairness dan quota tool tetap
   lolos (`python3 scripts/test-checkpoint-resume.py`, suite race).
 - [x] Desain fingerprint stage-artifact untuk resume tool stage. Kontrak schema,
@@ -392,7 +395,9 @@ provider publik atau target eksternal yang dipanggil.
 
 ## 7. Sebelum menyerahkan kembali
 
-- [x] `make build check` hijau; benchmark berlabel 63/63.
+- [x] `make build check` hijau; benchmark sintetis berlabel 67/67.
+- [x] Ulangi curriculum tujuh service; semua seed tercapai dan scan partial.
+  Summary `20261101T193134-curriculum`.
 - [x] Ulangi lab yang terdampak (enam service + DVWA impossible) dan catat request
   budget serta leak check (harness memeriksa nilai cookie tidak muncul di output
   CLI maupun artefak).

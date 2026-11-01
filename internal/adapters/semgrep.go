@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -16,6 +17,11 @@ import (
 	"anubis/internal/runner"
 	"anubis/internal/toolchain"
 )
+
+// Semgrep's current default max-target-bytes is 1,000,000. Keep the limit
+// explicit and report omitted bundles as coverage, rather than relying on a
+// version-specific stderr warning.
+const semgrepMaxTargetBytes = 1_000_000
 
 func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scratch string, scrub ...func(string) string) ([]model.Finding, error) {
 	if len(js) == 0 {
@@ -34,14 +40,24 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 	if e = os.Mkdir(sourceDir, 0700); e != nil {
 		return nil, e
 	}
+	eligible, skipped := selectSemgrepInputs(js)
 	urls := map[string]string{}
-	for raw, body := range js {
+	eligibleURLs := make([]string, 0, len(eligible))
+	for raw := range eligible {
+		eligibleURLs = append(eligibleURLs, raw)
+	}
+	sort.Strings(eligibleURLs)
+	for _, raw := range eligibleURLs {
+		body := eligible[raw]
 		h := sha256.Sum256(body)
 		name := hex.EncodeToString(h[:]) + ".js"
 		if e = os.WriteFile(filepath.Join(sourceDir, name), body, 0600); e != nil {
 			return nil, e
 		}
 		urls[name] = raw
+	}
+	if len(eligible) == 0 {
+		return nil, fmt.Errorf("Semgrep coverage incomplete: all %d JavaScript assets exceed the %d-byte per-file limit", len(skipped), semgrepMaxTargetBytes)
 	}
 	rules := filepath.Join(dir, "rules.yaml")
 	if e = os.WriteFile(rules, []byte(jsRules), 0600); e != nil {
@@ -89,17 +105,88 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 		h := sha256.Sum256([]byte(f.CheckID + "|" + raw))
 		findings = append(findings, model.Finding{ID: hex.EncodeToString(h[:16]), Status: "potential", Severity: "medium", Title: "Static JavaScript data-flow candidate: " + f.CheckID, URL: redact.URL(raw), Tool: "semgrep/" + lock.Version, Evidence: fmt.Sprintf("%s (line %d). Source artifact SHA-256: %s. Static analysis only; runtime reachability and execution are unverified.", redact.Text(f.Extra.Message), f.Start.Line, strings.TrimSuffix(filepath.Base(f.Path), ".js")), PoC: "curl --globoff --max-time 20 -- " + redact.Shell(redact.URL(raw))})
 	}
+	issues := []string{}
 	if len(output.Errors) > 0 {
-		return findings, fmt.Errorf("Semgrep reported %d parse/analysis errors; static coverage is partial", len(output.Errors))
+		issues = append(issues, summarizeSemgrepErrors(output.Errors, urls, scrub))
+	}
+	if len(skipped) > 0 {
+		locations := make([]string, 0, len(skipped))
+		for _, raw := range skipped {
+			clean := redact.URL(raw)
+			if len(scrub) > 0 && scrub[0] != nil {
+				clean = scrub[0](clean)
+			}
+			locations = append(locations, clean)
+		}
+		if len(locations) > 3 {
+			locations = append(locations[:3], fmt.Sprintf("and %d more", len(locations)-3))
+		}
+		issues = append(issues, fmt.Sprintf("%d JavaScript assets exceed the %d-byte per-file limit and were not analyzed by Semgrep (%s)", len(skipped), semgrepMaxTargetBytes, strings.Join(locations, ", ")))
+	}
+	if len(issues) > 0 {
+		return findings, fmt.Errorf("%s", strings.Join(issues, "; "))
 	}
 	return findings, nil
+}
+
+func selectSemgrepInputs(js map[string][]byte) (map[string][]byte, []string) {
+	eligible := make(map[string][]byte, len(js))
+	skipped := []string{}
+	for raw, body := range js {
+		if len(body) > semgrepMaxTargetBytes {
+			skipped = append(skipped, raw)
+			continue
+		}
+		eligible[raw] = body
+	}
+	sort.Strings(skipped)
+	return eligible, skipped
+}
+
+func summarizeSemgrepErrors(rawErrors []json.RawMessage, urls map[string]string, scrub []func(string) string) string {
+	type semgrepError struct {
+		Type string `json:"type"`
+		Path string `json:"path"`
+	}
+	counts := map[string]int{}
+	for _, raw := range rawErrors {
+		var item semgrepError
+		if json.Unmarshal(raw, &item) != nil {
+			counts["unclassified analysis error"]++
+			continue
+		}
+		kind := strings.ToLower(strings.TrimSpace(item.Type))
+		if kind == "" {
+			kind = "unclassified analysis error"
+		}
+		location := "unknown input"
+		if rawURL, ok := urls[filepath.Base(item.Path)]; ok {
+			location = redact.URL(rawURL)
+			if len(scrub) > 0 && scrub[0] != nil {
+				location = scrub[0](location)
+			}
+		}
+		counts[kind+" at "+location]++
+	}
+	parts := make([]string, 0, len(counts))
+	for item, count := range counts {
+		if count > 1 {
+			item = fmt.Sprintf("%s (%d files)", item, count)
+		}
+		parts = append(parts, item)
+	}
+	sort.Strings(parts)
+	if len(parts) > 5 {
+		parts = append(parts[:5], fmt.Sprintf("and %d more error groups", len(parts)-5))
+	}
+	return fmt.Sprintf("Semgrep reported %d parse/analysis errors: %s; static coverage is partial", len(rawErrors), strings.Join(parts, ", "))
 }
 
 func semgrepArguments(rules, sourceDir string) []string {
 	// Semgrep's default five-second per-rule timeout can expire on ordinary
 	// minified application bundles. Keep the raised per-file rule limit bounded;
 	// the subprocess still has a three-minute overall deadline above.
-	return []string{"scan", "--oss-only", "--config", rules, "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", sourceDir}
+	return []string{"scan", "--oss-only", "--config", rules, "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", "--max-target-bytes", "1000000", sourceDir}
 }
 
 const jsRules = `rules:

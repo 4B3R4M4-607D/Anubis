@@ -23,6 +23,11 @@ Combined: 688 requests, 69.125 summed scanner seconds, 3.26 sampled CPU seconds,
 46.6 MiB maximum peak RSS, and 1.778 MB service data homes. Process-level read /
 write byte counters are retained in the JSON summary.
 
+Post-Semgrep-diagnostic regression curriculum: `20261101T193134-curriculum`.
+All seven seeds were reached (688 requests); all scans remain partial. This harness
+uses builtin-only scans, so it validates the normal seven-app crawl/verifier path,
+not Semgrep integration. Semgrep-specific local Juice Shop evidence is listed below.
+
 Nested JSON link extraction and OpenAPI catalog indexing are covered by synthetic
 engine fixtures. The seven-app curriculum did not expose a positive OpenAPI catalog
 or JSON hypermedia link; no app-level positive is claimed.
@@ -220,6 +225,7 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 | Synthetic loopback fixture `/.git/config` + Nuclei ID `git-config` | GET/tool | exposed Git config positive, then same fixture returns 404 as patched control | pinned snapshot `ed8b2937…`; one Nuclei request per run; positive emitted `Git Configuration - Detect` as potential, patched emitted no Nuclei finding; built-in detector independently verified positive only | positive/patched Nuclei routing and parser control passed; Nuclei verdict stays potential; not an app-level accuracy claim | `51e604facc3a6460551cfd3d`, `7d079ed13ab816e0cf8a7fa5` |
 | Synthetic loopback JavaScript source-to-sink + Semgrep | GET/JS | `location.hash -> innerHTML` positive, `DOMPurify.sanitize` patched control | One Semgrep potential on `/vuln.js`; none on `/safe.js`; 2 JS files scanned, zero analysis errors | positive/patched static-flow control passed; result remains potential pending runtime validation | `1628570711042cb5a95ec1ca` |
 | Juice Shop frontend bundle + managed Semgrep | GET/JS | managed SAST runtime, bounded parsing on bundled assets | 24 total requests, 8 endpoints, 6 JS files analyzed, 0 findings/errors after 10-second rule timeout; 1 bundle >1 MiB skipped by Semgrep | runtime passes; large-file coverage remains partial, not a negative security result | `23ae71c0cde140c172e77119` |
+| Juice Shop frontend bundle + explicit Semgrep file-size coverage | GET/JS | report unsupported large bundle precisely while scanning eligible assets | Scan `f963e0694c044b67a71ae5a6` used Semgrep 1.183.0, 28 requests/10 endpoints; `main.js` (1,242,633 bytes) was named in a sanitized coverage issue, eligible assets were analyzed, no Semgrep findings | size skip is visible and reproducible; this does not reduce the large-bundle analysis gap | `f963e0694c044b67a71ae5a6` |
 | bWAPP `/sqli_6.php` low | explicit POST form | SQLi present in SQL Injection (POST/Search) lesson | exact `--post-form` action authorized once; POST returned 200, built-in verifier confirmed error signature/control/repeat on `title`; PoC uses curl POST and redacts cookie | correct positive; 6 requests | `b1bf74a01ce097b84b1d32dc` |
 | bWAPP `/sqli_6.php` high | explicit POST form | patched control at high level | 8 requests; 0 verified/potential findings; POST route still returned 200 | correct negative for POST SQLi detector | `53cf71c6be8cd59f10a35e04` |
 | bWAPP SQLi + sqlmap | GET | deterministic tool corroboration, low level | managed sqlmap 1.10.11 reached 33-request tool allowance; gateway denied the next request and terminated the subprocess. No sqlmap finding before budget; built-in SQLi finding remained verified. | tool corroboration inconclusive, budget limit correctly enforced | `1e7df4dbba3705f003d5ae58` |
