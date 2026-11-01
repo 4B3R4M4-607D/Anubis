@@ -8,7 +8,7 @@ Only recognized JSON catalogs are indexed; writes and parameterized operations
 remain ineligible. Synthetic tests, full race suite/build and seven-app loopback
 sweep passed. No lab app exposed a catalog; see matrix and summary
 `anubis-data/training/20261101T235947-api-catalog-seven`. This leaves a positive
-app-level catalog lesson as a gap. Local checkpoint will be recorded after commit.
+app-level catalog lesson as a gap. Source checkpoint: `e525faa`.
 
 ## Prior checkpoint — 2026-11-01
 
