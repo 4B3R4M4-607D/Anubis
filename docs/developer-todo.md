@@ -325,8 +325,10 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   uji manual pada file itu tidak memberi verdict yang utuh. Semgrep 1.183.0 juga
   gagal parse fixture JavaScript `static {}` (termasuk `--experimental`); formatter
   membuat bundle parse sebagian saja. Error bertag kini dilaporkan sebagai
-  `PartialParsing` beserta jumlah skipped token ranges. Large bundle SAST masih gap,
-  bukan hasil negatif.
+  `PartialParsing` beserta jumlah skipped token ranges dan line/column yang
+  dipetakan ke aset asli (maksimum tiga lokasi ditampilkan). Espree 9.4.1 tersedia
+  di host ini dan menerima static block, tapi itu parser saja tanpa taint verifier;
+  belum dijadikan dependency Anubis. Large bundle SAST masih gap, bukan hasil negatif.
 - [x] Dalfox v3 menggunakan GET dan parameter dari URL eksplisit, melewati discovery
   agar tidak mencoba POST ke form hasil crawl. bWAPP low menghasilkan 4 Dalfox
   potential dengan 30 request tool dan 0 POST denial; run tetap partial karena

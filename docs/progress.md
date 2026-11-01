@@ -19,11 +19,13 @@ only to the synthetic regression corpus.
 Further diagnosis: Semgrep 1.183.0 emits error `type` as a tagged JSON array for
 `PartialParsing`; the adapter previously expected a string and lost that class.
 The parser now recognizes tagged errors, maps them to the original JS URL, and
-reports skipped token-range counts without retaining error text. A direct
-Semgrep-controlled fixture confirms this version rejects standard JavaScript
+reports skipped token-range counts and up to three source line/column ranges
+without retaining error text. A direct Semgrep-controlled fixture confirms this version rejects standard JavaScript
 `static {}` class blocks, even with `--experimental`. Formatting the Juice Shop
 bundle allowed most of it to parse but still produced partial parses. This remains
 an upstream parser-coverage limitation; no transformed source is fed to SAST.
+Espree 9.4.1 on this host accepts the static-block fixture, but parser support alone
+does not supply a taint rule engine, so it is not adopted as an Anubis dependency.
 
 ## 2026-11-01 — SecLists architecture and stage-resume contract
 

@@ -1579,3 +1579,8 @@ alter static-analysis semantics and line provenance. Large-bundle SAST remains a
 explicit gap; no external targets were touched. `make check`, `make build`, and
 `git diff --check` passed after the decoder change. Code checkpoint `2061e49` is
 committed locally; docs follow-up is pending commit.
+
+The diagnostic now includes up to three original source line/column ranges as well
+as the total skipped-token count. A host-local Espree 9.4.1 parser accepted the
+static-block control; this is not a taint verifier, so Anubis does not depend on it.
+Adapter tests and full race checks passed after adding the position mapping.

@@ -29,11 +29,11 @@ func TestSelectSemgrepInputsReportsOversizeAssets(t *testing.T) {
 }
 
 func TestSummarizeSemgrepErrorsMapsPathWithoutLeakingMessageOrQuery(t *testing.T) {
-	raw := json.RawMessage(`{"type":["PartialParsing",[{"start":{"line":12}},{"start":{"line":20}}]],"path":"/tmp/src/abc.js","message":"secret-token and full source snippet"}`)
+	raw := json.RawMessage(`{"type":["PartialParsing",[{"path":"/tmp/src/abc.js","start":{"line":12,"col":4},"end":{"line":12,"col":9}},{"path":"/tmp/src/abc.js","start":{"line":20,"col":1},"end":{"line":21,"col":2}}]],"path":"/tmp/src/abc.js","message":"secret-token and full source snippet"}`)
 	got := summarizeSemgrepErrors([]json.RawMessage{raw}, map[string]string{
 		"abc.js": "https://app.example/main.js?token=secret-token",
 	}, nil)
-	if !strings.Contains(got, "partial parsing at https://app.example/main.js") || !strings.Contains(got, "2 skipped token ranges") || !strings.Contains(got, "coverage is partial") {
+	if !strings.Contains(got, "partial parsing at https://app.example/main.js") || !strings.Contains(got, "2 skipped token ranges: 12:4-12:9, 20:1-21:2") || !strings.Contains(got, "coverage is partial") {
 		t.Fatalf("expected useful sanitized diagnostic, got %q", got)
 	}
 	if strings.Contains(got, "secret-token") || strings.Contains(got, "full source snippet") {

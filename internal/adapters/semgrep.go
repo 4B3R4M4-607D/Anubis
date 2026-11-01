@@ -173,8 +173,12 @@ func summarizeSemgrepErrors(rawErrors []json.RawMessage, urls map[string]string,
 			}
 		}
 		description := kind + " at " + location
-		if skippedRanges > 0 {
-			description += fmt.Sprintf(" (%d skipped token ranges)", skippedRanges)
+		if len(skippedRanges) > 0 {
+			shown := skippedRanges
+			if len(shown) > 3 {
+				shown = append(append([]string(nil), shown[:3]...), fmt.Sprintf("+%d more", len(shown)-3))
+			}
+			description += fmt.Sprintf(" (%d skipped token ranges: %s)", len(skippedRanges), strings.Join(shown, ", "))
 		}
 		counts[description]++
 	}
@@ -192,23 +196,43 @@ func summarizeSemgrepErrors(rawErrors []json.RawMessage, urls map[string]string,
 	return fmt.Sprintf("Semgrep reported %d parse/analysis errors: %s; static coverage is partial", len(rawErrors), strings.Join(parts, ", "))
 }
 
-func semgrepErrorKind(raw json.RawMessage) (string, int) {
+func semgrepErrorKind(raw json.RawMessage) (string, []string) {
 	var label string
 	if json.Unmarshal(raw, &label) == nil {
-		return label, 0
+		return label, nil
 	}
 	var tagged []json.RawMessage
 	if json.Unmarshal(raw, &tagged) != nil || len(tagged) == 0 || json.Unmarshal(tagged[0], &label) != nil {
-		return "unclassified analysis error", 0
+		return "unclassified analysis error", nil
 	}
 	if label != "PartialParsing" || len(tagged) < 2 {
-		return label, 0
+		return label, nil
 	}
-	var skipped []json.RawMessage
+	var skipped []struct {
+		Start struct {
+			Line int `json:"line"`
+			Col  int `json:"col"`
+		} `json:"start"`
+		End struct {
+			Line int `json:"line"`
+			Col  int `json:"col"`
+		} `json:"end"`
+	}
 	if json.Unmarshal(tagged[1], &skipped) != nil {
-		return label, 0
+		return label, nil
 	}
-	return label, len(skipped)
+	ranges := make([]string, 0, len(skipped))
+	for _, item := range skipped {
+		if item.Start.Line <= 0 {
+			continue
+		}
+		if item.End.Line <= 0 {
+			ranges = append(ranges, fmt.Sprintf("%d:%d", item.Start.Line, item.Start.Col))
+			continue
+		}
+		ranges = append(ranges, fmt.Sprintf("%d:%d-%d:%d", item.Start.Line, item.Start.Col, item.End.Line, item.End.Col))
+	}
+	return label, ranges
 }
 
 func semgrepArguments(rules, sourceDir string) []string {

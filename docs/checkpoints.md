@@ -20,12 +20,15 @@ metrics are not estimates for live applications.
 Source checkpoint: `e8284e8` (local commit; not pushed).
 
 Follow-up diagnosis found Semgrep 1.183.0 uses a tagged array for `PartialParsing`;
-the adapter now recognizes it and emits the error class, mapped URL, and skipped
-token-range count without the raw message. Unit tests use Semgrep's actual tagged
+the adapter now recognizes it and emits the error class, mapped URL, skipped
+token-range count and up to three source line/column ranges without the raw message.
+Unit tests use Semgrep's actual tagged
 shape and a secret-bearing message. A direct local fixture shows this Semgrep build
 cannot parse JS class static blocks (also with `--experimental`); Prettier on the
 Juice Shop bundle still leaves partial parse ranges. Do not claim large-bundle SAST
 coverage until an unmodified-source parser/verifier can handle these constructs.
+Espree 9.4.1 on this host accepts the static-block fixture, but parser support alone
+does not provide taint analysis and has not been added as a product dependency.
 Validation after the decoder fix: `make check` (vet + race suite), `make build`,
 and `git diff --check` passed. The seven-app curriculum remains the prior
 `20261101T193134-curriculum`; this error-decoding change does not alter requests.

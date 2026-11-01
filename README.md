@@ -566,8 +566,9 @@ Git HEAD template when that corpus is missing. Semgrep uses bundled local rules;
 no LLM/API token is required. Semgrep allows up to ten seconds per rule/file and
 three minutes for the whole subprocess. The per-file target cap is 1,000,000 bytes;
 Anubis reports oversized JavaScript assets by sanitized URL, and parse/analysis
-errors include the tool's error class and mapped asset URL (plus skipped-token
-count for partial parses) without copying source snippets into diagnostics. These remain
+errors include the tool's error class and mapped asset URL (plus up to three
+line/column ranges and skipped-token count for partial parses) without copying
+source snippets into diagnostics. These remain
 coverage gaps, not negative results. Browser execution is not implemented. Existing
 authenticated sessions are supported through the headers above.
 
