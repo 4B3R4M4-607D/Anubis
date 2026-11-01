@@ -1577,4 +1577,5 @@ Prettier on Juice Shop `main.js` produces parseable structure but the same scan 
 has partial parse ranges. No source rewriting has been introduced because that could
 alter static-analysis semantics and line provenance. Large-bundle SAST remains an
 explicit gap; no external targets were touched. `make check`, `make build`, and
-`git diff --check` passed after the decoder change.
+`git diff --check` passed after the decoder change. Code checkpoint `2061e49` is
+committed locally; docs follow-up is pending commit.

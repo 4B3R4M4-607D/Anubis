@@ -29,6 +29,7 @@ coverage until an unmodified-source parser/verifier can handle these constructs.
 Validation after the decoder fix: `make check` (vet + race suite), `make build`,
 and `git diff --check` passed. The seven-app curriculum remains the prior
 `20261101T193134-curriculum`; this error-decoding change does not alter requests.
+Source checkpoint: `2061e49` (local commit; not pushed).
 
 ## 2026-11-01 — SecLists flow clarification and tool-stage resume design
 
