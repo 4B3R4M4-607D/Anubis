@@ -14,7 +14,8 @@ Validation: unit tests cover default phase shares, custom cap, clamp and active
 subprocess cancellation through the gateway. `make check` (vet + race suite) and
 `make build` pass. Seven-app curriculum `20261101T202044-curriculum`: 7/7 seeds,
 688 requests, all statuses partial. Benchmark 67/67 (verified 15/0/0/38; reflection
-5/0/0/4; coverage 2/0/0/3). No external target. Commit to be recorded after commit.
+5/0/0/4; coverage 2/0/0/3). No external target. Source commit `287465a` (local,
+not pushed).
 
 ## 2026-11-01 — per-scan managed tool dependencies
 

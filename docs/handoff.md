@@ -1,6 +1,6 @@
 # Developer handoff
 
-Latest scanner change: `--tool-max-requests N` sets the absolute external-tool cap;
+Latest scanner commit `287465a`: `--tool-max-requests N` sets the absolute external-tool cap;
 zero retains the one-third default. The gateway enforces it, clamps it under the
 global budget/verifier reserve, shares it across phases, and stores effective
 `tool_request_limit`. Unit/gateway cancellation tests pass, as do `make check`, build,
