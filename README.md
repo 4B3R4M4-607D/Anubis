@@ -434,6 +434,11 @@ does not invent bodies or path values. No lab service exposed a recognized catal
 in the current seven-app curriculum, so this feature currently has synthetic
 engine coverage only.
 
+For non-catalog JSON responses, Anubis follows only nested `href`, `url`, `uri`,
+`endpoint`, and `link` fields that resolve to same-origin queryless HTTP(S) routes.
+Traversal is capped at 12 levels and 100 unique links per response. Filtered values
+and limit hits are reported as coverage gaps; arbitrary JSON strings are ignored.
+
 Anubis supports assessment with or without authentication. Supply an existing
 session with repeatable `-H` / `--header`, with flags before targets:
 

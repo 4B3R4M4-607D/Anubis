@@ -1,10 +1,10 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `3c54ee8` menambahkan index
-katalog OpenAPI dengan batas same-origin dan GET-only. Synthetic tests, `make
-check`, build, benchmark 67/67, dan tujuh-lab curriculum lulus; summary
-`20261101T190954-curriculum`. Tidak ada aplikasi lab yang menyajikan katalog
-OpenAPI yang dikenali, jadi validasi app-level masih TODO.
+Terakhir diperbarui: 2026-11-01. Checkpoint terbaru akan dicatat setelah nested
+JSON link discovery di-commit. OpenAPI dan nested JSON link positif lulus fixture
+synthetic; tujuh app tidak menyajikan catalog/hypermedia positif. `make check`,
+build, benchmark 67/67 dan tujuh lab lulus; summary
+`20261101T191755-curriculum` (semua scan partial).
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -296,6 +296,10 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   masuk crawler; metode lain dan path berparameter menjadi ineligible surfaces.
   Synthetic positive/negative engine tests lulus; tujuh lab tidak menyediakan
   dokumen katalog yang dikenali, jadi app-level positive masih terbuka.
+- [x] Ekstrak nested JSON `href/url/uri/endpoint/link` sebagai navigasi saja;
+  query-bearing, cross-origin, protocol-relative, arbitrary text dan action path
+  difilter. Cap 12 level/100 unique; coverage issue mencatat filter/limit. Synthetic
+  engine control positif/negatif lulus; app-level positive masih terbuka.
 - [ ] Lanjutkan API lessons hanya dengan request reversible dan session fixture;
   jangan mengirim method/body yang belum memiliki kontrol lab jelas.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:

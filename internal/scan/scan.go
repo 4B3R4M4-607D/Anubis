@@ -472,6 +472,18 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 						e.surface(operation.Method, operation.URL, "openapi", nil, reason, false)
 					}
 				}
+				if !recognized && o.p.depth < e.options.MaxDepth {
+					links, filtered, limited := discoverJSONLinks(o.p.url, o.r.Body)
+					if limited {
+						e.issue("coverage", o.p.url, "JSON API link depth or candidate limit reached")
+					}
+					if filtered > 0 {
+						e.issue("coverage", o.p.url, fmt.Sprintf("%d JSON URL fields were filtered by origin, query or route policy", filtered))
+					}
+					for _, link := range links {
+						push(link.URL, link.Kind, o.p.depth+1)
+					}
+				}
 			}
 			if e.options.Sitemap && (strings.Contains(ct, "xml") || strings.HasSuffix(strings.SplitN(o.p.url, "?", 2)[0], ".xml")) && o.p.depth < e.options.MaxDepth {
 				locations, index, err := sitemapLocations(o.r.Body)

@@ -1,5 +1,21 @@
 # Current progress
 
+## 2026-11-01 — bounded nested JSON API link discovery
+
+Crawler now extracts navigation candidates from nested JSON fields named `href`,
+`url`, `uri`, `endpoint`, or `link`. Candidates must be same-origin HTTP(S), have
+no query or fragment, and pass the usual route/scope policy; arbitrary strings and
+non-leading relative values are ignored. Traversal is capped at 12 levels and 100
+unique links. Filtered endpoint-like values and limit hits become coverage issues
+instead of silent omissions. A local HTTP engine fixture proves it follows the
+valid GET link and skips tokenized, cross-origin, protocol-relative, arbitrary-text,
+and action-like routes.
+
+The seven labs returned no recognized OpenAPI catalog or positive hypermedia-link
+shape in this curriculum, so the positive remains synthetic only. The seven-app
+curriculum passed at `20261101T191755-curriculum`; `make check`, build, and benchmark
+67/67 passed. All scans remain partial; no external target ran.
+
 ## 2026-11-01 — bounded OpenAPI catalog indexing
 
 The crawler now recognizes OpenAPI 3 and Swagger 2 JSON catalogs. It indexes a

@@ -1,5 +1,9 @@
 # Lab coverage matrix (2026-11-01)
 
+Nested JSON link extraction and OpenAPI catalog indexing are covered by synthetic
+engine fixtures. The seven-app curriculum did not expose a positive OpenAPI catalog
+or JSON hypermedia link; no app-level positive is claimed.
+
 OpenAPI catalog index is covered by synthetic engine fixtures only. The seven
 local apps did not return a recognized OpenAPI/Swagger JSON document during the
 fixed curriculum. Therefore no app-level API catalog discovery claim is made.

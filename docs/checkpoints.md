@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## 2026-11-01 — bounded nested JSON API links
+
+Added deterministic nested JSON link extraction for a small key allowlist. Only
+same-origin, queryless HTTP(S) candidates pass; arbitrary strings, external URLs,
+protocol-relative URLs, tokenized query links, and action-like paths are rejected.
+The crawler still applies scope, safe-route, RPS, concurrency, and request/page
+budgets. Limits: 12 JSON levels and 100 unique links per response. Filter counts
+and limit hits become coverage issues. Engine tests cover a positive nested link,
+negative candidate classes, provenance and the candidate cap.
+
+No seven-app fixture exposed a positive JSON hypermedia field in the fixed
+curriculum. `make check`, build, benchmark 67/67, and seven-app curriculum passed
+(`20261101T191755-curriculum`; all partial). No external target. Source checkpoint
+pending.
+
 ## 2026-11-01 — bounded OpenAPI catalog indexing
 
 Added passive indexing for recognized OpenAPI 3 and Swagger 2 JSON. Deterministic

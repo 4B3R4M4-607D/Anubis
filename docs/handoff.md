@@ -1,5 +1,13 @@
 # Developer handoff
 
+Latest code addition: nested JSON navigation extraction from a five-key allowlist,
+with same-origin/queryless requirements and 12-level/100-link limits. Rejected
+endpoint-like fields and exhausted limits are visible as coverage issues. Synthetic
+engine positive/negative controls pass; no current lab supplied a positive
+hypermedia body. Validation: `make check`, build, benchmark 67/67 and seven-app
+curriculum `20261101T191755-curriculum` (all partial). No external target. Source
+checkpoint pending.
+
 Latest code addition: bounded OpenAPI 3/Swagger 2 catalog indexing. It follows
 only same-origin, in-scope concrete GET paths without path variables; other
 methods/parameterized paths are inventoried, and no request body is inferred.

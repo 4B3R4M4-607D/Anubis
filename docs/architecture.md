@@ -293,6 +293,14 @@ cross-origin server rejection, and catalog limits. None of the current seven lab
 apps exposed a recognized OpenAPI document in the fixed curriculum, so app-level
 catalog behavior remains unobserved.
 
+Other JSON responses may contribute links only from nested `href`, `url`, `uri`,
+`endpoint`, and `link` string fields. Candidates must be HTTP(S), same-origin,
+queryless and pass the normal safe-route and scope checks. Anubis caps traversal at
+12 JSON levels and 100 unique links per response; ignored endpoint-like values and
+limit hits produce coverage issues. Arbitrary strings and query-bearing links are
+not followed, avoiding speculative route construction and tokenized URLs. JSON
+link extraction is navigation evidence only, not an API vulnerability verdict.
+
 Semgrep runs bundled local JavaScript data-flow rules on collected assets, without
 fetching rules or using AI. Each rule/file has a ten-second timeout and the complete
 process has a three-minute deadline. Tool-reported timeouts, parse errors and

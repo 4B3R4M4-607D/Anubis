@@ -1,5 +1,17 @@
 # Hermes development log
 
+## Follow-up — nested JSON navigation extraction (2026-11-01)
+
+Added bounded link extraction for nested JSON allowlist keys (`href`, `url`, `uri`,
+`endpoint`, `link`). Only same-origin queryless HTTP(S) candidates go through the
+normal crawler. Arbitrary fields, cross-origin/protocol-relative links, query
+values, and action-like routes are rejected. It caps at 12 levels/100 unique links
+and emits coverage issues for filtered candidates or limit hits. Synthetic fixture
+proves positive GET follow and the negative boundaries. No seven-app lab response
+provided a positive hypermedia body. `make check`, build, benchmark 67/67 and
+seven-app curriculum passed (`20261101T191755-curriculum`; all partial). No
+external target ran.
+
 ## Follow-up — bounded OpenAPI catalog indexing (2026-11-01)
 
 Crawler recognizes OpenAPI 3 and Swagger 2 JSON and indexes at most 250 paths /
