@@ -21,6 +21,7 @@ independent of the zero-AI-token design.
 
 | Document | Purpose |
 | --- | --- |
+| [Quick start](docs/quickstart.md) | Fresh install, single/wildcard scans, optional WPScan, and Docker lab shutdown |
 | [Approved design](docs/anubis-plan.md) | Product decisions and intended V0 scope |
 | [Architecture](docs/architecture.md) | Code map, request boundaries, verdicts and persistence |
 | [Workflow and recovery guide](docs/provenance-workflow-resume.md) | Workflow JSON, evidence IDs, GET resume, cache and measured validation |
