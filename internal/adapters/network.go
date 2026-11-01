@@ -108,6 +108,9 @@ func (o NetworkOptions) Katana(ctx context.Context, seeds []string) ([]string, e
 }
 
 func (o NetworkOptions) Nuclei(ctx context.Context, targets, templateIDs []string) ([]model.Finding, error) {
+	if o.TemplateDir == "" {
+		return nil, fmt.Errorf("managed Nuclei template snapshot unavailable; run `anubis templates update` before scanning")
+	}
 	dir, err := os.MkdirTemp(o.Scratch, ".nuclei-input-")
 	if err != nil {
 		return nil, err
@@ -117,14 +120,7 @@ func (o NetworkOptions) Nuclei(ctx context.Context, targets, templateIDs []strin
 	if err = os.WriteFile(list, []byte(strings.Join(targets, "\n")), 0600); err != nil {
 		return nil, err
 	}
-	templates := filepath.Join(dir, "git-head.yaml")
-	if err = os.WriteFile(templates, []byte(gitHeadTemplate), 0600); err != nil {
-		return nil, err
-	}
-	if o.TemplateDir != "" {
-		templates = o.TemplateDir
-	}
-	r, version, err := o.execute(ctx, "nuclei", nucleiArguments(list, templates, o.Proxy, o.Threads, o.Rate, templateIDs))
+	r, version, err := o.execute(ctx, "nuclei", nucleiArguments(list, o.TemplateDir, o.Proxy, o.Threads, o.Rate, templateIDs))
 	if err != nil {
 		return nil, err
 	}
@@ -170,13 +166,6 @@ func parseNuclei(data, version string, p scope.Policy) ([]model.Finding, error) 
 type DalfoxTarget struct {
 	URL        string
 	Parameters []string
-}
-
-// NucleiFallbackTemplateSHA256 returns the digest for the bundled single-template
-// fallback used when the managed template snapshot is unavailable.
-func NucleiFallbackTemplateSHA256() string {
-	digest := sha256.Sum256([]byte(gitHeadTemplate))
-	return hex.EncodeToString(digest[:])
 }
 
 func (o NetworkOptions) Dalfox(ctx context.Context, targets []string) ([]model.Finding, error) {
@@ -315,21 +304,3 @@ func parseDalfox(data, version, target string, policy scope.Policy) ([]model.Fin
 	}
 	return result, s.Err()
 }
-
-const gitHeadTemplate = `id: anubis-git-head
-info:
-  name: Git HEAD exposure candidate
-  author: anubis
-  severity: medium
-http:
-  - method: GET
-    path:
-      - "{{RootURL}}/.git/HEAD"
-    matchers-condition: and
-    matchers:
-      - type: status
-        status: [200]
-      - type: regex
-        regex:
-          - '^ref: refs/heads/'
-`

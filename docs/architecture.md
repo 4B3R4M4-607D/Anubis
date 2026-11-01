@@ -84,6 +84,11 @@ actual request counts by tool without assigning each tool a quota.
 
 Nuclei uses only HTTP templates from Anubis's hash-locked managed snapshot,
 disables OAST and excludes the `dos`, `fuzz`, `bruteforce` and `intrusive` tags.
+It does not use target technology detection to filter templates: the default
+selects the whole managed HTTP snapshot, including generic/CVE templates in that
+corpus. Only an explicit `--nuclei-template-id` narrows selection. If the managed
+snapshot is missing, Anubis records a coverage issue and skips Nuclei; it does not
+fall back silently to a single template.
 An operator may narrow a run to at most ten exact, syntax-validated template IDs
 with `--nuclei-template-id`; paths and wildcards are not accepted. This allows a
 small deterministic lab check without spending request budget on the full set.
@@ -142,7 +147,8 @@ a stable tool-plan order.
 
 Current Anubis behavior uses the full managed HTTP template snapshot by default,
 with OAST disabled and `dos`, `fuzz`, `bruteforce`, and `intrusive` tags excluded;
-operator-supplied exact template IDs can narrow that run. This is broader in
+it does not apply technology-based filtering, and operator-supplied exact template
+IDs are the only narrowing mechanism. This is broader in
 template coverage than Thorn's reviewed implementation but less targeted: Thorn
 combines general vulnerability tags with tech-specific tag scans after httpx
 fingerprinting, while Anubis currently has no equivalent technology-to-tag
@@ -151,7 +157,8 @@ routes requests through its scoped budget gateway. So Anubis favors tighter
 containment and broader default HTTP corpus selection; Thorn's tech-aware mode
 spends requests more selectively and covers OAST/network templates that Anubis
 does not. A future `smart` Nuclei profile should add deterministic fingerprint
-signals and map them to reviewed tags, while retaining an explicit broad profile.
+signals and map them to reviewed tags only as an additional optional narrowed run;
+the full managed HTTP corpus remains the default.
 
 Dalfox can verify Anubis reflection candidates or scan an operator-supplied,
 scoped GET URL through `--dalfox-target` (up to ten). For v3, it skips discovery

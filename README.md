@@ -160,9 +160,10 @@ The integrated managed-tool replay is `python3 scripts/train-tools-seven.py`. It
 uses the loopback Docker apps only, one thread, 1 request/second and a 90-request
 cap per app, with tool/template updates disabled. Katana, Nuclei, Dalfox, Semgrep,
 and DOM SAST run through the normal scan plan; the summary records their actual
-stage/tool runs and cookie-redaction checks. In the managed-lab home Nuclei used
-Anubis's bundled Git HEAD fallback template; this replay does not represent broad
-Nuclei-template coverage. It may take several minutes, and partial
+stage/tool runs and cookie-redaction checks. Earlier managed-lab runs used a
+single bundled Git HEAD fallback and did not represent broad Nuclei-template
+coverage; current Anubis skips Nuclei when the managed snapshot is absent. Install
+the snapshot for broad Nuclei lab training. It may take several minutes, and partial
 results are expected under these bounds. See the latest run in the lab matrix.
 
 Curated SecLists wordlists are installed only when explicitly requested. LFI canary,
@@ -476,8 +477,11 @@ and external tools do not inherit this request-file-specific nonce policy.
 
 `--skip-katana` skips external crawling for targeted verification runs. Dalfox
 now receives built-in reflection candidates rather than every query URL. Nuclei
-uses the managed, hash-locked HTTP template snapshot; `--skip-nuclei` skips that
-template stage so its requests remain available to the other enabled stages.
+uses the full managed, hash-locked HTTP template snapshot; Anubis does not filter
+templates based on detected target technology. `--nuclei-template-id` is an
+operator-requested narrowing option only. Generic and CVE HTTP templates in the
+snapshot are included by default. `--skip-nuclei` skips that stage so its requests
+remain available to other enabled stages.
 External tools share the total request budget, while Anubis preserves room for
 built-in checks. The gateway blocks unsupported methods and out-of-scope requests,
 but a scan can still be partial when its scan-wide budget runs out.
@@ -497,8 +501,9 @@ arbitrary template paths or wildcards through this flag. For example, the pinned
   http://127.0.0.1:38101/
 ```
 
-This is a technology-detection control, not a vulnerability finding. Template
-matches remain `potential` and require operator reproduction.
+This intentionally narrowed run is only a template-selection example. Normal
+scans use the entire managed HTTP corpus unless `--nuclei-template-id` is supplied.
+Template matches remain `potential` and require operator reproduction.
 
 ### Optional WordPress assessment with WPScan
 
@@ -756,14 +761,17 @@ integrity is not a substitute for independent publisher-signature trust. Failed
 updates retain the previous active version. Each scan freezes only the selected
 tool versions and, when used, pins a content-addressed template snapshot.
 On a fresh data home, a normal scan installs only the tools required by its plan
-and updates the Nuclei template snapshot when Nuclei is enabled. This path was
-replayed on the current Linux host without sudo; it needs network access for the
+and updates the Nuclei template snapshot when Nuclei is enabled. If the snapshot
+is absent (for example, with `--no-update` on a fresh home), Nuclei is skipped
+with a coverage issue rather than silently running one fallback template. Run
+`anubis templates update` to prepare it. This path needs network access for the
 selected tool and template registries. See the recorded [first-run lab check](docs/lab-coverage-matrix.md#fresh-home-first-scan).
 
 Subfinder, Katana, Nuclei, Dalfox, Semgrep and DOM sink SAST adapters are present. HTTP probing and
 DNS dialing currently use the built-in guarded transport rather than dnsx/httpx
-subprocesses. Nuclei uses its imported/updated HTTP templates, or a single bundled
-Git HEAD template when that corpus is missing. Semgrep uses bundled local rules;
+subprocesses. Nuclei uses its full imported/updated HTTP template snapshot. If that
+snapshot is missing, Anubis records a coverage issue and skips Nuclei instead of
+silently substituting one template. Semgrep uses bundled local rules;
 no LLM/API token is required. Semgrep allows up to ten seconds per rule/file and
 three minutes for the whole subprocess. The per-file target cap is 4 MiB, bounded
 by the 16 MiB aggregate JavaScript budget. Anubis reports oversized JavaScript assets

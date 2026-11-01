@@ -424,11 +424,14 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		}
 	}
 	templateLock, templateDir := toolchain.TemplateLock{}, ""
+	templateSnapshotErr := error(nil)
 	if !*builtinOnly && !*skipNuclei {
-		var templateErr error
-		templateLock, templateDir, templateErr = m.TemplateSnapshot()
-		if templateErr != nil {
+		templateLock, templateDir, templateSnapshotErr = m.TemplateSnapshot()
+		if templateSnapshotErr != nil {
 			templateDir = ""
+			message := e.Scrub("managed Nuclei HTTP template snapshot unavailable; run `anubis templates update` or rerun without --no-update: " + templateSnapshotErr.Error())
+			fmt.Fprintln(errOut, "[templates] "+message)
+			issues = append(issues, model.Issue{Stage: "templates", Reason: message})
 		}
 	}
 	frozen, frozenVersions, freezeErr := m.FreezeSelected(filepath.Join(paths.Artifacts, e.ID(), "toolchain"), requiredTools)
@@ -621,6 +624,16 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 10"})
 		}
 		toolPlan := postCrawlToolPlan(len(targets), len(dalfoxCandidates), len(sqlmapTargets) > 0, *skipNuclei)
+		if templateDir == "" && !*skipNuclei {
+			filtered := toolPlan[:0]
+			for _, tool := range toolPlan {
+				if tool != "nuclei" {
+					filtered = append(filtered, tool)
+				}
+			}
+			toolPlan = filtered
+			toolRuns = append(toolRuns, makeToolRun("nuclei", "skipped", versions, "", 0, 0, 0, 0))
+		}
 		type concurrentToolResult struct {
 			name, status, templateHash string
 			findings                   []model.Finding
@@ -681,9 +694,6 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				templateHash := ""
 				if tool == "nuclei" {
 					templateHash = templateLock.SHA256
-					if templateDir == "" || templateHash == "" {
-						templateHash = adapters.NucleiFallbackTemplateSHA256()
-					}
 				}
 				results <- concurrentToolResult{name: tool, findings: findings, err: runErr, issues: issuesForTool, before: before, allowance: e.ToolRequestLimits()[tool], templateHash: templateHash, status: runStatus(runErr, ctx, issuesForTool...), duration: time.Since(started)}
 			}()

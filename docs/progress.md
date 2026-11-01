@@ -1,5 +1,25 @@
 # Current progress
 
+## 2026-11-02 — Nuclei broad selection and missing-snapshot fail-closed
+
+Confirmed Nuclei is **not** tech-filtered in Anubis. With no `--nuclei-template-id`,
+the adapter passes the whole managed template snapshot to Nuclei; CVE and generic
+HTTP checks are not excluded based on fingerprint. The explicit template-ID flag
+is the only narrowing path. The profile remains HTTP-only, disables OAST, and
+excludes `dos`, `fuzz`, `bruteforce`, and `intrusive` templates for scope/safety
+containment.
+
+Found and fixed a real false-coverage risk: when the managed snapshot was missing,
+the adapter silently substituted one bundled Git HEAD template. It now records a
+template coverage issue, skips Nuclei, and tells the operator to run
+`anubis templates update` (or enable updates). Added adapter tests for full-snapshot
+selection and missing-snapshot behavior. Focused tests and `make verify` passed,
+including race suite and all readiness gates. No external target was contacted.
+
+The supplied Instadeep command did not include `--nuclei-template-id`; its output
+shows a managed template digest and 55/55 Nuclei requests under the old per-tool
+quota. That is an incomplete broad-corpus run, not a technology-selected scan.
+
 ## 2026-11-02 — remove default external-tool quotas
 
 Removed fixed per-tool and per-phase request shares. Katana, Nuclei, Dalfox,

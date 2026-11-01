@@ -1,21 +1,12 @@
 package adapters
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
+	"context"
 	"strings"
 	"testing"
 
 	"anubis/internal/scope"
 )
-
-func TestNucleiFallbackTemplateDigest(t *testing.T) {
-	digest := sha256.Sum256([]byte(gitHeadTemplate))
-	want := hex.EncodeToString(digest[:])
-	if got := NucleiFallbackTemplateSHA256(); got != want || len(got) != 64 {
-		t.Fatalf("fallback template digest = %q, want SHA-256 %q", got, want)
-	}
-}
 
 func TestNucleiParseIsNotVerification(t *testing.T) {
 	p, _ := scope.New([]string{"https://lab.example"}, nil)
@@ -42,6 +33,21 @@ func TestNucleiArgumentsCanRestrictPinnedTemplateIDs(t *testing.T) {
 	}
 	if strings.Contains(joined, "-code") || strings.Contains(joined, "-headless") {
 		t.Fatalf("restricted HTTP scan enabled unsupported protocols: %s", joined)
+	}
+}
+
+func TestNucleiDefaultUsesWholeManagedSnapshot(t *testing.T) {
+	args := nucleiArguments("targets.txt", "snapshot", "http://127.0.0.1:1234", 2, 3, nil)
+	joined := strings.Join(args, " ")
+	if !strings.Contains(joined, "-t snapshot") || strings.Contains(joined, "-id") {
+		t.Fatalf("default Nuclei args should select the managed corpus without an ID filter: %s", joined)
+	}
+}
+
+func TestNucleiRefusesSingleTemplateFallbackWithoutSnapshot(t *testing.T) {
+	_, err := (NetworkOptions{}).Nuclei(context.Background(), []string{"https://lab.example/"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "managed Nuclei template snapshot unavailable") {
+		t.Fatalf("missing template snapshot was not reported clearly: %v", err)
 	}
 }
 

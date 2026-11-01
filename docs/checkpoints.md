@@ -1,5 +1,21 @@
 # Development checkpoints
 
+## 2026-11-02 — Nuclei always broad by default, fail closed without templates
+
+Documented and tested the actual selection contract: absent explicit
+`--nuclei-template-id`, Anubis passes the full managed HTTP template directory to
+Nuclei; target technology does not filter template IDs. HTTP CVE/generic templates
+are included from that snapshot. HTTP-only, disabled OAST, and exclusions for
+`dos`, `fuzz`, `bruteforce`, and `intrusive` remain intentional safety boundaries.
+The narrow template-ID selector remains opt-in.
+
+Removed a silent one-template Git HEAD fallback when no managed snapshot exists.
+Anubis now records a coverage issue and skips Nuclei, with instructions to update
+the snapshot. The supplied Instadeep output's template hash (`ed8b…`) is not the old
+fallback hash (`a3cee0…`), so it used the managed corpus, but Nuclei was stopped at
+its old 55-request quota. Focused adapter/CLI tests and `make verify` passed; no
+external targets were contacted.
+
 ## 2026-11-02 — shared external-tool request pool
 
 Removed the default one-third external-tool cap and all fixed sequential/parallel

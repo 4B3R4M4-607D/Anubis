@@ -43,8 +43,8 @@ reserve remain. Focused packages and `make verify` passed before handoff.
   [checkpoints](checkpoints.md).
 - [ ] Next: measure content discovery on the other six lab apps, including soft-404
   controls and request count; document both hits and misses in the coverage matrix.
-- [ ] Follow-up: implement tech fingerprint to Nuclei tag selection with a reviewed
-  mapping and a broad-scan override; preserve current bounded templates/gateway.
+- [ ] Optional future enhancement: add technology-aware Nuclei tags as an extra
+  narrowed pass; never replace the default full managed HTTP corpus with it.
 
 ### WPScan integration (2026-11-02)
 

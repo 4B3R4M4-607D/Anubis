@@ -1,5 +1,17 @@
 # Developer handoff
 
+## Nuclei coverage clarification — 2026-11-02
+
+Anubis does not tech-filter Nuclei. Without explicit `--nuclei-template-id`, it
+passes the whole managed HTTP template snapshot; generic/CVE HTTP templates are
+included. The Instadeep log's template hash is not the historical one-template
+fallback hash, confirming that run had the broad snapshot but was stopped at the
+old 55-request per-tool quota. Current code removes that quota. It still limits
+Nuclei to HTTP, disables OAST, and excludes `dos`, `fuzz`, `bruteforce`, and
+`intrusive` tags. If no managed snapshot exists, current code reports a coverage
+issue and skips Nuclei; run `anubis templates update`. Missing-snapshot behavior is
+tested. `make verify` passes after this change.
+
 ## Current budget correction — 2026-11-02
 
 Default per-tool and per-phase request quotas have been removed. External tools
