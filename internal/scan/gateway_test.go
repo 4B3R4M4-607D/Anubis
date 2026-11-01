@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -101,6 +102,92 @@ func TestGatewayPostRequiresUniqueAuthorizedDiscoveredFields(t *testing.T) {
 	e.registerPostFormSchemas([]discoveredForm{{URL: ambiguous, Method: http.MethodPost, Body: "q="}, {URL: ambiguous, Method: http.MethodPost, Body: "security_level=0"}})
 	if e.AllowToolPost(ambiguous, "application/x-www-form-urlencoded", "q=probe") {
 		t.Fatal("ambiguous same-action forms were allowed through gateway")
+	}
+}
+
+func TestGatewayRefreshesBoundTokenForEveryDalfoxRequest(t *testing.T) {
+	tokenReads := 0
+	usedTokens := []string{}
+	usedParameters := []string{}
+	toolRequests := 0
+	e, err := New(Options{
+		Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000,
+		MaxPages: 1, MaxRequests: 20,
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			toolRequests++
+			body := "ok"
+			if r.URL.Path == "/form" {
+				tokenReads++
+				body = `<form><input name="csrf" value="fresh-` + strconv.Itoa(tokenReads) + `"></form>`
+			} else if r.URL.Path == "/search" {
+				usedTokens = append(usedTokens, r.URL.Query().Get("csrf"))
+				usedParameters = append(usedParameters, r.URL.Query().Get("q"))
+				body = "<p>" + r.URL.Query().Get("q") + "</p>"
+			}
+			return &http.Response{StatusCode: http.StatusOK,
+				Header: http.Header{"Content-Type": []string{"text/html"}},
+				Body:   io.NopCloser(strings.NewReader(body))}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.SetToolPlan([]string{"dalfox"})
+	e.SetToolPhase("dalfox")
+	g := &Gateway{engine: e}
+	if err := g.RegisterTokenBinding("http://lab.example/search?q=baseline", "http://lab.example/form", "csrf", "q"); err != nil {
+		t.Fatal(err)
+	}
+	toolCtx, finish := g.ToolContext(context.Background())
+	defer finish()
+	for _, target := range []string{"http://lab.example/search?q=first", "http://lab.example/search?q=second"} {
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, httptest.NewRequest(http.MethodGet, target, nil).WithContext(toolCtx))
+		if w.Code != http.StatusOK {
+			t.Fatalf("gateway token-bound request status=%d body=%q", w.Code, w.Body.String())
+		}
+	}
+	if len(usedTokens) != 2 || usedTokens[0] != "fresh-1" || usedTokens[1] != "fresh-2" {
+		t.Fatalf("target requests did not each receive a fresh token: %v", usedTokens)
+	}
+	if strings.Join(usedParameters, ",") != "first,second" {
+		t.Fatalf("token injection changed the selected parameter: %v", usedParameters)
+	}
+	if tokenReads != 2 || toolRequests != 4 || e.ToolStats()["dalfox"] != 4 || e.StageStats()[stageTool] != 4 {
+		t.Fatalf("token preflights must consume tool/global budget: token=%d total=%d tool=%v stages=%v", tokenReads, toolRequests, e.ToolStats(), e.StageStats())
+	}
+	if scrubbed := e.Scrub("fresh-1 fresh-2"); strings.Contains(scrubbed, "fresh-") {
+		t.Fatalf("runtime CSRF values were not registered for redaction: %q", scrubbed)
+	}
+	denied := httptest.NewRecorder()
+	g.ServeHTTP(denied, httptest.NewRequest(http.MethodGet, "http://lab.example/search?other=value", nil).WithContext(toolCtx))
+	if denied.Code != http.StatusForbidden || toolCtx.Err() == nil || toolRequests != 4 {
+		t.Fatalf("token-bound route without its selected parameter was not denied/cancelled before upstream: status=%d cancelled=%v requests=%d", denied.Code, toolCtx.Err() != nil, toolRequests)
+	}
+}
+
+func TestGatewayTokenBindingRejectsInvalidRoutes(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 10,
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &Gateway{engine: e}
+	for _, tc := range []struct{ target, source, field, parameter string }{
+		{"http://outside.example/search?q=x", "http://outside.example/form", "csrf", "q"},
+		{"http://lab.example/search?q=x", "http://outside.example/form", "csrf", "q"},
+		{"http://lab.example/search", "http://lab.example/form", "csrf", "q"},
+		{"http://lab.example/search?q=x&q=y", "http://lab.example/form", "csrf", "q"},
+		{"http://lab.example/search?q=x", "http://lab.example/form", "csrf", "--proxy"},
+		{"http://user:pass@lab.example/search?q=x", "http://user:pass@lab.example/form", "csrf", "q"},
+		{"http://lab.example/search?q=x#fragment", "http://lab.example/form", "csrf", "q"},
+	} {
+		if err := g.RegisterTokenBinding(tc.target, tc.source, tc.field, tc.parameter); err == nil {
+			t.Fatalf("invalid token binding accepted: %+v", tc)
+		}
 	}
 }
 

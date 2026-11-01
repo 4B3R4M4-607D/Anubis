@@ -7,8 +7,11 @@ The `parameter_fuzzing` request mode now accepts the same fresh-token
 control, candidate and repeat gets a new token. Signature normalization replaces
 only the matching hidden input's value while preserving the rest of the response
 markup. A fixture for a single-quoted, self-closing DVWA input protects this path.
-Dalfox is not invoked in nonce mode; its current external request path cannot
-refresh that token. `verifier: none` is available for these measured signal studies.
+When a stable lead selects Dalfox, the gateway binds the exact route/parameter and
+refreshes that token before each matching tool request through Anubis's budgeted
+fetcher. A gateway test asserts distinct tokens reach successive target requests;
+failure to refresh cancels Dalfox. `verifier: none` remains available for measured
+signal studies.
 
 Run `python3 scripts/train-parameter-dvwa-xss.py` to replay the authenticated
 DVWA low/impossible pair. The manual control first confirms raw low reflection and
@@ -16,7 +19,14 @@ HTML-escaped impossible output. At 1 rps with one `<` candidate, low scan
 `cbe8099b572180dc930b4ea9` produced 1 stable response lead; impossible scan
 `92f6eeaf66dd3c6d095f8da2` refreshed its nonce for every request and produced 0.
 These are fuzzer false-positive controls, not verified XSS findings. Session values
-were absent from CLI/artifacts. Latest seven-app curriculum summary:
+were absent from CLI/artifacts. To train the gateway-to-Dalfox nonce path, run
+`python3 scripts/train-token-dalfox.py`: it uses a live DVWA `security.php` token
+source and observed a parameter lead plus Dalfox gateway traffic (scan
+`a30b972191405fb26bb3c0e7`, 9 tool requests, one potential Dalfox candidate). The
+DVWA low XSS route does not enforce that token, so the runtime test proves route
+binding, refresh/accounting and redaction; the gateway unit test proves token
+replacement.
+Latest seven-app curriculum summary:
 `anubis-data/training/20261101T150947-curriculum/summary.json`; all seeds reached,
 all scans partial. No external target was scanned.
 

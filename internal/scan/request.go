@@ -223,9 +223,6 @@ func validateRequest(s RequestSpec) error {
 	}
 	if s.ParameterFuzzing != nil {
 		p := s.ParameterFuzzing
-		if p.Verifier == "dalfox" && s.TokenSourceURL != "" {
-			return fmt.Errorf("Dalfox parameter fuzzing cannot refresh a per-request form token; use verifier none or builtin-sqli for tokenized routes")
-		}
 		filters := 0
 		for _, filter := range []string{p.CandidateContains, p.CandidateExact} {
 			if filter != "" {
@@ -707,7 +704,10 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 				}
 			}
 			if allowed, _ := e.policy.Allows(spec.URL); !alreadyQueued && allowed {
-				e.dalfoxCandidates = append(e.dalfoxCandidates, DalfoxCandidate{URL: spec.URL, Parameter: p.Parameter})
+				e.dalfoxCandidates = append(e.dalfoxCandidates, DalfoxCandidate{
+					URL: spec.URL, Parameter: p.Parameter,
+					TokenSourceURL: spec.TokenSourceURL, TokenField: spec.TokenField,
+				})
 			}
 		}
 		observationURL := *baseURL

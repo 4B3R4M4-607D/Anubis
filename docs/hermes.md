@@ -1,5 +1,37 @@
 # Hermes development log
 
+## Follow-up — per-request token binding for Dalfox (2026-11-01)
+
+Implemented ephemeral gateway token-route bindings for selected parameter-fuzz
+leads. CLI registers only the target origin/path, selected scalar parameter, token
+source URL and hidden field. Each matching Dalfox GET triggers a fresh token fetch
+through Anubis's scoped fetcher before the target request is sent. Both source and
+target consume the global request limit and active Dalfox allowance. A token parse,
+scope, or upstream failure cancels the active tool. Requests to the bound route that
+omit or duplicate the selected parameter are denied before upstream and cancel the
+tool. Token values enter the runtime redactor and are not persisted. The binding is
+per scan and kept only in memory.
+
+Gateway unit tests assert two different token values reach two successive target
+requests, the chosen parameter is preserved, both calls per request count toward
+global/tool budget, runtime tokens are redacted, and out-of-scope/userinfo/fragment/
+ambiguous parameter bindings are rejected. `scripts/train-token-dalfox.py` exercised
+the complete CLI → managed Dalfox → gateway flow on local DVWA: scan
+`a30b972191405fb26bb3c0e7` had 27 total requests, 9 Dalfox/tool requests (including
+Anubis-owned token preflights), one selected/tried/matched lead and one potential
+Dalfox candidate. Session and directly observed CSRF values were absent from CLI and
+artifacts. Accuracy limitation: this runtime lab uses the dynamic token exposed by
+`/security.php`, but the DVWA low XSS route does not enforce it; distinct replacement
+on each route request is proven by the gateway unit test, not by a CSRF-protected
+application integration.
+
+Validation: targeted scan/CLI/adapter tests, full `make check` including race suite,
+build, benchmark 67/67 and seven-app curriculum all passed. Latest curriculum
+`anubis-data/training/20261101T153450-curriculum/summary.json`; all seeds reached,
+all scans partial. No external target ran. Next: evaluate SecLists-specific XSS/SQLi
+corpora for reviewed, bounded candidate generation, then continue external scope
+readiness gates.
+
 ## Follow-up — VulnNodeApp authenticated POST XSS pair (2026-11-01)
 
 Added `scripts/train-vulnnode-xss-pair.py`. The harness logs into the local

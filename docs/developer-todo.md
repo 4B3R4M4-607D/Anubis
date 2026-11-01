@@ -151,8 +151,8 @@ make those checks part of Anubis.
   segar per request, meng-encode output, dan menghasilkan nol lead. Scan
   `cbe8099b572180dc930b4ea9` / `92f6eeaf66dd3c6d095f8da2`; harness
   `python3 scripts/train-parameter-dvwa-xss.py`. Ini mengukur fuzzer/reflection
-  signal, bukan automatic XSS verdict; Dalfox tidak mendukung token refresh dan
-  tidak dijalankan pada route ini. bWAPP high tetap bukan patched control.
+  signal, bukan automatic XSS verdict; verifier `none` sengaja dipakai untuk pair
+  ini. bWAPP high tetap bukan patched control.
 - [x] Tambah pasangan app-level authenticated POST XSS di VulnNodeApp: `/reflected-xss`
   menghasilkan satu potential reflection lead, sedangkan `/xss-exercise` sanitizer
   control menghasilkan nol; scan `a61c80965874f96314b31852` (46 request, 1 rps).
@@ -164,9 +164,20 @@ make those checks part of Anubis.
 - [x] Setelah perubahan, `make check` (vet + race suite), `make build`, benchmark
   67/67, dan tujuh app curriculum lulus seed-reach gate; summary
   `20261101T151951-curriculum`. Semua scan parsial dan bukan hasil clean.
-- [ ] Rancang token-aware Dalfox
-  yang tetap melewatkan tiap request melalui gateway sebelum mengaktifkannya di
-  route nonce-protected.
+- [x] Dalfox token-aware: kandidat dengan `token_source_url` mendaftarkan exact
+  same-origin route + selected parameter ke gateway. Tiap matching Dalfox GET
+  mengambil token baru lewat Anubis fetcher; preflight dan target menghabiskan tool
+  serta global budget. Gagal refresh atau request ke route terikat tanpa parameter
+  terpilih tepat sekali membatalkan subprocess sebelum request upstream. Gateway
+  tests memeriksa fresh value berbeda, parameter preservation, budget, redaction
+  dan validasi route. DVWA harness
+  `scripts/train-token-dalfox.py` menghasilkan stable lead dan Dalfox traffic
+  (`a30b972191405fb26bb3c0e7`, 9 tool requests, satu potential). Catatan batas:
+  endpoint XSS security=low dalam integration scan tidak mewajibkan token; properti
+  refresh di situ dibuktikan lewat gateway unit test, bukan klaim proteksi app.
+- [x] Setelah gateway token-aware: `make check`, build, benchmark 67/67 dan
+  curriculum tujuh app lulus seed-reach gate, summary
+  `20261101T153450-curriculum`. Semua scan parsial; hasil bukan klaim clean.
 - [ ] Evaluasi daftar SecLists khusus XSS/SQLi sebagai sumber kandidat saja;
   teruskan kandidat ke Dalfox/sqlmap atau verifier deterministik terkait, jangan
   anggap kecocokan payload sebagai finding.

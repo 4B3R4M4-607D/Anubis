@@ -397,12 +397,17 @@ func TestParameterFuzzingRequiresExplicitBoundedGETParameter(t *testing.T) {
 		{URL: "http://lab.example/search?q=one&q=two", Method: http.MethodGet, ParameterFuzzing: valid.ParameterFuzzing},
 		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateContains: "'", CandidateExact: "'", MaxCandidates: 1}},
 		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", MaxCandidates: 26}},
-		{URL: valid.URL, Method: http.MethodGet, TokenSourceURL: "http://lab.example/token", TokenField: "csrf", ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", Verifier: "dalfox", MaxCandidates: 1}},
 	}
 	for _, spec := range cases {
 		if err := validateRequest(spec); err == nil {
 			t.Fatalf("unsafe parameter fuzz spec accepted: %+v", spec.ParameterFuzzing)
 		}
+	}
+	tokenAwareDalfox := RequestSpec{URL: valid.URL, Method: http.MethodGet,
+		TokenSourceURL: "http://lab.example/token", TokenField: "csrf",
+		ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", Verifier: "dalfox", MaxCandidates: 1}}
+	if err := validateRequest(tokenAwareDalfox); err != nil {
+		t.Fatalf("valid token-aware Dalfox candidate rejected: %v", err)
 	}
 }
 

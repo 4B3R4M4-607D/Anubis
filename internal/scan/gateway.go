@@ -40,8 +40,94 @@ type Gateway struct {
 	issues      []model.Issue
 	connections map[net.Conn]bool
 	activeTool  *activeToolContext
+	tokenMu     sync.RWMutex
+	tokenRoutes map[string]*tokenRouteBinding
 	ctx         context.Context
 	cancel      context.CancelFunc
+}
+
+type tokenRouteBinding struct {
+	sourceURL  string
+	field      string
+	parameters map[string]bool
+}
+
+// RegisterTokenBinding lets the gateway refresh a per-request form token for
+// narrowly selected GET routes used by an external verifier. The token fetch is
+// performed by Anubis's scoped fetcher and consumes the same tool/request budget.
+func (g *Gateway) RegisterTokenBinding(targetURL, sourceURL, field, parameter string) error {
+	if g == nil || g.engine == nil || !parameterFuzzNamePattern.MatchString(parameter) {
+		return fmt.Errorf("invalid token route binding")
+	}
+	spec := RequestSpec{URL: targetURL, Method: http.MethodGet, TokenSourceURL: sourceURL, TokenField: field}
+	if err := validateRequest(spec); err != nil {
+		return fmt.Errorf("invalid token route binding: %w", err)
+	}
+	if ok, reason := g.engine.policy.Allows(targetURL); !ok {
+		return fmt.Errorf("token route target outside scope: %s", reason)
+	}
+	if ok, reason := g.engine.policy.Allows(sourceURL); !ok {
+		return fmt.Errorf("token route source outside scope: %s", reason)
+	}
+	u, _ := url.Parse(targetURL)
+	source, _ := url.Parse(sourceURL)
+	if u.User != nil || source.User != nil || u.Fragment != "" || source.Fragment != "" {
+		return fmt.Errorf("token route target/source cannot contain userinfo or fragments")
+	}
+	values, err := url.ParseQuery(u.RawQuery)
+	if err != nil || len(values[parameter]) != 1 {
+		return fmt.Errorf("token route target must contain one scalar selected parameter")
+	}
+	key := tokenRouteKey(u)
+	g.tokenMu.Lock()
+	defer g.tokenMu.Unlock()
+	if g.tokenRoutes == nil {
+		g.tokenRoutes = map[string]*tokenRouteBinding{}
+	}
+	binding := g.tokenRoutes[key]
+	if binding != nil && (binding.sourceURL != sourceURL || binding.field != field) {
+		return fmt.Errorf("conflicting token route binding")
+	}
+	if binding == nil {
+		binding = &tokenRouteBinding{sourceURL: sourceURL, field: field, parameters: map[string]bool{}}
+		g.tokenRoutes[key] = binding
+	}
+	binding.parameters[parameter] = true
+	return nil
+}
+
+func tokenRouteKey(u *url.URL) string {
+	path := u.EscapedPath()
+	if path == "" {
+		path = "/"
+	}
+	return origin(u.String()) + path
+}
+
+func (g *Gateway) tokenBinding(raw string) (tokenRouteBinding, bool, bool) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return tokenRouteBinding{}, false, false
+	}
+	g.tokenMu.RLock()
+	binding := g.tokenRoutes[tokenRouteKey(u)]
+	if binding == nil {
+		g.tokenMu.RUnlock()
+		return tokenRouteBinding{}, false, false
+	}
+	values, err := url.ParseQuery(u.RawQuery)
+	matched := false
+	if err == nil {
+		for name := range binding.parameters {
+			if len(values[name]) == 1 {
+				matched = true
+				break
+			}
+		}
+	}
+	copyBinding := tokenRouteBinding{sourceURL: binding.sourceURL, field: binding.field}
+	g.tokenMu.RUnlock()
+	return copyBinding, true, matched
 }
 
 type activeToolContext struct {
@@ -181,10 +267,31 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			headers.Set(name, value)
 		}
 	}
-	res, err := g.engine.http.request(r.Context(), RequestSpec{URL: raw, Method: r.Method, Headers: headers, Body: string(body)}, stageTool)
+	spec := RequestSpec{URL: raw, Method: r.Method, Headers: headers, Body: string(body)}
+	boundToken := false
+	if r.Method == http.MethodGet {
+		if binding, boundRoute, validParameter := g.tokenBinding(raw); boundRoute {
+			if !validParameter {
+				g.cancelActiveTool()
+				g.issue(raw, "token-bound Dalfox route request omitted or duplicated its selected parameter")
+				http.Error(w, "Anubis gateway: token-bound route requires its selected parameter once", http.StatusForbidden)
+				return
+			}
+			spec.TokenSourceURL = binding.sourceURL
+			spec.TokenField = binding.field
+			boundToken = true
+		}
+	}
+	res, err := g.engine.http.request(r.Context(), spec, stageTool)
 	if err != nil {
 		if errors.Is(err, errReservedBudget) || errors.Is(err, errBudgetExhausted) {
 			g.cancelActiveTool()
+		}
+		if boundToken {
+			g.cancelActiveTool()
+			g.issue(raw, "per-request token refresh failed; Dalfox stopped")
+			http.Error(w, "Anubis gateway: per-request token refresh failed", http.StatusBadGateway)
+			return
 		}
 		g.issue(raw, err.Error())
 		http.Error(w, "Anubis gateway: request denied or upstream failure", 502)

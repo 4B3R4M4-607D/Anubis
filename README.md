@@ -310,8 +310,13 @@ Token-protected GET forms can combine parameter fuzzing with the request-level
 `token_source_url` and `token_field`: Anubis obtains a fresh token before each
 baseline/control/candidate request and normalizes that hidden token field when it
 compares HTML responses. Set `verifier` to `none` for a lead-only lesson or use the
-default/built-in SQLi verifier. Dalfox currently cannot refresh a per-request form
-token, so this combination is rejected instead of running with a stale token.
+default/built-in SQLi verifier. Dalfox is also supported: Anubis registers the exact
+target route and selected parameter with its gateway, which refreshes the token
+through Anubis's scoped fetcher before each matching Dalfox request. Token-source
+fetches consume the same global and Dalfox tool budgets. A refresh failure stops
+the active Dalfox process. Requests to the bound route without the selected
+parameter exactly once are denied before upstream. Credentials and token values
+remain runtime-only.
 
 To send stable HTML response leads to managed Dalfox instead of the built-in SQLi
 check, set `"verifier":"dalfox"` in `parameter_fuzzing`. Anubis restricts this
@@ -321,6 +326,11 @@ disabled. The authenticated local bWAPP positive plus constant and HTML-escaped
 patched HTML fixtures are covered by the engine test and
 `python3 scripts/train-parameter-dalfox.py`; the harness checks
 the cookie is absent from CLI output and scan artifacts.
+The token-bound route is covered by `python3 scripts/train-token-dalfox.py` and
+gateway regression tests. The real DVWA integration uses a live `security.php`
+token source with the low-level XSS endpoint (which does not enforce that token);
+the test proves request routing, refresh, budgeting and redaction, while the unit
+test proves distinct fresh values reach each bound target request.
 The authenticated DVWA low/impossible fresh-token signal pair can be replayed with
 `python3 scripts/train-parameter-dvwa-xss.py`; it reports stable leads only and
 does not claim an XSS verdict.

@@ -79,10 +79,14 @@ Latest follow-up adds token refresh to parameter fuzzing. Replay the authenticat
 DVWA raw/escaped pair with `python3 scripts/train-parameter-dvwa-xss.py`: low scan
 `cbe8099b572180dc930b4ea9` produced one stable lead, impossible scan
 `92f6eeaf66dd3c6d095f8da2` produced none with a fresh token for each request. This
-is fuzzer signal calibration; neither scan asserts XSS. Dalfox is rejected with
-token refresh until the gateway can renew nonce on every tool request. Latest
-seven-app curriculum: `anubis-data/training/20261101T150947-curriculum/summary.json`;
-all seeds reached and all scans partial. See [Hermes](hermes.md) and the
+is fuzzer signal calibration; neither scan asserts XSS. Token-aware Dalfox is now
+supported through exact route bindings: `python3 scripts/train-token-dalfox.py`
+passed on loopback with scan `a30b972191405fb26bb3c0e7`, 9 tool requests and one
+potential candidate. Its lab limitation is documented: DVWA's low XSS route does
+not enforce the token; gateway unit tests prove fresh replacement at each bound
+request. Latest seven-app curriculum after this change:
+`anubis-data/training/20261101T153450-curriculum/summary.json`; all seeds reached,
+all scans partial. See [Hermes](hermes.md) and the
 [coverage matrix](lab-coverage-matrix.md).
 
 Read this first, then [progress](progress.md), the latest session log

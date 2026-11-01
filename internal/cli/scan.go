@@ -394,6 +394,12 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				seenDalfox[dalfoxKey(selected)] = true
 			}
 			for _, target := range e.DalfoxCandidates() {
+				if target.TokenSourceURL != "" {
+					if bindErr := gateway.RegisterTokenBinding(target.URL, target.TokenSourceURL, target.TokenField, target.Parameter); bindErr != nil {
+						issues = append(issues, model.Issue{Stage: "dalfox", URL: e.Scrub(redact.URL(target.URL)), Reason: e.Scrub(bindErr.Error())})
+						continue
+					}
+				}
 				selected := adapters.DalfoxTarget{URL: target.URL, Parameters: []string{target.Parameter}}
 				if !seenDalfox[dalfoxKey(selected)] {
 					dalfoxCandidates = append(dalfoxCandidates, selected)

@@ -1,5 +1,28 @@
 # Current progress
 
+## 2026-11-01 — per-request token binding for Dalfox
+
+Gateway now accepts an ephemeral binding for the exact same-origin target route,
+selected parameter, token source and token field. Before each matching Dalfox GET,
+Anubis fetches a fresh token through its own scoped fetcher and inserts it into the
+request. Token source and target requests both consume the global/tool budgets; a
+refresh failure stops the tool. Tests cover distinct tokens on successive requests,
+parameter preservation, scope/input rejection, accounting and redaction.
+
+Full loopback harness `scripts/train-token-dalfox.py` produced scan
+`a30b972191405fb26bb3c0e7`: 27 requests, 9 Dalfox/tool requests including token
+preflights, one parameter lead and one potential Dalfox candidate. Session and
+observed CSRF values did not appear in CLI output or artifacts. Important limit:
+DVWA's `/security.php` supplied a live dynamic token, but the XSS endpoint at
+security level `low` does not enforce it; a unit test proves replacement reaches
+each target request. This does not claim CSRF enforcement integration coverage.
+
+After this change, targeted tests, full `make check` (vet + race suite), `make build`,
+67-case benchmark and seven-app curriculum passed. Curriculum
+`20261101T153450-curriculum` reached all seven seeds; all scans remain partial. No
+external target was scanned. Next: evaluate reviewed SecLists XSS/SQLi candidate
+corpora and continue the explicit-scope operational gates.
+
 ## 2026-11-01 — authenticated POST XSS pair on VulnNodeApp
 
 Added `scripts/train-vulnnode-xss-pair.py`. The local fixture login then manually

@@ -1,5 +1,31 @@
 # Development checkpoints
 
+## Per-request token binding for Dalfox — 2026-11-01
+
+The CLI now registers ephemeral, exact same-origin route/selected-parameter token
+bindings for Dalfox candidates produced by token-aware parameter fuzzing. The
+gateway fetches a fresh token through Anubis's scoped fetcher before every matching
+GET. Both token preflight and tool target count against global and active Dalfox
+budgets; refresh errors cancel the tool. A request to that bound route without its
+selected parameter exactly once is rejected and cancels the tool before upstream.
+Values are runtime-only and redacted.
+
+Gateway tests prove distinct token replacement on successive requests, parameter
+preservation, budget accounting, redaction, and rejection of out-of-scope,
+userinfo/fragment, duplicate-scalar and invalid-parameter bindings. End-to-end local
+DVWA harness `scripts/train-token-dalfox.py` scan
+`a30b972191405fb26bb3c0e7`: 27 requests, 9 Dalfox/tool requests including token
+preflights, one parameter lead and one potential Dalfox candidate. The low XSS route
+does not enforce the fetched token; runtime integration proves CLI/gateway wiring,
+while fresh replacement on each request is proven by the gateway test. No external
+target ran.
+
+After this change: `make check` including race tests, build, benchmark 67/67 and
+seven-app curriculum passed. Summary
+`anubis-data/training/20261101T153450-curriculum/summary.json`; all seeds reached,
+all scans partial. Next TODO: evaluate reviewed, bounded SecLists XSS/SQLi candidate
+corpora. Do not advance to external assessment before scope and operational gates.
+
 ## Authenticated POST XSS pair and surface eligibility — 2026-11-01
 
 Added a VulnNodeApp positive/sanitizer POST pair using an operator fixture account.

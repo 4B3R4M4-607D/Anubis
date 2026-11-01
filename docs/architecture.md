@@ -178,9 +178,14 @@ Token-protected GET parameter fuzzing reuses the request-level
 `token_source_url`/`token_field` preflight for every request, including repeat
 confirmation. Response comparison normalizes only the selected hidden input's
 token attribute without reparsing/serializing the rest of the HTML; a regression
-test uses a single-quoted, self-closing DVWA-style input. Dalfox is rejected for
-this combination because its current proxy path cannot refresh the token per
-request. A lead-only `verifier: none` mode supports controlled paired lab studies.
+test uses a single-quoted, self-closing DVWA-style input. For stable leads, Anubis
+binds the exact same-origin route, selected parameter, token source and field with
+the gateway. It fetches and injects a fresh token before each matching Dalfox
+request. Token fetches use the Anubis fetcher and count against the global request
+and active tool budgets. A refresh failure stops Dalfox; requests to a bound route
+without the selected parameter exactly once are denied before upstream and stop the
+tool. A lead-only
+`verifier: none` mode remains available for controlled paired lab studies.
 
 Content discovery also requires an explicit request-file entry for a queryless GET
 directory, substring filter and candidate maximum. Two unique missing paths establish

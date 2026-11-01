@@ -72,12 +72,14 @@ type Engine struct {
 }
 
 type DalfoxCandidate struct {
-	URL       string
-	Parameter string
+	URL            string
+	Parameter      string
+	TokenSourceURL string
+	TokenField     string
 }
 
 // DalfoxCandidates returns scoped GET URL/parameter pairs nominated by explicit,
-// stable parameter-value fuzzing. They are transient tool inputs and not persisted.
+// stable parameter-value fuzzing. Token bindings are transient and not persisted.
 func (e *Engine) DalfoxCandidates() []DalfoxCandidate {
 	return append([]DalfoxCandidate(nil), e.dalfoxCandidates...)
 }
