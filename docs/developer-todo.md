@@ -15,8 +15,8 @@ Browser XSS (§5) tetap opsional dan belum dikerjakan. Sesi terbaru dicatat di
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
 
-Legenda: `[x]` selesai dan diverifikasi pada sesi 2026-11-01, `[~]` sebagian,
-`[ ]` belum.
+Legenda: `[x]` selesai dan diverifikasi (sesi 2026-11-01 dan 2026-11-02), `[~]`
+sebagian, `[ ]` belum.
 
 ## 1. Ambil alih dan pastikan baseline
 

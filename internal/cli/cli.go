@@ -209,6 +209,8 @@ Commands:
   tools         Install, update, import, inspect or roll back managed binaries
   templates     Update, import or inspect Nuclei template snapshots
   wordlists     List, install/update or verify pinned curated payload lists
+  oast serve    Run a bounded loopback callback collector (collection only)
+  oast correlate Map received callbacks to injected tokens (verdict only)
   oast listen   Collect callbacks from an explicit Interactsh provider
   scope check   Evaluate URL scope without making network requests
   scans list    List stored scans as JSON
