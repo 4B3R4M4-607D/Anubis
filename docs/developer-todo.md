@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terkini `952ce08`; token-aware bounded
-parameter fuzzing dan pasangan DVWA low/impossible sudah diuji. Lanjutkan TODO endpoint-specific.
+Terakhir diperbarui: 2026-11-01. Checkpoint terkini `6ce6a65`; token-aware parameter fuzzing, pasangan DVWA low/impossible,
+Dalfox gateway token refresh dan tujuh-lab replay sudah diuji. Lanjutkan TODO XSS/SQLi corpus SecLists.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
