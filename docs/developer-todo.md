@@ -459,7 +459,10 @@ provider publik atau target eksternal yang dipanggil.
   jaringan. `templates update` menghasilkan snapshot 14.126 file dengan hash
   terkunci, dan scan Nuclei fixture lokal berhasil. Ini belum membuktikan
   portabilitas OS/host yang terisolasi; install memerlukan koneksi ke release/tool
-  registries, tetapi semua file managed tetap user-local.
+  registries, tetapi semua file managed tetap user-local. First normal scan dari
+  empty home juga diuji: 5 dependency sesuai plan + 14.126 template terpasang otomatis,
+  scan loopback 20/30 request dan tool reserve terjaga; summary
+  `anubis-data/training/first-run-auto-update-20261101.json`.
 - [x] Ukur wall/CPU/peak RSS/process I/O, request spend per stage, dan ukuran data
   home per service pada fixed seven-lab baseline. Summary
   `20261101T192111-curriculum`; measurements are Anubis process only, not Docker

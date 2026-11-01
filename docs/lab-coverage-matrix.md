@@ -1,5 +1,27 @@
 # Lab coverage matrix (2026-11-01)
 
+## Fresh home first scan (2026-11-01)
+
+A normal scan from an empty mode-0700 home automatically installed the selected
+toolchain and created the managed Nuclei snapshot before scanning Juice Shop at
+`127.0.0.1:38101`. The command used 1 thread, 1 rps, max-pages 1, depth 0, a
+30-request cap, and left updates enabled. Scan `5ccd897e838de212ee34a08e` used
+20 requests (crawl/tool/verify: 1/10/9) and remained `partial`. Katana used 3/3
+tool requests and Nuclei 7/7; the gateway enforced its allowance and verifier
+reserve. The Nuclei snapshot contained 14,126 files and had SHA-256
+`ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`.
+
+The selected stages installed Katana, Nuclei, Dalfox, Semgrep, and DOM SAST; other
+tools remained absent because this origin scan did not need them. All 23,014 entries
+in the temporary home were owned by UID 1000 and the home mode was `0700`. The
+temporary home was removed after a mode-0600 summary was recorded at
+`anubis-data/training/first-run-auto-update-20261101.json` (about 877 MB on disk).
+Template/tool registry traffic occurred; the assessment target and all HTTP requests
+were loopback-only. No candidate or vulnerability finding was produced. The result
+is not a clean scan: the request/tool budget and blocked out-of-scope or POST actions
+are recorded as gaps. This validates the first-run path on this Linux host, not
+offline/cross-OS installation.
+
 ## Latest integrated managed-tool sweep (2026-11-01)
 
 Replay `python3 scripts/train-tools-seven.py` summary:

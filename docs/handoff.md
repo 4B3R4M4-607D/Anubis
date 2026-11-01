@@ -44,6 +44,12 @@ owned. Summary: `anubis-data/training/fresh-install-20261101.json`. The install
 needed network access and used about 791 MB; this is not cross-OS/offline portability
 evidence.
 
+First normal scan from a separate empty home also auto-installed the selected plan
+dependencies and updated the Nuclei snapshot (14,126 files, digest in the lab
+matrix). Loopback Juice Shop scan `5ccd897e838de212ee34a08e` used 20/30 requests
+and stayed partial; the temporary 877 MB home was removed. Summary:
+`anubis-data/training/first-run-auto-update-20261101.json`.
+
 Next priorities: continue the unchecked API lessons only where a reversible request
 and a positive/patched control exist. The DOM SAST replay's manual triage found
 third-party and application-code sink leads, but did not establish exploitability or

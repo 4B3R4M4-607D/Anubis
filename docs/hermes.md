@@ -1707,3 +1707,18 @@ temporary binaries were removed after a mode-0600 summary was recorded at
 `anubis-data/training/fresh-install-20261101.json`. This proves fresh Linux
 installation only, not offline or cross-OS portability. No scan target was
 contacted.
+
+## Follow-up — first normal scan from a clean Anubis home (2026-11-01)
+
+Created a fresh mode-0700 home and ran a normal (updates enabled) scan against only
+Juice Shop loopback with 1 thread, 1 rps and a 30-request cap. Anubis installed the
+five dependencies selected by that scan plan and updated the managed Nuclei corpus
+to 14,126 files, digest
+`ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`. Scan
+`5ccd897e838de212ee34a08e` used 20 requests and was partial; gateway tool limits and
+scope/POST denials were recorded. The home was mode 0700, all entries owned by UID
+1000, and removed after a mode-0600 summary was saved at
+`anubis-data/training/first-run-auto-update-20261101.json`. Tool/template registries
+were contacted for updates; no non-loopback scan target was contacted. This is
+current-host online-install evidence, not a clean vulnerability result or portability
+claim.

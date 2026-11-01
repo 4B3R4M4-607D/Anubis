@@ -591,6 +591,10 @@ sudo, and disables npm lifecycle scripts. Download checksum
 integrity is not a substitute for independent publisher-signature trust. Failed
 updates retain the previous active version. Each scan freezes only the selected
 tool versions and, when used, pins a content-addressed template snapshot.
+On a fresh data home, a normal scan installs only the tools required by its plan
+and updates the Nuclei template snapshot when Nuclei is enabled. This path was
+replayed on the current Linux host without sudo; it needs network access for the
+selected tool and template registries. See the recorded [first-run lab check](docs/lab-coverage-matrix.md#fresh-home-first-scan).
 
 Subfinder, Katana, Nuclei, Dalfox, Semgrep and DOM sink SAST adapters are present. HTTP probing and
 DNS dialing currently use the built-in guarded transport rather than dnsx/httpx

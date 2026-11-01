@@ -1,5 +1,16 @@
 # Development checkpoints
 
+## 2026-11-01 — first-run managed install and template update
+
+From a clean user-owned home, a normal scan to Juice Shop loopback automatically
+installed the selected five dependencies and updated a 14,126-file Nuclei template
+snapshot with SHA-256 `ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`.
+With 1 thread/1 rps and 30 request cap, scan `5ccd897e838de212ee34a08e` used 20
+requests and stayed partial; gateway budget and scope/method denials were recorded.
+The temporary home was mode 0700 and entirely UID-1000-owned; only its mode-0600
+summary remains in ignored training data. Registry traffic was needed; no external
+target was scanned. See the lab matrix.
+
 ## 2026-11-01 — verify a clean no-sudo toolchain install
 
 With UID 1000, ran `tools install all` into a new mode-0700 temporary data home

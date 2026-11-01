@@ -1,5 +1,19 @@
 # Current progress
 
+## 2026-11-01 — first normal scan from an empty data home
+
+Ran the regular scan command from a fresh mode-0700 home against only Juice Shop
+loopback (`127.0.0.1:38101`), with 1 thread/1 rps and 30-request cap; updates were
+enabled. Anubis installed the five required stages (Katana, Nuclei, Dalfox, Semgrep,
+DOM SAST) and fetched the hash-locked Nuclei snapshot (14,126 files,
+`ed8b29370c7a9e26ab7828461bbc15bfa89fb3e6e75fab440ef6c80b9d5160c7`) before scan
+execution. Scan `5ccd897e838de212ee34a08e` used 20 requests and remained partial;
+the gateway enforced the tool cap/verifier reserve and refused out-of-scope or
+unauthorized POST actions. The temporary 877 MB data home was user-owned and mode
+0700, then removed after saving a mode-0600 training summary. No non-loopback target
+was scanned. This closes the first-run Linux path check only; it does not claim
+offline or cross-OS portability. Full details are in the [matrix](lab-coverage-matrix.md).
+
 ## 2026-11-01 — fresh toolchain installation without sudo
 
 Created a clean mode-0700 data home under `/tmp` as UID 1000 and ran
