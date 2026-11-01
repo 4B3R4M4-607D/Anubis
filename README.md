@@ -30,6 +30,7 @@ independent of the zero-AI-token design.
 | [Checkpoints](docs/checkpoints.md) | Source checkpoints, evidence references and verification workflow |
 | [Implementation history](docs/implementation-status.md) | Earlier milestones and measured integration results |
 | [Labelled labs](docs/labs.md) | Benchmark interpretation and reproducible detector cases |
+| [Scanner comparison](docs/comparative-benchmark-2026-11-02.md) | Bounded local comparison with Nikto and Wapiti; findings and limitations |
 | [Docker labs](docs/docker-lab-todo.md) | Deploy/rebuild instructions, ports and fixture accounts |
 | [Operator runbook](docs/operations.md) | Scope, sessions, TLS, budgets, OAST, result reading, stop conditions |
 | [Readiness assessment](docs/readiness.md) | Go/no-go by engagement type, proven gates, known gaps |
