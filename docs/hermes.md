@@ -1722,3 +1722,21 @@ scope/POST denials were recorded. The home was mode 0700, all entries owned by U
 were contacted for updates; no non-loopback scan target was contacted. This is
 current-host online-install evidence, not a clean vulnerability result or portability
 claim.
+
+## Follow-up — bound API JSON echo verdicts (2026-11-01)
+
+An explicitly supplied request-body scalar echoed in a JSON/non-HTML response now
+creates an informational `observation`, not a vulnerability `potential`. Matching
+input reflected as HTML still remains `potential`. Added `Content-Type` normalization
+including media-type parameters and structured `+json`; added a regression proving
+JSON input echoed into HTML remains a lead. The synthetic benchmark has an explicit
+JSON echo/no-echo API pair: 15 requests each, one observation on positive, no finding
+on patched, zero potential on both. `apiKey` canary leak check passed. API echo
+matrix is 1/0/0/1; it measures echo-signal classification only. Summary:
+`anubis-data/training/api-json-echo-20261101.json`.
+
+After the change, `make check` (vet + race), build and the synthetic benchmark
+69/69 passed. Seven-app builtin curriculum reached all seeds; all statuses stayed
+partial; cookie leak checks passed. Summary:
+`anubis-data/training/20261101T235158-curriculum/summary.json`. No external target
+was touched. A matched JSON API pair remains absent from the seven Docker apps.

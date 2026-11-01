@@ -4,13 +4,14 @@ The labs are deterministic HTTP applications, not model training data. Their
 purpose is to expose detector blind spots and turn each fix into a regression
 case. A negative control is as important as a vulnerable application.
 
-## Current 67 scenarios
+## Current 69 scenarios
 
 | Family | Cases | Positive and negative variants |
 | --- | ---: | --- |
 | Git HEAD exposure | 10 | Symbolic, detached SHA-1/SHA-256, CRLF; patched 404, forbidden, soft-404, HTML decoy, invalid reference, disappearing exposure |
 | HTTP redirect | 9 | 302/307/308; local allowlist, relative-only, body-only, HTTP 200 Location, fixed external destination, inconsistent confirmation |
 | HTML reflection | 9 | Raw HTML, strict CSP, changing nonce, attribute/comment context; entity escaping, text/plain, JSON, forbidden response |
+| API JSON input echo | 2 | Explicit JSON POST scalar echoed as JSON data (observation only) and patched no-echo response |
 | File / source disclosure | 21 | `.env`/`.env.local`, `.git/config`, `.git/logs/HEAD`, `.DS_Store`, `.htpasswd`, PEM private key, source map; controls for 404, HTML decoy, magic-only DS_Store, out-of-bounds allocator, missing DSDB entry, invalid page size, text decoy, soft-404 and root-redirect entrypoints |
 | SQL injection | 10 | MySQL signature (HTTP 200 and HTTP 500), distinct-error control; escaped input, documentation decoy, disappearing signature, WAF 403; numeric boolean differential plus constant and nonce-per-request controls |
 | Static JS credentials | 3 | AWS key id, private key block; clean control with `sk_test_` prefix and short decoys |
@@ -26,6 +27,11 @@ Comment/attribute cases intentionally remain candidates until context and browse
 execution can be established. The benchmark must never count them as verified XSS.
 Credential positives are observations: a pattern match does not prove the secret
 is valid or privileged.
+
+The API JSON echo pair measures whether an explicitly submitted scalar is echoed
+back as JSON data. A positive control is an `observation`, not a vulnerability
+candidate; the patched no-echo control must remain empty. This matrix does not
+measure API vulnerability detection accuracy.
 
 The extended corpus exposed a real blind spot during development: detached Git
 HEAD files were missed by the initial symbolic-reference matcher. Both SHA-1 and

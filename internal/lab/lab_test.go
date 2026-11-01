@@ -57,6 +57,9 @@ func TestLabelledCorpus(t *testing.T) {
 	if b.Verified.TN == 0 || b.Reflection.TN == 0 || b.Coverage.TN == 0 {
 		t.Fatalf("corpus lacks patched controls: %+v", b)
 	}
+	if b.APIReflection != (Matrix{TP: 1, TN: 1}) {
+		t.Fatalf("API echo observations lack a positive/negative pair: %+v", b.APIReflection)
+	}
 }
 
 func TestOOSNeverFetched(t *testing.T) {

@@ -1,5 +1,21 @@
 # Current progress
 
+## 2026-11-01 — classify JSON API echoes below vulnerability leads
+
+Explicit request-body probing previously marked an echoed JSON scalar `potential`,
+which could overstate a normal API data echo as an XSS/injection lead. It now emits
+`observation`/info when the reflected marker is in a JSON or other non-HTML response;
+raw reflection in an HTML response remains `potential`. `Content-Type` parameters
+and structured `+json` types are parsed, and regression tests preserve the HTML
+positive. Added synthetic `api-json-echo` and `api-json-no-echo` controls with
+`apiKey` redaction assertion. Both passed (15 requests each), with matrix 1/0/0/1
+for expected echo observation and zero potential findings; see
+`anubis-data/training/api-json-echo-20261101.json`. This is an input-echo signal
+measure, not API vulnerability accuracy, and no Docker app has a matched JSON echo
+pair yet. `make check`, build, and 69/69 benchmark passed. Replayed the seven-app
+curriculum: all seeds reached, all scan statuses partial, cookies remained absent
+from output/artifacts; summary `20261101T235158-curriculum`. No external targets.
+
 ## 2026-11-01 — first normal scan from an empty data home
 
 Ran the regular scan command from a fresh mode-0700 home against only Juice Shop

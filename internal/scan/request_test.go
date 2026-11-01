@@ -410,12 +410,64 @@ func TestJSONRequestSpecReflectionKeepsJSONBody(t *testing.T) {
 	}
 	found := false
 	for _, f := range e.result.Findings {
-		if f.Title == "JSON request input reflection" && f.Status == "potential" && f.Method == "POST" && strings.Contains(f.PoC, "application/json") {
+		if f.Title == "JSON request input reflection" && f.Status == "observation" && f.Severity == "info" && f.Method == "POST" && strings.Contains(f.PoC, "application/json") && strings.Contains(f.Evidence, "not HTML interpretation") {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("JSON reflection candidate/PoC missing: %+v", e.result.Findings)
+		t.Fatalf("JSON echo observation/PoC missing: %+v", e.result.Findings)
+	}
+	for _, f := range e.result.Findings {
+		if f.Title == "JSON request input reflection" && f.Status == "potential" {
+			t.Fatalf("JSON data echo must not be promoted to a vulnerability candidate: %+v", f)
+		}
+	}
+}
+
+func TestResponseMediaTypeNormalizesParametersAndStructuredJSON(t *testing.T) {
+	for input, want := range map[string]string{
+		"application/json; charset=utf-8": "application/json",
+		"Application/Problem+JSON":        "application/problem+json",
+		"text/html; charset=UTF-8":        "text/html",
+		"text/plain":                      "text/plain",
+		"":                                "",
+		"not a media type":                "",
+	} {
+		if got := responseMediaType(input); got != want {
+			t.Errorf("responseMediaType(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestJSONRequestReflectedIntoHTMLRemainsPotential(t *testing.T) {
+	endpoint := "http://lab.example/api/search"
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 20, Requests: []RequestSpec{{URL: endpoint, Method: http.MethodPost, Headers: http.Header{"Content-Type": []string{"application/json"}}, Body: `{"query":"baseline"}`}}, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(r.Body)
+		var input map[string]any
+		if err := json.Unmarshal(body, &input); err != nil {
+			t.Fatalf("decode request JSON: %v", err)
+		}
+		response := "<html><body>baseline</body></html>"
+		if query, _ := input["query"].(string); strings.Contains(query, "anubis") {
+			response = "<html><body>" + query + "</body></html>"
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader(response))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.runRequestSpecs(context.Background(), e.options.Requests)
+	found := false
+	for _, finding := range e.result.Findings {
+		if finding.Title == "Unescaped POST HTML input reflection" && finding.Status == "potential" {
+			found = true
+		}
+		if finding.Title == "JSON request input reflection" && finding.Status == "observation" {
+			t.Fatalf("HTML response was misclassified as a JSON echo: %+v", finding)
+		}
+	}
+	if !found {
+		t.Fatalf("JSON input reflected in HTML should remain a potential lead: %+v", e.result.Findings)
 	}
 }
 
@@ -454,11 +506,13 @@ func TestJSONRequestSpecProbesNestedScalarsButSkipsSensitiveLeaves(t *testing.T)
 	}
 	found := map[string]bool{}
 	for _, finding := range e.result.Findings {
-		if finding.Title == "JSON request input reflection" && finding.Status == "potential" {
+		if finding.Title == "JSON request input reflection" && finding.Status == "observation" {
 			if strings.Contains(finding.PoC, `"csrfToken":"x"`) || !strings.Contains(finding.PoC, `"csrfToken":"[REDACTED]"`) {
 				t.Fatalf("sensitive JSON sibling not structurally redacted in PoC: %s", finding.PoC)
 			}
 			found[finding.Parameter] = true
+		} else if finding.Title == "JSON request input reflection" && finding.Status == "potential" {
+			t.Fatalf("JSON data echo was promoted to potential: %+v", finding)
 		}
 	}
 	if !found["/profile/name"] || !found["/items/0/quantity"] || found["/profile/csrfToken"] {

@@ -408,6 +408,12 @@ discovery are not covered. Values under credential/token-like JSON keys join the
 runtime scrubber where safe; generated PoCs also mask those fields structurally,
 including short tokens. JSON error-based curl PoCs preserve the request body with
 those values redacted.
+If a unique marker is echoed in a JSON response, Anubis records an informational
+`JSON request input reflection` observation; an API echo alone is not a vulnerability
+or XSS signal. The same request value reflected in an HTML response remains a
+`potential` HTML-reflection lead. Synthetic positive/patched API controls exercise
+this distinction; none of the seven Docker apps currently provides an equivalent
+known-safe JSON echo pair.
 Blind SQLi that creates no stable response oracle remains unassessed; no timing-based
 probes are run.
 

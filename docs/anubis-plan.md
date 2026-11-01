@@ -234,7 +234,10 @@ Detail implementasi dan uji: [provenance/workflow/recovery](provenance-workflow-
    menghasilkan finding. WebGoat kini memiliki pasangan SQLi lesson positif/patched
    eksplisit POST; positif berupa differential tetap potential, PreparedStatement
    control menghasilkan nol SQLi. Engine belum mendeteksi username enumeration dan
-   belum otomatis membaca katalog API. Lanjutkan dengan lesson endpoint-specific
+   belum otomatis membaca katalog API. Refleksi scalar API yang dibalas sebagai JSON
+   kini hanya menjadi `observation`; pasangan synthetic echo/no-echo menguji batas ini,
+   tetapi belum ada pasangan positif/patched API JSON pada aplikasi Docker. Lanjutkan
+   dengan lesson endpoint-specific
    WebWolf/VulnerableApp dan parser katalog/JSON link yang hanya menjadwalkan GET atau
    request eksplisit.
 2. **Fairness dan coverage kandidat.** Wordlist jobs sekarang round-robin antar-entry;

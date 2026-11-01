@@ -3,7 +3,8 @@
 Terakhir diperbarui: 2026-11-01. Managed DOM SAST (ESLint 10.14.0 + Mozilla
 no-unsanitized 4.1.5) sudah masuk scan sebagai stage terpisah dan hanya menghasilkan
 `potential`. Fixture pasangan lulus; sweep tujuh lab tercatat di matriks, dengan
-DVWA parser gap tetap `partial`. `make check`, build, benchmark 67/67 lulus.
+DVWA parser gap tetap `partial`. `make check`, build dan benchmark terbaru 69/69
+lulus; pasangan synthetic API JSON echo terukur 1/0/0/1 tanpa finding `potential`.
 DOM SAST `23d2e45`, triage `3d0100a`, toolchain probe fix `f6ee18e`. OAST
 provider/korelasi dan browser XSS masih terbuka. Dalfox doctor sekarang 10/10
 detected di data home default; integrated seven-lab tool replay + Nuclei fallback
@@ -287,6 +288,12 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   membuat coverage gate seed jika POST eksplisit berhasil. LEVEL_9 secure control
   diuji dengan dua username dan generic error yang sama; tidak ada temuan. Ini
   validasi request/method, bukan validasi detector username-enumeration.
+- [x] Pisahkan refleksi JSON API dari refleksi HTML: echo marker pada respons
+  JSON kini `observation` informasional, bukan `potential`; respons HTML tetap
+  menghasilkan lead `potential`. Pasangan synthetic positif/no-echo lulus dengan
+  API matrix 1/0/0/1 dan canary `apiKey` tidak bocor. Summary
+  `anubis-data/training/api-json-echo-20261101.json`. Belum ada pasangan app-level
+  JSON API di tujuh Docker lab; automatic API-input discovery tetap tidak aktif.
 - [x] bWAPP SQLi GET/Search positif dan security-level-high negatif, serta SQLi
   POST/Search positif dan high negatif, dijalankan dengan session fixture. Action
   POST hanya berjalan setelah `--post-form` eksplisit; hasil dan controls ada di
@@ -503,7 +510,7 @@ provider publik atau target eksternal yang dipanggil.
 
 ## 7. Sebelum menyerahkan kembali
 
-- [x] `make build check` hijau; benchmark sintetis berlabel 67/67.
+- [x] `make build check` hijau; benchmark sintetis terbaru berlabel 69/69.
 - [x] Ulangi curriculum tujuh service; semua seed tercapai dan scan partial.
   Summary `20261101T193134-curriculum`.
 - [x] Ulangi lab yang terdampak (enam service + DVWA impossible) dan catat request

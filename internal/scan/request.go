@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"path"
@@ -25,6 +26,14 @@ import (
 
 const jsonProbeFieldLimit = 16
 const jsonProbeDepthLimit = 8
+
+func responseMediaType(value string) string {
+	mediaType, _, err := mime.ParseMediaType(value)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(mediaType)
+}
 
 func sensitiveJSONField(key, tokenName string) bool {
 	return sensitiveInput(key) || tokenName != "" && key == tokenName
@@ -1520,14 +1529,22 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 				continue
 			}
 			before := len(e.result.Findings)
-			title := "Unescaped POST HTML input reflection"
-			if jsonBody {
+			responseType := responseMediaType(response.Header.Get("Content-Type"))
+			status, severity := "observation", "info"
+			title := "Request input reflected by a non-HTML response"
+			evidence := "Unique request marker was reflected by a non-HTML response; this confirms an input echo only and does not establish injection or execution."
+			if responseType == "application/json" || strings.HasSuffix(responseType, "+json") {
 				title = "JSON request input reflection"
+				evidence = "Unique request marker was reflected as JSON data; this confirms an API input echo only, not HTML interpretation, injection or exploitability."
+			} else if responseType == "text/html" || responseType == "application/xhtml+xml" {
+				status, severity = "potential", "medium"
+				title = "Unescaped POST HTML input reflection"
+				evidence = "Unique request-body marker reflected in an HTML response; context, execution and exploitability require operator verification."
+				if spec.Method == "GET" {
+					title = "Unescaped HTML input reflection"
+				}
 			}
-			if spec.Method == "GET" {
-				title = "Unescaped HTML input reflection"
-			}
-			e.addContext(contextID, "potential", "medium", title, test.URL, key, "Unique form-body marker reflected in HTML; execution and exploitability require operator verification.")
+			e.addContext(contextID, status, severity, title, test.URL, key, evidence)
 			if len(e.result.Findings) == before {
 				continue
 			}

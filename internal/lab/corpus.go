@@ -34,11 +34,12 @@ type ExpectIssue struct {
 }
 
 type Case struct {
-	ID                string `json:"id"`
-	Category          string `json:"category"`
-	Description       string `json:"description"`
-	ExpectedVerified  int    `json:"expected_verified"`
-	ExpectedPotential int    `json:"expected_potential"`
+	ID                  string `json:"id"`
+	Category            string `json:"category"`
+	Description         string `json:"description"`
+	ExpectedVerified    int    `json:"expected_verified"`
+	ExpectedPotential   int    `json:"expected_potential"`
+	ExpectedObservation int    `json:"expected_observation,omitempty"`
 	// ExpectStatus defaults to "completed". A coverage gap intentionally marks a
 	// scan "partial", so cases that assert gaps must state it explicitly.
 	ExpectStatus      string          `json:"expect_status,omitempty"`
@@ -50,8 +51,17 @@ type Case struct {
 	ForbidFindings []ExpectFinding `json:"forbid_findings,omitempty"`
 	// ForbidInResult is a raw canary that must never survive redaction into the
 	// persisted result (evidence, PoC, URL or issue text).
-	ForbidInResult []string `json:"forbid_in_result,omitempty"`
-	Variant        string   `json:"-"`
+	ForbidInResult []string           `json:"forbid_in_result,omitempty"`
+	Requests       []scan.RequestSpec `json:"-"`
+	Variant        string             `json:"-"`
+}
+
+func apiReflectionRequest() scan.RequestSpec {
+	return scan.RequestSpec{
+		URL: "http://lab.example/api/search", Method: http.MethodPost,
+		Headers: http.Header{"Content-Type": []string{"application/json"}},
+		Body:    `{"query":"baseline","meta":{"page":1,"apiKey":"lab-api-key-canary"}}`,
+	}
 }
 
 // Each case creates a fresh application and counters: no state crosses cases.
@@ -87,6 +97,10 @@ func Cases() []Case {
 		{ID: "reflection-attribute", Category: "html-reflection", Description: "Attribute reflection remains a candidate, not verified XSS", ExpectedPotential: 1, Variant: "attribute"},
 		{ID: "reflection-comment", Category: "html-reflection", Description: "Comment reflection is not enough to verify XSS", ExpectedPotential: 1, Variant: "comment"},
 		{ID: "reflection-forbidden", Category: "html-reflection", Description: "Reflection occurs only on a forbidden error response", ExpectStatus: "partial", Variant: "forbidden"},
+		{ID: "api-json-echo", Category: "api-reflection", Description: "JSON API echoes an explicitly supplied scalar as data; echo is observation only", ExpectedObservation: 1,
+			ExpectFindings: []ExpectFinding{{Status: "observation", Severity: "info", TitleContains: "JSON request input reflection", EvidenceContains: "API input echo only"}},
+			ForbidFindings: []ExpectFinding{{Status: "potential", TitleContains: "JSON request input reflection"}}, ForbidInResult: []string{"lab-api-key-canary"}, Requests: []scan.RequestSpec{apiReflectionRequest()}, Variant: "echo"},
+		{ID: "api-json-no-echo", Category: "api-reflection", Description: "JSON API does not echo request fields", ForbidFindings: []ExpectFinding{{Status: "potential", TitleContains: "JSON request input reflection"}, {Status: "observation", TitleContains: "JSON request input reflection"}}, ForbidInResult: []string{"lab-api-key-canary"}, Requests: []scan.RequestSpec{apiReflectionRequest()}, Variant: "no-echo"},
 		// Access/coverage gates: HTTP 200 does not prove the authenticated workflow
 		// was assessed. These cases assert gaps, not vulnerabilities.
 		{ID: "access-login-200", Category: "coverage", Description: "HTTP 200 login form signals a session/workflow gap", ExpectStatus: "partial",
@@ -429,6 +443,9 @@ func (c Case) Handler() http.Handler {
 	quoted := 0
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Anubis-Lab", "synthetic")
+		if c.Category == "api-reflection" {
+			w.Header().Set("Content-Security-Policy", "default-src 'none'")
+		}
 		mu.Lock()
 		hits[r.URL.Path]++
 		hit := hits[r.URL.Path]
@@ -439,6 +456,29 @@ func (c Case) Handler() http.Handler {
 		mu.Unlock()
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Type", "text/html")
+		if c.Category == "api-reflection" && r.URL.Path == "/api/search" {
+			if r.Method != http.MethodPost {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
+				w.WriteHeader(http.StatusUnsupportedMediaType)
+				return
+			}
+			var input map[string]any
+			decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+			if err := decoder.Decode(&input); err != nil {
+				http.Error(w, "invalid JSON", http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			if c.Variant == "echo" {
+				_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"echo": input["query"]}})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"results": []any{}}})
+			return
+		}
 		if c.Category == "file-exposure" {
 			c.serveExposure(w, r)
 			return
@@ -457,6 +497,8 @@ func (c Case) Handler() http.Handler {
 				fmt.Fprint(w, `<a href="/redirect?next=/">link</a>`)
 			case "html-reflection":
 				fmt.Fprint(w, `<a href="/search?q=hello">link</a>`)
+			case "api-reflection":
+				fmt.Fprint(w, "<p>JSON API fixture</p>")
 			case "coverage":
 				switch c.Variant {
 				case "login", "login-get":
@@ -590,11 +632,11 @@ func (c Case) Handler() http.Handler {
 }
 
 type CaseResult struct {
-	Case                Case `json:"case"`
-	Verified, Potential int
-	Passed              bool         `json:"passed"`
-	Failures            []string     `json:"failures,omitempty"`
-	Result              model.Result `json:"result"`
+	Case                              Case `json:"case"`
+	Verified, Potential, Observations int
+	Passed                            bool         `json:"passed"`
+	Failures                          []string     `json:"failures,omitempty"`
+	Result                            model.Result `json:"result"`
 }
 type Matrix struct{ TP, FP, FN, TN int }
 type Benchmark struct {
@@ -602,6 +644,7 @@ type Benchmark struct {
 	Duration             time.Duration `json:"duration_ns"`
 	Passed, Failed       int
 	Verified, Reflection Matrix
+	APIReflection        Matrix `json:"api_input_echo"`
 	// Coverage counts access/availability/coverage expectations. Failing to report
 	// an unavailable application is a false negative, not a clean scan.
 	Coverage Matrix
@@ -619,13 +662,15 @@ func (c Case) expectedStatus() string {
 // failed training run explains itself instead of only counting.
 func (c Case) Check(r model.Result) (bool, []string) {
 	failures := []string{}
-	verified, potential := 0, 0
+	verified, potential, observations := 0, 0, 0
 	for _, f := range r.Findings {
 		switch f.Status {
 		case "verified":
 			verified++
 		case "potential":
 			potential++
+		case "observation":
+			observations++
 		}
 	}
 	if verified != c.ExpectedVerified {
@@ -633,6 +678,9 @@ func (c Case) Check(r model.Result) (bool, []string) {
 	}
 	if potential != c.ExpectedPotential {
 		failures = append(failures, fmt.Sprintf("potential %d, want %d", potential, c.ExpectedPotential))
+	}
+	if c.ExpectedObservation > 0 && observations != c.ExpectedObservation {
+		failures = append(failures, fmt.Sprintf("observation %d, want %d", observations, c.ExpectedObservation))
 	}
 	if want := c.expectedStatus(); r.Status != want {
 		failures = append(failures, fmt.Sprintf("status %q, want %q", r.Status, want))
@@ -719,6 +767,9 @@ func RunBenchmark(ctx context.Context) (Benchmark, error) {
 			if f.Status == "potential" {
 				cr.Potential++
 			}
+			if f.Status == "observation" {
+				cr.Observations++
+			}
 		}
 		cr.Passed, cr.Failures = c.Check(r)
 		if cr.Passed {
@@ -729,6 +780,8 @@ func RunBenchmark(ctx context.Context) (Benchmark, error) {
 		switch c.Category {
 		case "html-reflection":
 			record(&b.Reflection, c.ExpectedPotential > 0, cr.Potential > 0)
+		case "api-reflection":
+			record(&b.APIReflection, c.ExpectedObservation > 0, cr.Observations > 0)
 		case "coverage":
 			record(&b.Coverage, len(c.ExpectIssues) > 0, hasStage(r, c.ExpectIssues))
 		default:
@@ -771,7 +824,7 @@ func record(m *Matrix, expected, actual bool) {
 	}
 }
 func RunCase(ctx context.Context, c Case) (model.Result, error) {
-	e, err := scan.New(scan.Options{Include: []string{"http://lab.example"}, Threads: 2, Rate: 1000, MaxPages: 15, MaxDepth: 2, MaxRequests: 100, Transport: InMemoryTransport{c.Handler()}})
+	e, err := scan.New(scan.Options{Include: []string{"http://lab.example"}, Requests: c.Requests, Threads: 2, Rate: 1000, MaxPages: 15, MaxDepth: 2, MaxRequests: 100, Transport: InMemoryTransport{c.Handler()}})
 	if err != nil {
 		return model.Result{}, err
 	}

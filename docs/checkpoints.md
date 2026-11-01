@@ -1,5 +1,16 @@
 # Development checkpoints
 
+## 2026-11-01 — classify JSON response echoes as observations
+
+Request-body reflection now considers the response media type: an echoed JSON or
+other non-HTML value is an informational observation, while the same input echoed
+in HTML remains a `potential` lead. Added media-type/HTML regression coverage and
+two synthetic JSON API cases. `api-json-echo` produced one observation, zero
+potential; `api-json-no-echo` produced no finding. Canary redaction passed; corpus
+is 69/69 with API echo matrix 1/0/0/1. `make check` and build passed. Seven-app
+curriculum summary `20261101T235158-curriculum` reached all seeds and remained
+partial. No non-loopback target was used. See the API echo section in the lab matrix.
+
 ## 2026-11-01 — first-run managed install and template update
 
 From a clean user-owned home, a normal scan to Juice Shop loopback automatically

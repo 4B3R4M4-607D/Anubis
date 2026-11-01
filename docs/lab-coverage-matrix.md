@@ -1,5 +1,22 @@
 # Lab coverage matrix (2026-11-01)
 
+## Explicit JSON API echo classification (synthetic controls)
+
+The request-body scanner now distinguishes an API echo from an HTML-reflection
+lead. Synthetic `api-json-echo` scan `12771c7c113da047b12a3e54` sent 15 requests
+and emitted one `observation` on `/query`, zero `potential` findings. The patched
+`api-json-no-echo` control `80d7e0dacab0b7a09c917eda` also used 15 requests and
+emitted no finding. Both runs completed; an `apiKey` canary remained absent from
+the evidence/PoC fields. The labelled corpus matrix is 1 TP / 0 FP / 0 FN / 1 TN
+for the expected input-echo observation, not for vulnerability detection. Summary:
+`anubis-data/training/api-json-echo-20261101.json`.
+
+The separately tested control where JSON request input is reflected in an HTML
+response still yields a `potential` HTML lead. SQLi probes and deterministic SQLi
+evidence on explicitly supplied JSON requests are unchanged. This adds confidence
+to classification, not automatic API schema discovery; no matching positive/patched
+JSON API pair has been identified in the seven Docker apps.
+
 ## Fresh home first scan (2026-11-01)
 
 A normal scan from an empty mode-0700 home automatically installed the selected

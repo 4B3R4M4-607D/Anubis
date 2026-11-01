@@ -91,9 +91,10 @@ scoped local lab targets. Scope matching alone is not a kernel egress firewall.
 ./bin/anubis lab serve --case redirect-allowlist
 ```
 
-`lab benchmark` runs 48 independent scenarios without sockets. It reports
+`lab benchmark` runs 69 independent scenarios without sockets. It reports
 TP/FP/FN/TN for Git/file/source disclosure verification, separately for HTML
-reflection signals, and separately for access/availability coverage gates. These
+reflection signals, API JSON echo observations, and access/availability coverage
+gates. API echoes remain informational and do not count as vulnerabilities. These
 metrics describe this synthetic corpus only, not general scanner accuracy.
 `lab serve` can expose an individual fixture on loopback for manual or
 external-tool tests. Details: [docs/labs.md](docs/labs.md).
@@ -215,7 +216,8 @@ Explicit form requests can be supplied using `--request-file private/requests.js
 
 These requests require normal target scope and route policy. POST requests are
 not automatically retried after network/rate errors. Urlencoded fields receive
-bounded HTML-reflection probes; results remain potential. `--post-form URL`
+bounded reflection probes: HTML echoes remain potential leads, while JSON/non-HTML
+echoes are observations. `--post-form URL`
 authorizes automatic submission only when Anubis discovers one non-sensitive POST
 form for that action. If multiple forms share an action, none is auto-submitted;
 use one exact `--request-file` body instead. External-tool POSTs are constrained
@@ -231,9 +233,9 @@ fields and nulls are skipped, and hitting a cap creates a coverage issue. Values
 under credential/token-like fields are removed from generated curl evidence even
 when they are siblings to the input being tested. Short values are masked
 structurally so common one-character values are not globally replaced; longer
-values also join the runtime scrubber. JSON
-response bodies are parsed before a reflected value is recorded as a **potential**
-input signal; the engine also performs bounded single-quote/error and
+values also join the runtime scrubber. A reflected value in a JSON response is an
+informational API-input echo, not a vulnerability candidate. A raw marker reflected
+in an HTML response remains **potential** for operator review. The engine also performs bounded single-quote/error and
 boolean-differential SQLi controls on these scalars. A repeated, controlled
 database-error signature may produce a verified error-based SQLi; boolean
 differentials remain potential. Neither path establishes browser execution or full
