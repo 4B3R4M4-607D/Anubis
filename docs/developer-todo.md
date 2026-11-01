@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terkini `8e7e12f`; token-aware bounded
+Terakhir diperbarui: 2026-11-01. Checkpoint terkini `952ce08`; token-aware bounded
 parameter fuzzing dan pasangan DVWA low/impossible sudah diuji. Lanjutkan TODO endpoint-specific.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
