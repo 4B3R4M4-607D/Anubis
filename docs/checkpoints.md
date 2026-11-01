@@ -19,6 +19,17 @@ Shop run is the adapter integration evidence. The 67-case benchmark also passed
 metrics are not estimates for live applications.
 Source checkpoint: `e8284e8` (local commit; not pushed).
 
+Follow-up diagnosis found Semgrep 1.183.0 uses a tagged array for `PartialParsing`;
+the adapter now recognizes it and emits the error class, mapped URL, and skipped
+token-range count without the raw message. Unit tests use Semgrep's actual tagged
+shape and a secret-bearing message. A direct local fixture shows this Semgrep build
+cannot parse JS class static blocks (also with `--experimental`); Prettier on the
+Juice Shop bundle still leaves partial parse ranges. Do not claim large-bundle SAST
+coverage until an unmodified-source parser/verifier can handle these constructs.
+Validation after the decoder fix: `make check` (vet + race suite), `make build`,
+and `git diff --check` passed. The seven-app curriculum remains the prior
+`20261101T193134-curriculum`; this error-decoding change does not alter requests.
+
 ## 2026-11-01 — SecLists flow clarification and tool-stage resume design
 
 Clarified the SecLists architecture as an operator-selected pipeline: validate the

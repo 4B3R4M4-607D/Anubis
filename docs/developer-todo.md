@@ -322,8 +322,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   test lulus. Batas 1,000,000 byte kini eksplisit dan Anubis melaporkan file yang
   dilewati dengan URL tersanitasi. Juice Shop `main.js` 1.24 MB memberi issue
   coverage pada scan `f963e0694c044b67a71ae5a6`; tidak dinaikkan ke 2 MB karena
-  uji manual Semgrep 1.183.0 pada file itu hanya menghasilkan syntax error setelah
-  8.58 s. Large bundle SAST masih gap, bukan hasil negatif.
+  uji manual pada file itu tidak memberi verdict yang utuh. Semgrep 1.183.0 juga
+  gagal parse fixture JavaScript `static {}` (termasuk `--experimental`); formatter
+  membuat bundle parse sebagian saja. Error bertag kini dilaporkan sebagai
+  `PartialParsing` beserta jumlah skipped token ranges. Large bundle SAST masih gap,
+  bukan hasil negatif.
 - [x] Dalfox v3 menggunakan GET dan parameter dari URL eksplisit, melewati discovery
   agar tidak mencoba POST ke form hasil crawl. bWAPP low menghasilkan 4 Dalfox
   potential dengan 30 request tool dan 0 POST denial; run tetap partial karena

@@ -2,7 +2,8 @@
 
 Latest scanner change makes Semgrep's 1,000,000-byte per-file limit explicit and
 reports skipped JavaScript URLs with redaction. Parse errors map to asset URLs
-without including raw source snippets. Juice Shop scan
+without including raw source snippets; tagged `PartialParsing` errors report the
+skipped token-range count. Juice Shop scan
 `f963e0694c044b67a71ae5a6` confirms the 1.24 MB main bundle remains unanalyzed;
 this is a reported gap, not fixed coverage. Focused tests, build, and `make check`
 passed; seven-app curriculum `20261101T193134-curriculum` reached all seeds (688

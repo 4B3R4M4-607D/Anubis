@@ -1561,3 +1561,20 @@ passed; benchmark metrics remain limited to that corpus. Seven-app curriculum
 `20261101T193134-curriculum` reached all 7 seeds in 688 requests; all scans partial.
 The curriculum is builtin-only, while the separate Juice Shop run exercised Semgrep.
 No external target was scanned.
+
+## Follow-up — Semgrep PartialParsing diagnostics and grammar limit (2026-11-01)
+
+Direct local Semgrep 1.183.0 tests showed its JSON `type` can be a tagged array,
+not a string. The adapter now decodes the tagged `PartialParsing` form and reports
+its error class, original asset URL and skipped token-range count; it drops the raw
+message, which can include source text. Unit coverage uses that actual JSON shape and
+checks token/query canaries do not leak. `make check`/build are pending for this
+follow-up.
+
+A local JavaScript control containing `class A { static { ... } }` returns
+`PartialParsing` under the managed Semgrep build, including `--experimental`. Running
+Prettier on Juice Shop `main.js` produces parseable structure but the same scan still
+has partial parse ranges. No source rewriting has been introduced because that could
+alter static-analysis semantics and line provenance. Large-bundle SAST remains an
+explicit gap; no external targets were touched. `make check`, `make build`, and
+`git diff --check` passed after the decoder change.

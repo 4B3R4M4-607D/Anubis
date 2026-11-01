@@ -16,6 +16,15 @@ separate Juice Shop run above. The labelled benchmark passed 67/67 (verified
 TP/FP/FN/TN 15/0/0/38; reflection 5/0/0/4; coverage 2/0/0/3). These numbers apply
 only to the synthetic regression corpus.
 
+Further diagnosis: Semgrep 1.183.0 emits error `type` as a tagged JSON array for
+`PartialParsing`; the adapter previously expected a string and lost that class.
+The parser now recognizes tagged errors, maps them to the original JS URL, and
+reports skipped token-range counts without retaining error text. A direct
+Semgrep-controlled fixture confirms this version rejects standard JavaScript
+`static {}` class blocks, even with `--experimental`. Formatting the Juice Shop
+bundle allowed most of it to parse but still produced partial parses. This remains
+an upstream parser-coverage limitation; no transformed source is fed to SAST.
+
 ## 2026-11-01 — SecLists architecture and stage-resume contract
 
 Clarified the SecLists flow in [architecture](architecture.md): explicit check/list

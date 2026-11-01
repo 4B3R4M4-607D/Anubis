@@ -145,8 +145,8 @@ func selectSemgrepInputs(js map[string][]byte) (map[string][]byte, []string) {
 
 func summarizeSemgrepErrors(rawErrors []json.RawMessage, urls map[string]string, scrub []func(string) string) string {
 	type semgrepError struct {
-		Type string `json:"type"`
-		Path string `json:"path"`
+		Type json.RawMessage `json:"type"`
+		Path string          `json:"path"`
 	}
 	counts := map[string]int{}
 	for _, raw := range rawErrors {
@@ -155,7 +155,13 @@ func summarizeSemgrepErrors(rawErrors []json.RawMessage, urls map[string]string,
 			counts["unclassified analysis error"]++
 			continue
 		}
-		kind := strings.ToLower(strings.TrimSpace(item.Type))
+		kind, skippedRanges := semgrepErrorKind(item.Type)
+		kind = strings.TrimSpace(kind)
+		if kind == "PartialParsing" {
+			kind = "partial parsing"
+		} else {
+			kind = strings.ToLower(kind)
+		}
 		if kind == "" {
 			kind = "unclassified analysis error"
 		}
@@ -166,7 +172,11 @@ func summarizeSemgrepErrors(rawErrors []json.RawMessage, urls map[string]string,
 				location = scrub[0](location)
 			}
 		}
-		counts[kind+" at "+location]++
+		description := kind + " at " + location
+		if skippedRanges > 0 {
+			description += fmt.Sprintf(" (%d skipped token ranges)", skippedRanges)
+		}
+		counts[description]++
 	}
 	parts := make([]string, 0, len(counts))
 	for item, count := range counts {
@@ -180,6 +190,25 @@ func summarizeSemgrepErrors(rawErrors []json.RawMessage, urls map[string]string,
 		parts = append(parts[:5], fmt.Sprintf("and %d more error groups", len(parts)-5))
 	}
 	return fmt.Sprintf("Semgrep reported %d parse/analysis errors: %s; static coverage is partial", len(rawErrors), strings.Join(parts, ", "))
+}
+
+func semgrepErrorKind(raw json.RawMessage) (string, int) {
+	var label string
+	if json.Unmarshal(raw, &label) == nil {
+		return label, 0
+	}
+	var tagged []json.RawMessage
+	if json.Unmarshal(raw, &tagged) != nil || len(tagged) == 0 || json.Unmarshal(tagged[0], &label) != nil {
+		return "unclassified analysis error", 0
+	}
+	if label != "PartialParsing" || len(tagged) < 2 {
+		return label, 0
+	}
+	var skipped []json.RawMessage
+	if json.Unmarshal(tagged[1], &skipped) != nil {
+		return label, 0
+	}
+	return label, len(skipped)
 }
 
 func semgrepArguments(rules, sourceDir string) []string {
