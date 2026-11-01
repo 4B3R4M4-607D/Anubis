@@ -52,6 +52,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	fs.Var(&postForms, "post-form", "authorize one exact POST form action URL; repeatable; credential forms remain manual")
 	skipDalfox := fs.Bool("skip-dalfox", false, "reserve tool budget for other targeted verifiers")
 	skipNuclei := fs.Bool("skip-nuclei", false, "skip template scanning; reserve budget for targeted verifiers")
+	wpScanEnabled := fs.Bool("wpscan", false, "run managed WPScan against explicit in-scope WordPress candidate origins")
+	wpscanAPIKey := fs.String("wpscan-apikey", "", "WPScan API token; runtime only (or use WPSCAN_API_TOKEN)")
 	var nucleiTemplateIDs values
 	fs.Var(&nucleiTemplateIDs, "nuclei-template-id", "limit managed Nuclei to this reviewed template ID; repeat up to 10")
 	skipKatana := fs.Bool("skip-katana", false, "skip external crawl; preserve budget for candidate verifiers")
@@ -97,6 +99,18 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if *builtinOnly && (len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0) {
 		return fmt.Errorf("external verifiers require tools; remove --builtin-only")
 	}
+	if *builtinOnly && *wpScanEnabled {
+		return fmt.Errorf("WPScan requires the external-tool gateway; remove --builtin-only")
+	}
+	if *wpscanAPIKey != "" && !*wpScanEnabled {
+		return fmt.Errorf("--wpscan-apikey requires --wpscan")
+	}
+	if strings.ContainsAny(*wpscanAPIKey, "\r\n\x00") {
+		return fmt.Errorf("invalid WPScan API token")
+	}
+	if *wpscanAPIKey == "" && *wpScanEnabled {
+		*wpscanAPIKey = os.Getenv("WPSCAN_API_TOKEN")
+	}
 	if len(nucleiTemplateIDs) > 10 || len(nucleiTemplateIDs) > 0 && *skipNuclei {
 		return fmt.Errorf("Nuclei template IDs require Nuclei and are limited to 10")
 	}
@@ -133,7 +147,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	includes = append(includes, fs.Args()...)
 	if *resumeID != "" {
-		if len(includes) > 0 || len(excludes) > 0 || *input != "" || *oos != "" || *requestFile != "" || *workflowFile != "" || len(postForms) > 0 || len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0 {
+		if len(includes) > 0 || len(excludes) > 0 || *input != "" || *oos != "" || *requestFile != "" || *workflowFile != "" || len(postForms) > 0 || len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0 || *wpScanEnabled || *wpscanAPIKey != "" {
 			return fmt.Errorf("resume restores original scope and cannot replay explicit requests, workflows or external verifiers")
 		}
 		var err error
@@ -285,7 +299,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		}
 		visited = removeURLs(visited, assets)
 	}
-	opts := scan.Options{ResumeCursor: parent.CrawlCursor, ResumeIncomplete: resumeIncomplete, DiscoveryCache: *discoveryCache, ResumeFrom: *resumeID, ResumeTasks: parent.Frontier, Visited: visited, Checkpoint: func(r model.Result) error {
+	runtimeSecrets := []string{}
+	if *wpscanAPIKey != "" {
+		runtimeSecrets = append(runtimeSecrets, *wpscanAPIKey)
+	}
+	opts := scan.Options{RuntimeSecrets: runtimeSecrets, ResumeCursor: parent.CrawlCursor, ResumeIncomplete: resumeIncomplete, DiscoveryCache: *discoveryCache, ResumeFrom: *resumeID, ResumeTasks: parent.Frontier, Visited: visited, Checkpoint: func(r model.Result) error {
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return db.SaveResult(saveCtx, r)
@@ -328,7 +346,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	issues := []model.Issue{}
 	versions := map[string]string{}
 	m := toolchain.Manager{Dir: paths.Tools}
-	requiredTools := requiredScanTools(*builtinOnly, *resumeSemgrep, *skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0, hasWildcardScope(e.Policy().Include))
+	requiredTools := requiredScanTools(*builtinOnly, *resumeSemgrep, *skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0, *wpScanEnabled, hasWildcardScope(e.Policy().Include))
 	registry := map[string]toolchain.Tool{}
 	for _, tool := range toolchain.Registry {
 		registry[tool.Name] = tool
@@ -386,7 +404,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	initialToolPlan := []string{}
 	if !*builtinOnly {
-		initialToolPlan = verifierToolPlan(*skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0)
+		initialToolPlan = verifierToolPlan(*skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0, *wpScanEnabled)
 	}
 	e.SetToolPlan(initialToolPlan)
 	toolRuns := []model.ToolRun{}
@@ -498,10 +516,17 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			dalfoxCandidates = dalfoxCandidates[:10]
 			issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 10"})
 		}
-		toolPlan := postCrawlToolPlan(len(targets), len(dalfoxCandidates), len(sqlmapTargets) > 0, *skipNuclei)
+		wpScanTargets := []string{}
+		if *wpScanEnabled {
+			wpScanTargets = selectWPScanTargets(includes, result.Endpoints, e.Policy())
+			if len(wpScanTargets) == 0 {
+				issues = append(issues, model.Issue{Stage: "wpscan", Reason: "no exact in-scope host target available; WPScan skips wildcard-only scope"})
+			}
+		}
+		toolPlan := postCrawlToolPlan(len(targets), len(dalfoxCandidates), len(sqlmapTargets) > 0, *skipNuclei, len(wpScanTargets) > 0)
 		e.SetToolPlan(toolPlan)
 		for _, tool := range toolPlan {
-			if tool == "nuclei" || tool == "dalfox" {
+			if tool == "nuclei" || tool == "dalfox" || tool == "wpscan" {
 				var findings []model.Finding
 				var runErr error
 				started := time.Now()
@@ -514,6 +539,16 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				case "dalfox":
 					e.SetToolPhase("dalfox")
 					findings, runErr = network.DalfoxSelected(toolCtx, dalfoxCandidates)
+				case "wpscan":
+					e.SetToolPhase("wpscan")
+					for _, target := range wpScanTargets {
+						var current []model.Finding
+						current, _, _, runErr = network.WPScan(toolCtx, target, *wpscanAPIKey)
+						findings = append(findings, current...)
+						if runErr != nil {
+							break
+						}
+					}
 				}
 				finishTool()
 				templateHash := ""
@@ -797,13 +832,16 @@ func semgrepStageStatus(stageErr error, cancelled bool) string {
 	return "failed"
 }
 
-func verifierToolPlan(skipKatana, skipNuclei, skipDalfox, runSQLMap bool) []string {
+func verifierToolPlan(skipKatana, skipNuclei, skipDalfox, runSQLMap, runWPScan bool) []string {
 	plan := []string{}
 	if !skipKatana {
 		plan = append(plan, "katana")
 	}
 	if !skipNuclei {
 		plan = append(plan, "nuclei")
+	}
+	if runWPScan {
+		plan = append(plan, "wpscan")
 	}
 	if !skipDalfox {
 		plan = append(plan, "dalfox")
@@ -814,7 +852,7 @@ func verifierToolPlan(skipKatana, skipNuclei, skipDalfox, runSQLMap bool) []stri
 	return plan
 }
 
-func requiredScanTools(builtinOnly, resumeSemgrep, skipKatana, skipNuclei, skipDalfox, runSQLMap, wildcard bool) []string {
+func requiredScanTools(builtinOnly, resumeSemgrep, skipKatana, skipNuclei, skipDalfox, runSQLMap, runWPScan, wildcard bool) []string {
 	if builtinOnly {
 		if resumeSemgrep {
 			return []string{"semgrep"}
@@ -830,6 +868,9 @@ func requiredScanTools(builtinOnly, resumeSemgrep, skipKatana, skipNuclei, skipD
 	}
 	if !skipNuclei {
 		required = append(required, "nuclei")
+	}
+	if runWPScan {
+		required = append(required, "wpscan")
 	}
 	if !skipDalfox {
 		required = append(required, "dalfox")
@@ -903,8 +944,11 @@ func makeToolRun(name, status string, versions map[string]string, templateSHA st
 		TemplateSHA256: templateSHA, Requests: requests, Allowance: allowance, Findings: findings, Duration: duration}
 }
 
-func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei bool) []string {
+func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei, runWPScan bool) []string {
 	plan := []string{}
+	if runWPScan {
+		plan = append(plan, "wpscan")
+	}
 	if targets > 0 && !skipNuclei {
 		plan = append(plan, "nuclei")
 	}

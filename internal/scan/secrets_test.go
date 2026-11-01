@@ -8,6 +8,17 @@ import (
 	"testing"
 )
 
+func TestRuntimeSecretsAreScrubbed(t *testing.T) {
+	const token = "wpscan-api-token-canary-12345"
+	e, err := New(Options{Include: []string{"https://lab.example"}, Threads: 1, Rate: 1, MaxPages: 1, MaxRequests: 10, RuntimeSecrets: []string{token}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := e.Scrub("token=" + token); strings.Contains(got, token) || !strings.Contains(got, "[REDACTED]") {
+		t.Fatalf("runtime token was not scrubbed: %q", got)
+	}
+}
+
 func TestMaskSecret(t *testing.T) {
 	masked := maskSecret("AKIAIOSFODNN7EXAMPLE")
 	if !strings.HasPrefix(masked, "AKIA") || strings.Contains(masked, "IOSFODNN7EXAMPLE") {

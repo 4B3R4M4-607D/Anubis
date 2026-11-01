@@ -93,6 +93,23 @@ removes Nuclei from both execution and fair tool-budget allocation. A large
 template set may still consume its bounded phase and leave the scan partial; that
 is a coverage gap, not a clean result.
 
+WPScan is an optional, operator-enabled WordPress stage. The CLI selects at most
+five observed, concrete origins from non-wildcard include rules; it does not
+infer a WordPress installation from a banner and launch scans automatically.
+The official Ruby gem and database are kept under Anubis's user data home,
+installed without sudo, version-probed and package-hash checked. Ruby >= 3.3 and
+RubyGems remain host prerequisites. During scans WPScan receives private
+output/cache paths, one thread, target gateway proxying, and bounded timeouts and
+retries. Target requests pass scope and request-budget checks. Without an API
+token it identifies WordPress and passively visible components; only with
+`--wpscan-apikey` or `WPSCAN_API_TOKEN` does Anubis enable vulnerable plugin/theme
+checks. Tokens are runtime secrets and scrubbed from evidence. API lookup sends
+component/version data to WPScan outside the target gateway, so the operator
+must opt in. WPScan JSON becomes `observation` or `potential`, never a verified
+finding. Anubis does not forward `-H`, imported cookies or authenticated sessions
+to WPScan. User enumeration, credential guessing, uploads and destructive checks
+are disabled. WPScan has separate license terms; operators must review them.
+
 Dalfox can verify Anubis reflection candidates or scan an operator-supplied,
 scoped GET URL through `--dalfox-target` (up to ten). For v3, it skips discovery
 and tests only the unique query parameter names present in that exact URL, avoiding
@@ -107,7 +124,8 @@ same-origin URL. The browser is not launched by Anubis.
 
 The CLI derives a per-scan dependency set before installation and snapshotting.
 `--builtin-only` needs no external binaries. A normal scan uses Semgrep, the
-parser-based DOM sink analyzer, and enabled Katana/Nuclei/Dalfox phases. Subfinder
+parser-based DOM sink analyzer, and enabled Katana/Nuclei/Dalfox phases. WPScan is
+installed, updated and frozen only when `--wpscan` is selected. Subfinder
 is needed only for wildcard scope, and sqlmap only for explicit `--sqlmap-target`
 requests. Skipped tools are not installed, updated, or frozen. `--no-update`
 suppresses automatic installation/update and leaves missing

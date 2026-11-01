@@ -50,6 +50,7 @@ type Options struct {
 	Seeds                                          []string
 	Discovered                                     map[string]bool
 	Headers                                        http.Header // Runtime only; never persisted.
+	RuntimeSecrets                                 []string    // Scrubbed from tool output and evidence.
 
 	tlsConfig *tls.Config // Derived by New; never set by callers.
 }
@@ -230,6 +231,11 @@ func New(opts Options) (*Engine, error) {
 		}
 	}
 	secrets := headerSecrets(opts.Headers)
+	for _, secret := range opts.RuntimeSecrets {
+		if secret != "" {
+			secrets = append(secrets, secret)
+		}
+	}
 	if opts.Cookies != nil {
 		secrets = append(secrets, headerSecrets(http.Header{"Cookie": opts.Cookies.values})...)
 	}

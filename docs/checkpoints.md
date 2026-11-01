@@ -1331,3 +1331,23 @@ still needs confirmation against the full 9-entry scope list.
 
 No lab reset, no toolchain update, no external tool invocation and no push. Commit
 subject: `feat: add built-in SQL injection verifier and harden workflow controls`.
+
+## 2026-11-02 — optional WPScan stage
+
+Added managed WPScan installation (official Ruby gem in the selected Anubis data
+home; no sudo), package integrity pinning and local DB update; optional CLI
+`--wpscan` / `--wpscan-apikey` with `WPSCAN_API_TOKEN` fallback; five observed
+concrete scope roots maximum; passive single-thread scan through the target gateway
+and shared request budget. API token is runtime-only and scrubbed. API requests
+are explicit because WPScan receives component/version identifiers outside the
+target gateway. Advisories remain `potential`; component/version detections are
+`observation`. Current adapter does not forward Anubis auth headers/cookies. See
+README, architecture, developer TODO, handoff and progress for boundaries.
+
+Local loopback fixture scan `f59813f85f84d22b87ebb21c`: WPScan 4.2.0, 5 target
+requests, 4 observations, no API token, no public target. This validates the
+managed binary/database/gateway mechanics, not real WordPress coverage or advisory
+accuracy. `make verify` passed after the final source/test changes (69-case corpus,
+race suite, checkpoint isolation, DOM SAST and OAST fixtures). Pending work:
+WordPress positive/patched lab, operator-provided API token integration, auth
+forwarding design and accuracy measurements. No commit/push performed.

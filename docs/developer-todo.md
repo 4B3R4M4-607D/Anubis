@@ -16,6 +16,28 @@ Browser XSS (§5) tetap opsional dan belum dikerjakan. Assessment InstaDeep teta
 ditahan: snapshot lokal 2025 berisi 9 baris scope, tetapi belum dibandingkan dengan
 policy live. Sesi terbaru dicatat di
 [hermes.md](hermes.md).
+
+## WPScan integration (2026-11-02)
+
+- [x] Tambahkan WPScan sebagai dependency opsional hanya saat `--wpscan` dipilih;
+  installer gem user-local dan database updater tidak memakai sudo.
+- [x] Tambahkan `--wpscan-apikey` dan `WPSCAN_API_TOKEN`; token runtime saja,
+  disunting dari hasil. Tanpa token, identifikasi pasif; dengan token, advisories
+  plugin/theme diaktifkan.
+- [x] Batasi pemilihan ke lima origin konkret observed dan in-scope, satu thread,
+  passive mode, gateway target, timeout/retries serta shared request cap.
+- [x] Parse JSON terstruktur jadi `observation` / `potential`; jangan promote
+  WPScan advisory ke verified. Fixture lokal: WPScan 4.2.0, 5 target requests,
+  4 observations, tanpa API token atau request ke target publik.
+- [x] Dokumentasikan egress disclosure API, kuota, lisensi upstream, dan belum
+  adanya dukungan session `-H`/cookie pada adapter.
+- [ ] Latih pada WordPress lab nyata/patched pair bila ada, dengan API key test
+  yang operator sengaja sediakan; tanpa API key hanya identifikasi dan parser
+  advisory diuji menggunakan fixture JSON.
+- [ ] Riset forwarding auth ke WPScan secara aman: tentukan origin/header boundary,
+  redaksi, cookie lifecycle, gateway enforcement, dan tests sebelum implementasi.
+- [ ] Ukur request coverage dan precision/recall pada WordPress fixture; jangan
+  menyamakan version/advisory match dengan exploitability.
 Status: supervised beta bersyarat; kerjakan berurutan dan catat hasil di
 [progress.md](progress.md).
 

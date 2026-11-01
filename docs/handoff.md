@@ -636,3 +636,26 @@ not establish a valid login or even a working app (bWAPP returned a DB error wit
 Record expected vs observed behavior and access/method/browser gaps separately
 from detector FN. Update docs, run checks, then create a local Git checkpoint.
 Do not push/publish without an explicit request.
+
+## WPScan integration checkpoint — 2026-11-02
+
+WPScan was added after the scope-preflight checkpoint. `--wpscan` is opt-in;
+`--wpscan-apikey` / `WPSCAN_API_TOKEN` enables its vulnerability API checks. Ruby
+>=3.3 + RubyGems are host prerequisites, but the official WPScan gem and data
+cache live under the selected Anubis home and install/update without sudo. The
+adapter limits scanning to five observed in-scope concrete origins, passive
+checks, one thread, target gateway and shared rate/request limits. It does not
+forward Anubis authentication headers or cookie sessions. API traffic bypasses
+the target gateway and discloses component/version data to WPScan; operator consent
+and upstream license review are required. Findings are `potential` advisories or
+`observation` records, never verified. Details and limitations are in README and
+[architecture](architecture.md).
+
+Validation: `go test ./internal/adapters ./internal/cli ./internal/toolchain ./internal/scan`
+passed. Local loopback fixture scan `f59813f85f84d22b87ebb21c` with WPScan 4.2.0
+completed: 5 target-tool requests, 4 observations, zero potentials, no API token.
+This proves the managed local database and gateway path work, not real WordPress
+coverage or advisory accuracy. No external target was contacted. Remaining WPScan
+work: repeat on a dedicated WordPress positive/patched fixture, test API-key flow
+only with an operator-provided key, and design authenticated-session forwarding
+before implementing it.

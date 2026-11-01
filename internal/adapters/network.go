@@ -30,6 +30,10 @@ type NetworkOptions struct {
 	Scrub                  func(string) string
 }
 
+func (o NetworkOptions) WPScan(ctx context.Context, target, apiToken string) ([]model.Finding, string, int, error) {
+	return (WPScanOptions{Manager: o.Manager, Proxy: o.Proxy, CAFile: o.CAFile, Scratch: o.Scratch, Rate: o.Rate, Policy: o.Policy, Scrub: o.Scrub}).Run(ctx, target, apiToken)
+}
+
 func (o NetworkOptions) clean(s string) string {
 	if o.Scrub != nil {
 		return o.Scrub(s)

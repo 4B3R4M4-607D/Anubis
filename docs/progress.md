@@ -1155,3 +1155,32 @@ returned HTTP 401. Scan `7e8569d79ac99d4c5637d88a` recorded the access gap and d
 not mutate/probe the body after denial. No account or application data was changed.
 This validates access-gate handling only; authenticated writes and login-abuse
 detection remain open.
+
+## 2026-11-02 — managed WPScan integration
+
+Added optional `--wpscan` and `--wpscan-apikey` (`WPSCAN_API_TOKEN` fallback). The
+official Ruby gem installs under Anubis's user data directory without sudo, is
+version/probe checked and package-hash pinned; the local WPScan database is
+updated with managed install/update. Per-scan selection is limited to at most five
+observed concrete origins from explicit non-wildcard scope. WPScan runs passive,
+single-threaded and through the target gateway with shared rate/request budgets,
+short timeouts and zero retries. API lookups are opt-in and run outside the target
+gateway; docs explicitly describe component/version disclosure, quota and upstream
+license caveat. Runtime API tokens are scrubbed from outputs. Current adapter does
+not forward Anubis cookies/headers or authenticated state. Advisories map to
+`potential`, component/version evidence to `observation`.
+
+Local proof: WPScan 4.2.0 against the loopback WordPress-shaped fixture; scan
+`f59813f85f84d22b87ebb21c` completed with 5 WPScan target requests (16 total), 4
+observations, zero potentials, and no API key/external vulnerability lookup. This
+checks installation, database availability, scope/gateway and JSON parsing, not
+WPScan advisory accuracy or real WordPress coverage. API-key path is covered with
+unit-level argument/parser/redaction logic; a real token must be supplied by the
+operator before an API integration run.
+
+Nuclei review: current integration uses managed hash-locked HTTP templates, OAST
+disabled, intrusive/DOS/fuzz/bruteforce tags excluded, and the same request gateway
+and phase cap. Exact `--nuclei-template-id` is available for targeted fast checks;
+broad runs can exhaust the bounded Nuclei allocation and become partial. Current
+template findings remain `potential`. WPScan and Nuclei remain separate optional
+stages with explicit evidence and provenance.

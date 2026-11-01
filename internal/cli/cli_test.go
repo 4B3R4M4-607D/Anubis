@@ -15,6 +15,7 @@ import (
 
 	"anubis/internal/adapters"
 	"anubis/internal/model"
+	"anubis/internal/scope"
 )
 
 func TestToolFailureMessageExplainsGatewayBudgetCancellation(t *testing.T) {
@@ -215,28 +216,28 @@ func TestNucleiTemplateSelectorRejectsPaths(t *testing.T) {
 }
 
 func TestVerifierToolPlanHonorsNucleiSkip(t *testing.T) {
-	got := verifierToolPlan(true, true, true, true)
+	got := verifierToolPlan(true, true, true, true, false)
 	if strings.Join(got, ",") != "sqlmap" {
 		t.Fatalf("skipped verifiers retained in tool budget plan: %v", got)
 	}
-	got = verifierToolPlan(false, false, false, true)
-	if strings.Join(got, ",") != "katana,nuclei,dalfox,sqlmap" {
+	got = verifierToolPlan(false, false, false, true, true)
+	if strings.Join(got, ",") != "katana,nuclei,wpscan,dalfox,sqlmap" {
 		t.Fatalf("default phase order changed: %v", got)
 	}
 }
 
 func TestRequiredScanTools(t *testing.T) {
-	if got := requiredScanTools(true, false, false, false, false, false, true); len(got) != 0 {
+	if got := requiredScanTools(true, false, false, false, false, false, false, true); len(got) != 0 {
 		t.Fatalf("builtin scan required tools = %v", got)
 	}
-	if got := requiredScanTools(true, true, false, false, false, false, false); strings.Join(got, ",") != "semgrep" {
+	if got := requiredScanTools(true, true, false, false, false, false, false, false); strings.Join(got, ",") != "semgrep" {
 		t.Fatalf("Semgrep resume tools = %v", got)
 	}
-	got := requiredScanTools(false, false, true, true, true, true, true)
+	got := requiredScanTools(false, false, true, true, true, true, false, true)
 	if strings.Join(got, ",") != "semgrep,dom-sast,subfinder,sqlmap" {
 		t.Fatalf("selected scan tools = %v", got)
 	}
-	got = requiredScanTools(false, false, false, false, false, false, false)
+	got = requiredScanTools(false, false, false, false, false, false, false, false)
 	if strings.Join(got, ",") != "semgrep,dom-sast,katana,nuclei,dalfox" {
 		t.Fatalf("default scan tools = %v", got)
 	}
@@ -285,13 +286,31 @@ func TestSemgrepStageStatusDistinguishesPartialCoverageFromFailure(t *testing.T)
 }
 
 func TestPostCrawlToolPlanOnlyAllocatesRunnablePhases(t *testing.T) {
-	if got := postCrawlToolPlan(0, 0, true, false); strings.Join(got, ",") != "sqlmap" {
+	if got := postCrawlToolPlan(0, 0, true, false, false); strings.Join(got, ",") != "sqlmap" {
 		t.Fatalf("unrunnable Nuclei/Dalfox phases retained: %v", got)
 	}
-	if got := postCrawlToolPlan(0, 2, true, false); strings.Join(got, ",") != "dalfox,sqlmap" {
+	if got := postCrawlToolPlan(0, 2, true, false, false); strings.Join(got, ",") != "dalfox,sqlmap" {
 		t.Fatalf("explicit Dalfox candidates should not reserve Nuclei: %v", got)
 	}
-	if got := postCrawlToolPlan(4, 1, false, true); strings.Join(got, ",") != "dalfox" {
+	if got := postCrawlToolPlan(4, 1, false, true, false); strings.Join(got, ",") != "dalfox" {
 		t.Fatalf("skipped Nuclei retained in downstream allocation: %v", got)
+	}
+	if got := postCrawlToolPlan(4, 0, false, false, true); strings.Join(got, ",") != "wpscan,nuclei" {
+		t.Fatalf("WPScan fast-target stage missing/ordered incorrectly: %v", got)
+	}
+}
+
+func TestSelectWPScanTargetsUsesExplicitInScopeRootsOnly(t *testing.T) {
+	policy, err := scope.New([]string{"https://wp.example/blog", "*.wild.example"}, []string{"https://wp.example/blog/private"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoints := []model.Endpoint{{URL: "https://wp.example/blog/index.php"}}
+	got := selectWPScanTargets([]string{"https://wp.example/blog", "*.wild.example"}, endpoints, policy)
+	if strings.Join(got, ",") != "https://wp.example/blog/" {
+		t.Fatalf("WPScan selected non-exact or out-of-scope targets: %v", got)
+	}
+	if got := selectWPScanTargets([]string{"*.wild.example"}, endpoints, policy); len(got) != 0 {
+		t.Fatalf("wildcard-only scope should not auto-select WordPress roots: %v", got)
 	}
 }

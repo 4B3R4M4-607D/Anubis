@@ -500,6 +500,37 @@ arbitrary template paths or wildcards through this flag. For example, the pinned
 This is a technology-detection control, not a vulnerability finding. Template
 matches remain `potential` and require operator reproduction.
 
+### Optional WordPress assessment with WPScan
+
+WPScan is an explicit opt-in stage. It runs only against up to five concrete,
+non-wildcard in-scope origins that Anubis observed during crawl; Anubis does not
+automatically run it on every target. Ruby >= 3.3 and RubyGems must be available
+on `PATH`. Anubis installs the official gem in its user data home without sudo,
+updates WPScan's local vulnerability database during managed install/update, and
+uses one thread with the shared request gateway/rate budget:
+
+```sh
+./bin/anubis --home ./anubis-data scan --target https://wordpress.example/ \
+  --wpscan --wpscan-apikey "$WPSCAN_API_TOKEN"
+```
+
+You may omit `--wpscan-apikey` and set `WPSCAN_API_TOKEN` in the environment.
+Without an API token, WPScan performs passive WordPress/component identification;
+with a token, Anubis also enables WPScan's vulnerable plugin/theme checks. API
+results are advisory and stay `potential`; version/component observations stay
+`observation`. WPScan uses its [own license](https://github.com/wpscanteam/wpscan/blob/master/LICENSE),
+including a commercial-license requirement for commercial use; check its terms
+before using or redistributing it. A token enables requests to
+WPScan's vulnerability API, which discloses detected WordPress/plugin/theme
+versions to that service and consumes the account's API quota. The token is passed
+to the child process through its environment and scrubbed from Anubis outputs.
+
+This adapter currently does not forward Anubis `-H`, imported cookies, or a logged-in
+session to WPScan. It uses passive detection, does not enumerate users or brute
+force credentials, and does not attempt uploads or destructive checks. If WPScan
+is unavailable or the host has no RubyGems, `tools install wpscan` reports that
+dependency; Anubis does not install system Ruby or request sudo.
+
 Netscape cookie snapshots can be imported with `--cookies-file private/cookies.txt`
 or the input-only alias `--cookie-jar`. Cookies obey domain/path/Secure/expiry
 and the explicit target-origin boundary. Import does not write the source file,
@@ -670,6 +701,7 @@ with unrelated executables on `PATH`. A successful version probe means
 
 ```sh
 ./bin/anubis --home ./anubis-data tools install all
+./bin/anubis --home ./anubis-data tools install wpscan
 ./bin/anubis --home ./anubis-data tools import --name katana --path /usr/local/bin/katana
 ./bin/anubis --home ./anubis-data tools rollback katana
 ./bin/anubis --home ./anubis-data templates update

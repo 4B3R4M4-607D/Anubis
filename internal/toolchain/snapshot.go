@@ -41,6 +41,12 @@ func (m Manager) FreezeSelected(dir string, names []string) (Manager, map[string
 		if e = os.Link(file, filepath.Join(dest, tool.Name)); e != nil {
 			return Manager{}, nil, fmt.Errorf("snapshot tool %s: %w", tool.Name, e)
 		}
+		if lock.PackageSHA256 != "" {
+			packageSource := filepath.Join(m.Dir, tool.Name, lock.Version, "gems")
+			if e = os.Symlink(packageSource, filepath.Join(dest, "gems")); e != nil {
+				return Manager{}, nil, fmt.Errorf("snapshot package %s: %w", tool.Name, e)
+			}
+		}
 		b, e := json.Marshal(lock)
 		if e != nil {
 			return Manager{}, nil, e
@@ -52,6 +58,14 @@ func (m Manager) FreezeSelected(dir string, names []string) (Manager, map[string
 			return Manager{}, nil, e
 		}
 		versions[tool.Name] = lock.Version + " sha256:" + lock.SHA256
+	}
+	if selected["wpscan"] {
+		dataSource := filepath.Join(m.Dir, "wpscan-data")
+		if _, err := os.Stat(dataSource); err == nil {
+			if err = os.Symlink(dataSource, filepath.Join(dir, "wpscan-data")); err != nil {
+				return Manager{}, nil, fmt.Errorf("snapshot WPScan database: %w", err)
+			}
+		}
 	}
 	return Manager{Dir: dir, Client: m.Client}, versions, nil
 }

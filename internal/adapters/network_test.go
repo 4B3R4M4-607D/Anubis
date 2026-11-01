@@ -45,6 +45,52 @@ func TestNucleiArgumentsCanRestrictPinnedTemplateIDs(t *testing.T) {
 	}
 }
 
+func TestWPScanArgumentsStayTargetProxiedAndAvoidBruteforce(t *testing.T) {
+	args := wpScanArguments("https://wp.example/blog/", "http://127.0.0.1:3456", "/tmp/out.json", 2, true)
+	joined := strings.Join(args, " ")
+	for _, required := range []string{"--enumerate vp,vt", "--plugins-detection passive", "--wp-content-dir wp-content", "--max-threads 1", "--throttle 500", "--proxy-target-only", "--no-update", "--format json"} {
+		if !strings.Contains(joined, required) {
+			t.Fatalf("WPScan args missing %q: %s", required, joined)
+		}
+	}
+	for _, prohibited := range []string{"--passwords", "--username", "--enumerate u", "--random-user-agent"} {
+		if strings.Contains(joined, prohibited) {
+			t.Fatalf("WPScan args include unapproved action %q: %s", prohibited, joined)
+		}
+	}
+	withoutAPI := strings.Join(wpScanArguments("https://wp.example/", "http://127.0.0.1:3456", "/tmp/out.json", 2, false), " ")
+	if strings.Contains(withoutAPI, "--enumerate") {
+		t.Fatalf("vulnerable plugin/theme enumeration requires a WPScan API key: %s", withoutAPI)
+	}
+}
+
+func TestWPScanParserEmitsBoundedPotentialAndHonorsScope(t *testing.T) {
+	p, err := scope.New([]string{"https://wp.example/blog"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := `{"version":{"number":"6.7.1","vulnerabilities":[{"title":"WordPress core issue","fixed_in":"6.7.2","references":{"cve":["CVE-2026-1234"]},"cvss":{"score":"8.1"}}]},"plugins":{"example-plugin":{"name":"Example Plugin","version":{"number":"1.2.0","vulnerabilities":[{"title":"Plugin issue","references":{"url":["https://advisory.example/one"]}}]}}}}`
+	findings, err := parseWPScan(data, "4.2.0", "https://wp.example/blog/", p)
+	if err != nil || len(findings) != 3 {
+		t.Fatalf("WPScan output parse failed: %+v %v", findings, err)
+	}
+	if findings[0].Status != "observation" || findings[0].Severity != "info" {
+		t.Fatalf("WordPress version was not recorded as an observation: %+v", findings[0])
+	}
+	if findings[1].Status != "potential" || findings[1].Severity != "high" || findings[1].Tool != "wpscan/4.2.0" || !strings.Contains(findings[1].Evidence, "CVE-2026-1234") {
+		t.Fatalf("core advisory was not normalized safely: %+v", findings[1])
+	}
+	if findings[2].Status != "potential" || findings[2].Severity != "medium" || findings[2].URL != "https://wp.example/blog/" {
+		t.Fatalf("plugin advisory was not normalized safely: %+v", findings[2])
+	}
+	if _, err = parseWPScan(data, "4.2.0", "https://outside.example/", p); err == nil {
+		t.Fatal("out-of-scope report target accepted")
+	}
+	if _, err = parseWPScan("not-json", "4.2.0", "https://wp.example/blog/", p); err == nil {
+		t.Fatal("malformed WPScan report accepted")
+	}
+}
+
 func TestDalfoxCandidateAndMalformedOutput(t *testing.T) {
 	p, _ := scope.New([]string{"https://lab.example"}, nil)
 	findings, e := parseDalfox(`{"type":"V","param":"q","poc":"controlled fixture"}`, "test", "https://lab.example/?q=1", p)

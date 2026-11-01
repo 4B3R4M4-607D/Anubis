@@ -21,7 +21,8 @@ var Registry = []Tool{
 	{"httpx", []string{"-version"}}, {"katana", []string{"-version"}},
 	{"nuclei", []string{"-version"}}, {"dalfox", []string{"--version"}},
 	{"semgrep", []string{"--version"}}, {"dom-sast", []string{"--version"}},
-	{"sqlmap", []string{"--version"}}, {"interactsh-client", []string{"-version"}},
+	{"sqlmap", []string{"--version"}}, {"wpscan", []string{"--version"}},
+	{"interactsh-client", []string{"-version"}},
 }
 
 type Status struct {

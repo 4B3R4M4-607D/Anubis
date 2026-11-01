@@ -35,7 +35,10 @@ type release struct {
 	Tag    string  `json:"tag_name"`
 	Assets []Asset `json:"assets"`
 }
-type Lock struct{ Name, Version, SHA256, Source string }
+type Lock struct {
+	Name, Version, SHA256, Source string
+	PackageSHA256                 string `json:"package_sha256,omitempty"`
+}
 
 var repos = map[string]string{"subfinder": "projectdiscovery/subfinder", "dnsx": "projectdiscovery/dnsx", "httpx": "projectdiscovery/httpx", "katana": "projectdiscovery/katana", "nuclei": "projectdiscovery/nuclei", "dalfox": "hahwul/dalfox", "interactsh-client": "projectdiscovery/interactsh"}
 var versionPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$`)
@@ -116,6 +119,9 @@ func findTool(name string) (Tool, error) {
 }
 
 func (m Manager) Install(ctx context.Context, name string) (Lock, error) {
+	if name == "wpscan" {
+		return m.installWPScan(ctx)
+	}
 	if name == "dom-sast" {
 		return m.installDOMSAST(ctx)
 	}
@@ -298,6 +304,14 @@ func (m Manager) activate(name, tmp string, lock Lock) error {
 		return e
 	} else {
 		// Never silently reuse a corrupted existing version directory.
+		manifestData, e := os.ReadFile(filepath.Join(dest, "manifest.json"))
+		if e != nil {
+			return e
+		}
+		var existing Lock
+		if e = json.Unmarshal(manifestData, &existing); e != nil || existing != lock {
+			return fmt.Errorf("existing version manifest mismatch")
+		}
 		data, e := os.ReadFile(filepath.Join(dest, name))
 		if e != nil {
 			return e
@@ -394,6 +408,12 @@ func (m Manager) Snapshot(name string) (Lock, string, error) {
 	h := sha256.Sum256(data)
 	if hex.EncodeToString(h[:]) != lock.SHA256 {
 		return Lock{}, "", fmt.Errorf("managed binary checksum mismatch")
+	}
+	if lock.PackageSHA256 != "" {
+		packageDigest, digestErr := treeSHA256(filepath.Join(filepath.Dir(file), "gems"))
+		if digestErr != nil || packageDigest != lock.PackageSHA256 {
+			return Lock{}, "", fmt.Errorf("managed package checksum mismatch")
+		}
 	}
 	return lock, file, nil
 }
