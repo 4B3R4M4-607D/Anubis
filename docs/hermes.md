@@ -1696,3 +1696,14 @@ OAST provider was contacted.
 Summary: `anubis-data/training/20261101T232913-tools-seven/summary.json`; app-level
 request counts, scan IDs and stages are in [lab-coverage-matrix.md](lab-coverage-matrix.md).
 `make check` passed before this replay. No code changed in this follow-up.
+
+## Follow-up — clean user-local toolchain install (2026-11-01)
+
+Installed all registered dependencies into a new mode-0700 `/tmp` Anubis home as
+UID 1000 using `tools install all`; no sudo command was invoked. `tools status` and
+`doctor --json` both detected 10/10 tools. All 10,817 entries were owned by UID
+1000. The install occupied 790,720,694 bytes and needed network registries. The
+temporary binaries were removed after a mode-0600 summary was recorded at
+`anubis-data/training/fresh-install-20261101.json`. This proves fresh Linux
+installation only, not offline or cross-OS portability. No scan target was
+contacted.

@@ -1,5 +1,16 @@
 # Current progress
 
+## 2026-11-01 — fresh toolchain installation without sudo
+
+Created a clean mode-0700 data home under `/tmp` as UID 1000 and ran
+`anubis tools install all` without invoking sudo. All ten registered tools installed;
+`tools status` and `doctor --json` detected 10/10. Every entry in the home was
+owned by UID 1000. The home occupied 790,720,694 bytes on this filesystem and was
+removed after recording a mode-0600 summary at
+`anubis-data/training/fresh-install-20261101.json`. This verifies a fresh install on
+the current Linux host, not cross-OS portability or offline installation. Tool
+installation used the configured network registries; no scan target was contacted.
+
 ## 2026-11-01 — repeat integrated tool training across seven labs
 
 Replayed the ordinary managed tool plan with `scripts/train-tools-seven.py` after

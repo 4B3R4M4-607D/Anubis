@@ -38,6 +38,12 @@ per-check selection, deterministic filtering, hard request caps, provenance, and
 lab controls. Credential brute force/password spraying remain outside scope; do not
 interpret an upstream directory named “bruteforce” as permission to guess logins.
 
+Fresh-install check: as UID 1000, `tools install all` succeeded in a clean mode-0700
+home without sudo; all 10 tools were detected and every home entry remained UID-1000
+owned. Summary: `anubis-data/training/fresh-install-20261101.json`. The install
+needed network access and used about 791 MB; this is not cross-OS/offline portability
+evidence.
+
 Next priorities: continue the unchecked API lessons only where a reversible request
 and a positive/patched control exist. The DOM SAST replay's manual triage found
 third-party and application-code sink leads, but did not establish exploitability or

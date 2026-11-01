@@ -448,13 +448,18 @@ provider publik atau target eksternal yang dipanggil.
 ## 6. Portabilitas dan recovery lanjutan
 
 - [~] Fresh data home pada host Linux, user UID 1000, `tools install all` selesai
-  tanpa menjalankan sudo; snapshot historis mendeteksi 9/9 tool dan sekarang default
-  data home mendeteksi 10/10 termasuk DOM SAST. `managed-lab` hanya memiliki 7/10;
+  tanpa menjalankan sudo; latest clean-home replay
+  `anubis-data/training/fresh-install-20261101.json`
+  memasang dan mendeteksi 10/10 tool, dengan semua 10.817 entri dimiliki UID 1000
+  dan data home mode `0700` (~791 MB). Snapshot historis mendeteksi 9/9 tool dan
+  default data home mendeteksi 10/10 termasuk DOM SAST. `managed-lab` hanya memiliki
+  7/10;
   Subfinder/dnsx/httpx belum dipasang di sana dan tidak dibutuhkan untuk lab scan saat
   ini. Dalfox v3.2.4 serta legacy v2 import kini sama-sama dideteksi tanpa probe
   jaringan. `templates update` menghasilkan snapshot 14.126 file dengan hash
   terkunci, dan scan Nuclei fixture lokal berhasil. Ini belum membuktikan
-  portabilitas OS/host yang terisolasi.
+  portabilitas OS/host yang terisolasi; install memerlukan koneksi ke release/tool
+  registries, tetapi semua file managed tetap user-local.
 - [x] Ukur wall/CPU/peak RSS/process I/O, request spend per stage, dan ukuran data
   home per service pada fixed seven-lab baseline. Summary
   `20261101T192111-curriculum`; measurements are Anubis process only, not Docker

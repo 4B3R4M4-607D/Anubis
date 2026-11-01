@@ -1,5 +1,15 @@
 # Development checkpoints
 
+## 2026-11-01 — verify a clean no-sudo toolchain install
+
+With UID 1000, ran `tools install all` into a new mode-0700 temporary data home
+without invoking sudo. All 10 tools installed and were detected by both `tools status`
+and `doctor --json`; the 10,817 filesystem entries were all UID-1000-owned.
+The data home used 790,720,694 bytes and was removed after recording the mode-0600
+summary at `anubis-data/training/fresh-install-20261101.json`. This covers this
+Linux host and online registries only; cross-OS and offline install remain open.
+No scan target was contacted.
+
 ## 2026-11-01 — repeat seven-app integrated tool replay
 
 Re-ran `scripts/train-tools-seven.py`; latest private summary is
