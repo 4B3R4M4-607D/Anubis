@@ -306,7 +306,7 @@ func (e *Engine) scriptReferences(source, body string, bases []string, depth int
 				}
 			}
 			reason := ""
-			if depth >= e.options.MaxDepth {
+			if !e.depthAllowed(depth) {
 				reason = "crawl depth reached"
 			}
 			if e.surface(ref.Method, raw, ref.Kind, nil, reason, false) {

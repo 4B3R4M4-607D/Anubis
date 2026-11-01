@@ -61,7 +61,7 @@ Both flags apply to every request, including tool egress through the Anubis
 gateway. An untrusted peer without either flag fails closed: zero endpoints and a
 `fetch` coverage issue — never an empty "clean" result. Minimum TLS version is 1.2.
 
-## 4. Budgets and pacing (defaults are conservative)
+## 4. Optional limits and pacing
 
 ```sh
 anubis scan --target https://app.example.com \
@@ -74,6 +74,9 @@ anubis scan --target https://app.example.com \
   ran, so silence proves nothing.
 - Request count has no default cap. Add `--max-requests N` to cap all requests
   across scan stages; only in that mode is a verifier reserve maintained.
+- `--duration`, `--max-pages` and `--depth` also have no default cap. They become
+  limits only when explicitly supplied. Page count applies to Anubis's crawler;
+  depth is followed link hops for Anubis and Katana, not directory fuzzing depth.
   `--skip-katana/--skip-nuclei/
   --skip-dalfox` remove those stages and leave requests for enabled stages.
 - 429/503 responses are retried with a bounded backoff that honours

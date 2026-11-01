@@ -6,7 +6,9 @@ Current CLI defaults to unlimited request count. `--max-requests N` is the only
 request-count cap and applies across all stages, including tools, retries and
 verification; the old `--tool-max-requests` flag was removed. When a total cap is
 explicitly supplied, crawl/tool traffic preserves a verifier reserve. Rate,
-duration, scope and crawler page/depth bounds remain separate. Check the latest
+scope and configured pacing remain separate. Duration, crawler page count and
+link depth also default to unlimited; the corresponding flags activate those
+bounds. `--depth` is followed link hops, not directory fuzzing depth. Check the latest
 verification result in `docs/progress.md` before using a handoff build.
 
 ## Nuclei coverage clarification — 2026-11-02

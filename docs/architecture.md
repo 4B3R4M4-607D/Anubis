@@ -50,8 +50,14 @@ the same IP is dialed, avoiding a second resolver pass. Private addresses requir
 `--allow-private`. Redirects are handled as explicit subsequent scoped requests.
 The fetcher enforces concurrency, RPS, request budget, bounded retry and body size.
 
-Request-count limiting is opt-in: with no `--max-requests`, the fetcher does not
-cap request count. RPS, duration, scope and crawler page/depth bounds still apply.
+Request-count, duration, crawler page-count and crawler link-depth limits are
+opt-in. With no `--max-requests`, the fetcher does not cap request count. With no
+`--duration`, the scan context has no time deadline; with no `--max-pages` or
+`--depth`, the built-in crawler has no page or link-hop ceiling. Configured RPS,
+scope policy, and operator cancellation still apply. `--max-pages` counts pages
+fetched by Anubis's crawler, and `--depth` counts followed links from a seed in
+both Anubis and Katana; the depth flag does not control hidden-directory wordlist
+checks. Katana receives no implicit duration or endpoint-count cap.
 When `--max-requests N` is explicitly set, it caps the total across crawl, tools,
 retries and verification. In that capped mode, crawl/tool traffic preserve a
 verifier tail of `max/4` clamped to 4..50 requests once the budget reaches 16;

@@ -229,7 +229,7 @@ func (e *Engine) indexOpenAPI(documentURL string, body []byte, depth int, push f
 		e.issue("coverage", documentURL, "OpenAPI catalog operation limit reached")
 	}
 	for _, operation := range operations {
-		if operation.Method == "GET" && !operation.Parameterized && depth < e.options.MaxDepth {
+		if operation.Method == "GET" && !operation.Parameterized && e.depthAllowed(depth) {
 			if allowed, _ := e.policy.Allows(operation.URL); allowed {
 				push(operation.URL, "openapi-get", depth+1)
 			} else {
@@ -240,7 +240,7 @@ func (e *Engine) indexOpenAPI(documentURL string, body []byte, depth int, push f
 		reason := "method indexed only; request bodies are never inferred or sent from the catalog"
 		if operation.Method == "GET" && operation.Parameterized {
 			reason = "path parameters require an operator supplied value"
-		} else if operation.Method == "GET" && depth >= e.options.MaxDepth {
+		} else if operation.Method == "GET" && !e.depthAllowed(depth) {
 			reason = "crawl depth reached"
 		}
 		e.surface(operation.Method, operation.URL, "openapi", nil, reason, false)

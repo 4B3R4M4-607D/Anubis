@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -48,6 +49,21 @@ func TestNucleiRefusesSingleTemplateFallbackWithoutSnapshot(t *testing.T) {
 	_, err := (NetworkOptions{}).Nuclei(context.Background(), []string{"https://lab.example/"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "managed Nuclei template snapshot unavailable") {
 		t.Fatalf("missing template snapshot was not reported clearly: %v", err)
+	}
+}
+
+func TestKatanaUsesOperatorDepthAndNoImplicitDurationOrEndpointCap(t *testing.T) {
+	args := katanaArguments("https://lab.example/", "http://127.0.0.1:1234", 25, 25, 0)
+	joined := strings.Join(args, " ")
+	if !strings.Contains(joined, "-d "+strconv.Itoa(int(^uint(0)>>1))) {
+		t.Fatalf("unbounded default depth was not passed to Katana: %s", joined)
+	}
+	if strings.Contains(joined, "-ct") {
+		t.Fatalf("Katana got an implicit crawl-duration cap: %s", joined)
+	}
+	args = katanaArguments("https://lab.example/", "http://127.0.0.1:1234", 4, 5, 7)
+	if !strings.Contains(strings.Join(args, " "), "-d 7") {
+		t.Fatalf("operator depth was not passed to Katana: %v", args)
 	}
 }
 

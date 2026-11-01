@@ -6,11 +6,24 @@ Changed `--max-requests` default to unlimited (`0`) and removed the separate
 `--tool-max-requests` flag. If supplied, `--max-requests N` is the sole total
 request-count cap across built-in checks, crawling, external tools, retries and
 verification; otherwise tools are not stopped by a request quota. The scan banner
-and report state whether the cap is unlimited or set. Rate, duration, scope and
-crawler page/depth limits remain independent controls. Regression tests cover
+and report state whether the cap is unlimited or set. Rate and scope remain
+independent controls. Regression tests cover
 unlimited tool traffic, explicit shared caps and verifier reserve. Focused tests
 and `make verify` passed, including vet/race, the 69-case corpus, release,
 checkpoint/resume, DOM SAST and OAST gates. No external target was contacted.
+
+## 2026-11-02 — time and crawler limits are opt-in
+
+Default `--duration`, `--max-pages`, and `--depth` are now zero/unlimited. Explicit
+flags activate those bounds. Page count applies to Anubis's built-in crawler;
+depth counts followed link hops from a seed and is unrelated to directory
+fuzzing. Hitting an explicit page cap leaves a clear coverage issue and scan status
+partial. Katana now uses the configured depth, no implicit crawl-duration cap,
+and no arbitrary 1,000-endpoint truncation; returned URLs are deduplicated.
+The startup banner prints effective request, duration, page, and depth cap states.
+Regression fixtures check unlimited traversal and explicit page/depth limits.
+Adapter tests cover Katana's unbounded default and explicit depth. Focused tests
+and `make verify` passed all readiness gates.
 
 ## 2026-11-02 — Nuclei broad selection and missing-snapshot fail-closed
 

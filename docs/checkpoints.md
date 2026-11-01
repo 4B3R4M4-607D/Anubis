@@ -5,10 +5,21 @@
 Default `--max-requests` is now unlimited; removed `--tool-max-requests` so there
 is one intuitive request-count control. Supplying `--max-requests N` caps the
 combined requests across all scan stages and preserves a verifier tail. With it
-omitted, request count itself does not stop crawling or tools. RPS, duration,
-scope, and page/depth limits still apply. CLI and reports say `unlimited` when no
+omitted, request count itself does not stop crawling or tools. RPS and scope
+still apply; duration and crawler limits are independently opt-in. CLI and reports say `unlimited` when no
 cap is set. Regression tests cover default-unlimited and explicit-cap behavior.
-Full verification remains to be run.
+Focused tests and `make verify` passed.
+
+## 2026-11-02 — time and crawler limits are opt-in
+
+`--duration`, `--max-pages`, and `--depth` now default to zero/unlimited. When
+specified, these flags add a time, built-in crawler page count, or followed-link
+hop limit. Depth is unrelated to directory fuzzing. Page-cap exhaustion records a
+coverage issue and makes the scan partial. A local crawler regression fixture
+covers unlimited and explicitly bounded behavior. Katana uses the same optional
+depth, follows the scan context for cancellation/deadline, and has no default
+30-second duration or 1,000-endpoint cutoff. `make verify` passed all readiness
+gates.
 
 ## 2026-11-02 — Nuclei always broad by default, fail closed without templates
 

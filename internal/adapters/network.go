@@ -25,7 +25,7 @@ type NetworkOptions struct {
 	TemplateDir            string
 	Manager                toolchain.Manager
 	Proxy, CAFile, Scratch string
-	Threads, Rate          int
+	Threads, Rate, Depth   int
 	Policy                 scope.Policy
 	Scrub                  func(string) string
 }
@@ -72,11 +72,12 @@ func (o NetworkOptions) execute(ctx context.Context, name string, args []string)
 
 func (o NetworkOptions) Katana(ctx context.Context, seeds []string) ([]string, error) {
 	urls := []string{}
+	seen := map[string]bool{}
 	for _, seed := range seeds {
 		if ok, _ := o.Policy.Allows(seed); !ok {
 			continue
 		}
-		r, _, err := o.execute(ctx, "katana", []string{"-u", seed, "-d", "2", "-ct", "30s", "-c", strconv.Itoa(o.Threads), "-rl", strconv.Itoa(o.Rate), "-proxy", o.Proxy, "-duc", "-jsonl", "-silent", "-nc", "-dr", "-omit-raw", "-omit-body"})
+		r, _, err := o.execute(ctx, "katana", katanaArguments(seed, o.Proxy, o.Threads, o.Rate, o.Depth))
 		if err != nil {
 			return urls, err
 		}
@@ -92,12 +93,10 @@ func (o NetworkOptions) Katana(ctx context.Context, seeds []string) ([]string, e
 				return urls, fmt.Errorf("katana OUTPUT_SCHEMA_MISMATCH: %w", err)
 			}
 			if row.Request.Endpoint != "" {
-				if ok, _ := o.Policy.Allows(row.Request.Endpoint); ok {
+				if ok, _ := o.Policy.Allows(row.Request.Endpoint); ok && !seen[row.Request.Endpoint] {
+					seen[row.Request.Endpoint] = true
 					urls = append(urls, row.Request.Endpoint)
 				}
-			}
-			if len(urls) >= 1000 {
-				return urls, fmt.Errorf("Katana endpoint budget reached")
 			}
 		}
 		if err = s.Err(); err != nil {
@@ -105,6 +104,13 @@ func (o NetworkOptions) Katana(ctx context.Context, seeds []string) ([]string, e
 		}
 	}
 	return urls, nil
+}
+
+func katanaArguments(seed, proxy string, threads, rate, depth int) []string {
+	if depth == 0 {
+		depth = int(^uint(0) >> 1) // Katana requires an integer; this represents no practical depth ceiling.
+	}
+	return []string{"-u", seed, "-d", strconv.Itoa(depth), "-c", strconv.Itoa(threads), "-rl", strconv.Itoa(rate), "-proxy", proxy, "-duc", "-jsonl", "-silent", "-nc", "-dr", "-omit-raw", "-omit-body"}
 }
 
 func (o NetworkOptions) Nuclei(ctx context.Context, targets, templateIDs []string) ([]model.Finding, error) {

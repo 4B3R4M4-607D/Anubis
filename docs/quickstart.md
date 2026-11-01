@@ -32,7 +32,11 @@ plan to use `--content-discovery`.
 
 Request count is unlimited by default. `--max-requests N` is the only request
 count cap; when supplied, it applies across crawling, tools, retries and built-in
-verification. Rate, duration, scope, and crawler page/depth settings still apply.
+verification. Duration, crawler page count and link depth are also unlimited by
+default; `--duration`, `--max-pages` and `--depth` add those limits only when set.
+`--max-pages` applies to Anubis's built-in crawler. `--depth` controls followed
+link hops in both the built-in and Katana crawlers, not directory fuzzing depth.
+Scope and the configured rate still apply.
 
 ## Check scope first
 

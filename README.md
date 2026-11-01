@@ -485,11 +485,13 @@ snapshot are included by default. `--skip-nuclei` skips that stage so its reques
 remain available to other enabled stages.
 External tools share the total request budget, while Anubis preserves room for
 built-in checks when `--max-requests` is set. Without that flag, the HTTP request
-count is unlimited; scope, rate, duration and the crawler's page/depth settings
-still apply. With an explicit cap, every request from Anubis and its tools counts
-toward the same total. The gateway blocks unsupported methods and out-of-scope
-requests, but a scan can still be partial if its duration or crawl page limit is
-reached.
+count is unlimited. `--duration`, `--max-pages`, and `--depth` are also unlimited
+unless explicitly supplied. `--max-pages` limits pages fetched by Anubis's own
+crawler; `--depth` limits followed link hops in the built-in and Katana crawlers,
+not directory fuzzing.
+Scope and configured rate still apply. With `--max-requests`, every request from
+Anubis and its tools counts toward that total. A scan can stop early if the
+operator sets any of these limits or cancels it.
 
 For repeatable, narrow template checks, `--nuclei-template-id ID` can be repeated
 up to ten times. IDs use a restricted identifier syntax; Anubis does not accept

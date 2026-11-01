@@ -63,14 +63,14 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	requestFile := fs.String("request-file", "", "private JSON array of explicitly authorized GET/POST requests")
 	var postForms values
 	fs.Var(&postForms, "post-form", "authorize one exact POST form action URL; repeatable; credential forms remain manual")
-	skipDalfox := fs.Bool("skip-dalfox", false, "reserve tool budget for other targeted verifiers")
-	skipNuclei := fs.Bool("skip-nuclei", false, "skip template scanning; reserve budget for targeted verifiers")
+	skipDalfox := fs.Bool("skip-dalfox", false, "skip Dalfox verification")
+	skipNuclei := fs.Bool("skip-nuclei", false, "skip Nuclei template scanning")
 	wpScanEnabled := fs.Bool("wpscan", false, "run managed WPScan against explicit in-scope WordPress candidate origins")
 	wpscanAPIKey := fs.String("wpscan-apikey", "", "WPScan API token; runtime only (or use WPSCAN_API_TOKEN)")
 	autoContentDiscovery := fs.Bool("content-discovery", false, "probe up to 25 paths from the pinned SecLists common list on explicit targets")
 	var nucleiTemplateIDs values
 	fs.Var(&nucleiTemplateIDs, "nuclei-template-id", "limit managed Nuclei to this reviewed template ID; repeat up to 10")
-	skipKatana := fs.Bool("skip-katana", false, "skip external crawl; preserve budget for candidate verifiers")
+	skipKatana := fs.Bool("skip-katana", false, "skip Katana crawling")
 	var dalfoxTargets values
 	fs.Var(&dalfoxTargets, "dalfox-target", "explicit scoped GET URL with query parameters for Dalfox; repeat up to 10")
 	var sqlmapTargets values
@@ -97,10 +97,10 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	oos := fs.String("oos-file", "", "exclusions file")
 	threads := fs.Int("threads", 4, "maximum concurrent requests")
 	rate := fs.Int("rate", 5, "global requests per second (separate from threads)")
-	pages := fs.Int("max-pages", 100, "maximum pages to crawl")
-	depth := fs.Int("depth", 3, "crawl depth")
+	pages := fs.Int("max-pages", 0, "maximum pages to crawl (default: unlimited)")
+	depth := fs.Int("depth", 0, "maximum crawler link depth (default: unlimited; not directory fuzzing depth)")
 	requests := fs.Int("max-requests", 0, "optional total HTTP request cap across scan stages (default: unlimited)")
-	duration := fs.Duration("duration", 30*time.Minute, "maximum scan duration")
+	duration := fs.Duration("duration", 0, "maximum scan duration (default: unlimited)")
 	private := fs.Bool("allow-private", false, "allow explicitly scoped private/loopback targets for labs")
 	noUpdate := fs.Bool("no-update", false, "skip toolchain update checks")
 	builtinOnly := fs.Bool("builtin-only", false, "run only the built-in HTTP checks, without network scanner subprocesses")
@@ -297,11 +297,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			*spec.dest = append(*spec.dest, lines...)
 		}
 	}
-	if *duration <= 0 {
-		return fmt.Errorf("duration must be positive")
+	if *duration < 0 {
+		return fmt.Errorf("duration must be zero (unlimited) or positive")
 	}
-	if *requests < 0 {
-		return fmt.Errorf("--max-requests must be zero (unlimited) or a positive integer")
+	if *requests < 0 || *pages < 0 || *depth < 0 {
+		return fmt.Errorf("--max-requests, --max-pages, and --depth must be zero (unlimited) or positive")
 	}
 	for i, raw := range includes {
 		u, parseErr := url.Parse(raw)
@@ -320,7 +320,12 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if err = db.RecoverInterrupted(ctx); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, *duration)
+	var cancel context.CancelFunc
+	if *duration > 0 {
+		ctx, cancel = context.WithTimeout(ctx, *duration)
+	} else {
+		ctx, cancel = context.WithCancel(ctx)
+	}
 	defer cancel()
 	visited := append([]string(nil), parent.Visited...)
 	if *resumeSemgrep {
@@ -383,7 +388,17 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if *requests > 0 {
 		requestCap = strconv.Itoa(*requests)
 	}
-	fmt.Fprintf(out, "Scan %s | threads=%d rate=%d/s request-cap=%s\n", e.ID(), *threads, *rate, requestCap)
+	pageCap, depthCap, durationCap := "unlimited", "unlimited", "unlimited"
+	if *pages > 0 {
+		pageCap = strconv.Itoa(*pages)
+	}
+	if *depth > 0 {
+		depthCap = strconv.Itoa(*depth)
+	}
+	if *duration > 0 {
+		durationCap = duration.String()
+	}
+	fmt.Fprintf(out, "Scan %s | threads=%d rate=%d/s request-cap=%s duration=%s max-pages=%s depth=%s\n", e.ID(), *threads, *rate, requestCap, durationCap, pageCap, depthCap)
 	issues := []model.Issue{}
 	versions := map[string]string{}
 	m := toolchain.Manager{Dir: paths.Tools}
@@ -492,7 +507,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			issues = append(issues, model.Issue{Stage: "gateway", Reason: message})
 		} else {
 			defer gateway.Close()
-			network = adapters.NetworkOptions{Manager: m, Proxy: gateway.URL, CAFile: gateway.CAFile, Scratch: filepath.Join(paths.Artifacts, e.ID()), Threads: *threads, Rate: *rate, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub}
+			network = adapters.NetworkOptions{Manager: m, Proxy: gateway.URL, CAFile: gateway.CAFile, Scratch: filepath.Join(paths.Artifacts, e.ID()), Threads: *threads, Rate: *rate, Depth: *depth, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub}
 			if _, _, err = m.Snapshot("katana"); err == nil && !*skipKatana {
 				e.SetToolPhase("katana")
 				started := time.Now()

@@ -182,8 +182,8 @@ func (e *Engine) AllowToolPost(rawURL, contentType, body string) bool {
 var gitHEAD = regexp.MustCompile(`^(ref: refs/heads/[A-Za-z0-9._/-]+|[a-f0-9]{40}|[a-f0-9]{64})\r?\n?$`)
 
 func New(opts Options) (*Engine, error) {
-	if opts.Threads < 1 || opts.Threads > 128 || opts.Rate < 1 || opts.Rate > 1000 || opts.MaxPages < 1 || opts.MaxDepth < 0 || opts.MaxRequests < 0 {
-		return nil, fmt.Errorf("threads must be 1..128, rate 1..1000; max-requests must be non-negative; page budget positive and depth non-negative")
+	if opts.Threads < 1 || opts.Threads > 128 || opts.Rate < 1 || opts.Rate > 1000 || opts.MaxPages < 0 || opts.MaxDepth < 0 || opts.MaxRequests < 0 {
+		return nil, fmt.Errorf("threads must be 1..128, rate 1..1000; request, page, and depth limits must be non-negative")
 	}
 	if len(opts.Workflows) > 10 {
 		return nil, fmt.Errorf("workflow limit is 10")
@@ -278,7 +278,12 @@ func New(opts Options) (*Engine, error) {
 	return &Engine{options: opts, policy: p, http: f, secrets: secrets, oastBase: oastBase, oastRegistry: oast.Registry{SchemaVersion: oast.SchemaVersion}, tlsCustomCA: tlsCustomCA, tlsInsecure: opts.TLSInsecure, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", RequestLimit: opts.MaxRequests, RequestLimitSet: true, Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
 }
 
-func (e *Engine) ID() string              { return e.result.ID }
+func (e *Engine) ID() string { return e.result.ID }
+
+// depthAllowed treats zero as no configured crawl-depth limit.
+func (e *Engine) depthAllowed(depth int) bool {
+	return e.options.MaxDepth == 0 || depth < e.options.MaxDepth
+}
 func (e *Engine) AddSeeds(seeds []string) { e.options.Seeds = append(e.options.Seeds, seeds...) }
 func (e *Engine) Policy() scope.Policy    { return e.policy }
 func (e *Engine) DiscoveryCompleted(root string) {
@@ -434,8 +439,11 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	tested := 0
 	// crawlBudget stops queueing new pages once only the verifier reserve remains.
 	crawlBudget := false
-	for len(queue) > 0 && ctx.Err() == nil && !crawlBudget && tested < e.options.MaxPages {
-		n := min(len(queue), e.options.Threads, e.options.MaxPages-tested)
+	for len(queue) > 0 && ctx.Err() == nil && !crawlBudget && (e.options.MaxPages == 0 || tested < e.options.MaxPages) {
+		n := min(len(queue), e.options.Threads)
+		if e.options.MaxPages > 0 {
+			n = min(n, e.options.MaxPages-tested)
+		}
 		var batch []page
 		batch, queue, e.result.CrawlCursor = takeFairBatch(queue, n, e.result.CrawlCursor)
 		type outcome struct {
@@ -480,7 +488,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				if loc, err := resolve(o.p.url, o.r.Header.Get("Location")); err == nil {
 					if ok, _ := e.policy.Allows(loc); !ok {
 						e.issue("redirect", loc, "not-followed-out-of-scope")
-					} else if o.p.depth < e.options.MaxDepth {
+					} else if e.depthAllowed(o.p.depth) {
 						push(loc, "redirect", o.p.depth+1)
 					}
 				}
@@ -510,7 +518,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 			e.cookies(o.p.url, o.r)
 			if strings.Contains(ct, "json") {
 				recognized := e.indexOpenAPI(o.p.url, o.r.Body, o.p.depth, push)
-				if !recognized && o.p.depth < e.options.MaxDepth {
+				if !recognized && e.depthAllowed(o.p.depth) {
 					links, filtered, limited := discoverJSONLinks(o.p.url, o.r.Body)
 					if limited {
 						e.issue("coverage", o.p.url, "JSON API link depth or candidate limit reached")
@@ -523,7 +531,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 					}
 				}
 			}
-			if e.options.Sitemap && (strings.Contains(ct, "xml") || strings.HasSuffix(strings.SplitN(o.p.url, "?", 2)[0], ".xml")) && o.p.depth < e.options.MaxDepth {
+			if e.options.Sitemap && (strings.Contains(ct, "xml") || strings.HasSuffix(strings.SplitN(o.p.url, "?", 2)[0], ".xml")) && e.depthAllowed(o.p.depth) {
 				locations, index, err := sitemapLocations(o.r.Body)
 				if err != nil {
 					e.issue("coverage", o.p.url, "sitemap parse failure or URL limit reached")
@@ -575,7 +583,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 							e.runRequestSpecs(ctx, []RequestSpec{{URL: form.URL, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/x-www-form-urlencoded"}}, Body: form.Body}})
 						}
 					}
-					if o.p.depth >= e.options.MaxDepth {
+					if !e.depthAllowed(o.p.depth) {
 						if reason == "" {
 							reason = "crawl depth reached"
 						} else {
@@ -588,12 +596,8 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 						push(form.URL, "html-form", o.p.depth+1)
 					}
 				}
-				if o.p.depth < e.options.MaxDepth {
+				if e.depthAllowed(o.p.depth) {
 					for _, link := range doc.Links {
-						if len(seen) > e.options.MaxPages*4 {
-							e.issue("coverage", o.p.url, "discovery queue limit reached")
-							break
-						}
 						if link.Kind == "script" || link.Kind == "module" {
 							e.scriptBase(link.URL, doc.Base)
 						}
@@ -639,7 +643,11 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	}
 	e.captureFrontier(queue)
 	if len(queue) > 0 {
-		e.issue("coverage", "", fmt.Sprintf("%d queued URLs not fetched: page budget or cancellation", len(queue)))
+		reason := "scan stopped before queued URLs were fetched"
+		if e.options.MaxPages > 0 && tested >= e.options.MaxPages {
+			reason = "explicit --max-pages limit reached"
+		}
+		e.issue("coverage", "", fmt.Sprintf("%d queued URLs not fetched: %s", len(queue), reason))
 	}
 	// Source maps need the collected script URLs, so they run after discovery.
 	if ctx.Err() == nil {

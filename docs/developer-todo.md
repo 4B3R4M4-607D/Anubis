@@ -1,5 +1,15 @@
 # TODO developer berikutnya
 
+## Unlimited-by-default behavior — 2026-11-02
+
+- [x] Default total request count to unlimited; `--max-requests` is opt-in.
+- [x] Default scan duration, crawler page count, and crawler link depth to unlimited.
+- [x] Apply the configured/unlimited depth and scan context to Katana; remove its
+  implicit 30-second and 1,000-endpoint stopping points.
+- [x] Make explicit crawler page-cap exhaustion visible as partial coverage.
+- [x] Print effective request, duration, page, and depth limits in the scan banner.
+- [x] Verify unlimited traversal and explicit page/depth limits; `make verify` passes.
+
 ## Request budget behavior — 2026-11-02
 
 - [x] Make request count unlimited by default.
