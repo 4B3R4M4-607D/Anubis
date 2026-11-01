@@ -24,6 +24,7 @@ deduplication remains exact; query-shape grouping is reporting-only. Anubis's br
 default HTTP Nuclei run is less targeted than Thorn's technology-mapped scan; a
 reviewed mapping planner remains a follow-up. WPScan is missing on this host, so
 its live installation/API-key path was not exercised.
+Implementation checkpoint: `a29c33a`.
 
 ## 2026-11-02 — offline batch scope preflight
 

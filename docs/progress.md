@@ -33,6 +33,7 @@ assigned 26/26 request allowance. The scan was partial by design and no SQLmap
 finding was produced. No external target was contacted. Remaining limitations:
 SQLmap auto does not infer POST bodies; content discovery is opt-in and may have
 soft-404 gaps; WPScan API-key behavior was not exercised with a live key.
+Implementation checkpoint: `a29c33a`.
 
 ## 2026-11-02 — external scope preflight and stale handoff correction
 

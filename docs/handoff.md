@@ -34,6 +34,7 @@ Validation: focused packages passed; `make verify` passed including vet/race,
 are the six remaining lab content-discovery measurements, then a reviewed
 technology-to-Nuclei-tag planner with an operator broad-scan override. Do not claim
 complete WSTG/OWASP Top 10 coverage from this work.
+Implementation checkpoint: `a29c33a`.
 
 ## Current checkpoint — 2026-11-02 (distribution + operating readiness)
 
