@@ -1,5 +1,17 @@
 # Current progress
 
+## 2026-11-02 — request-count cap is opt-in
+
+Changed `--max-requests` default to unlimited (`0`) and removed the separate
+`--tool-max-requests` flag. If supplied, `--max-requests N` is the sole total
+request-count cap across built-in checks, crawling, external tools, retries and
+verification; otherwise tools are not stopped by a request quota. The scan banner
+and report state whether the cap is unlimited or set. Rate, duration, scope and
+crawler page/depth limits remain independent controls. Regression tests cover
+unlimited tool traffic, explicit shared caps and verifier reserve. Focused tests
+and `make verify` passed, including vet/race, the 69-case corpus, release,
+checkpoint/resume, DOM SAST and OAST gates. No external target was contacted.
+
 ## 2026-11-02 — Nuclei broad selection and missing-snapshot fail-closed
 
 Confirmed Nuclei is **not** tech-filtered in Anubis. With no `--nuclei-template-id`,
@@ -20,15 +32,14 @@ The supplied Instadeep command did not include `--nuclei-template-id`; its outpu
 shows a managed template digest and 55/55 Nuclei requests under the old per-tool
 quota. That is an incomplete broad-corpus run, not a technology-selected scan.
 
-## 2026-11-02 — remove default external-tool quotas
+## 2026-11-02 — remove default external-tool quotas (superseded by opt-in global cap)
 
 Removed fixed per-tool and per-phase request shares. Katana, Nuclei, Dalfox,
 WPScan and SQLmap now draw from one shared request pool; no tool is stopped merely
 because its assigned share expired while another tool's share went unused.
-`--tool-max-requests` is now an optional combined cap and has no effect when
-omitted. The scan-wide `--max-requests`, shared rate limiter, scope gateway and
-reserved built-in-verification tail remain enforced. Reports now show actual
-requests by tool and only display a tool cap when one was explicitly configured.
+At this historical checkpoint, `--tool-max-requests` was an optional combined
+cap. The newer checkpoint above removes it and makes total `--max-requests`
+opt-in; no count cap applies when omitted.
 
 Added regression coverage for skewed sequential/concurrent tool use and the
 uncapped-by-tool default, plus updated operator, architecture, resume and report

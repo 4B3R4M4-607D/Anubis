@@ -30,10 +30,9 @@ optional during scans. You can omit `tools install all` and allow enabled tools 
 be managed during a normal scan instead. Install `web-content-common` only if you
 plan to use `--content-discovery`.
 
-By default, enabled external tools have no separate request quota. They share the
-scan-wide request budget and rate limiter. `--tool-max-requests N` is an optional
-combined cap if the operator wants one; the global scan limit and verifier reserve
-still apply.
+Request count is unlimited by default. `--max-requests N` is the only request
+count cap; when supplied, it applies across crawling, tools, retries and built-in
+verification. Rate, duration, scope, and crawler page/depth settings still apply.
 
 ## Check scope first
 

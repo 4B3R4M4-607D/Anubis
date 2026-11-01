@@ -52,6 +52,8 @@ type Result struct {
 	DiscoveryCacheHits int                 `json:"discovery_cache_hits,omitempty"`
 	FrontierVersion    int                 `json:"frontier_version,omitempty"`
 	ResumeOf           string              `json:"resume_of,omitempty"`
+	RequestLimit       int                 `json:"request_limit,omitempty"`
+	RequestLimitSet    bool                `json:"request_limit_set,omitempty"`
 	Frontier           []PendingRequest    `json:"frontier,omitempty"`
 	Visited            []string            `json:"visited_get_urls,omitempty"`
 	Workflow           []WorkflowRecord    `json:"workflow_steps,omitempty"`

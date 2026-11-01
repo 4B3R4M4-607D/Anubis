@@ -258,10 +258,11 @@ flag an untrusted peer fails closed: zero endpoints and a `fetch` coverage issue
 For pipelines, `--fail-on none|verified|any` exits non-zero after persisting the
 results when the finding class is reached (observations never trip it).
 
-The request budget has classes (`crawl`, `verify`, `tool`) and a reserved
-verifier tail, so discovery traffic cannot consume every request before the
-built-in checks run. The summary prints `Requests by stage: crawl=… verify=…`;
-`verify=0` means verification never executed.
+When `--max-requests N` is set, the total budget has classes (`crawl`, `verify`,
+`tool`) and a reserved verifier tail, so discovery traffic cannot consume every
+request before built-in checks run. Without that flag request count is unlimited.
+The summary prints `Requests by stage: crawl=… verify=…`; `verify=0` means
+verification never executed.
 
 ## Authenticated requests
 
@@ -483,12 +484,12 @@ operator-requested narrowing option only. Generic and CVE HTTP templates in the
 snapshot are included by default. `--skip-nuclei` skips that stage so its requests
 remain available to other enabled stages.
 External tools share the total request budget, while Anubis preserves room for
-built-in checks. The gateway blocks unsupported methods and out-of-scope requests,
-but a scan can still be partial when its scan-wide budget runs out.
-By default, there is no separate external-tool cap: tools draw from the shared
-scan-wide request budget, while Anubis preserves its built-in verifier reserve.
-Set `--tool-max-requests N` only when you want an additional cap for all external
-tools combined. An explicit cap is clamped to the global request/verifier limits.
+built-in checks when `--max-requests` is set. Without that flag, the HTTP request
+count is unlimited; scope, rate, duration and the crawler's page/depth settings
+still apply. With an explicit cap, every request from Anubis and its tools counts
+toward the same total. The gateway blocks unsupported methods and out-of-scope
+requests, but a scan can still be partial if its duration or crawl page limit is
+reached.
 
 For repeatable, narrow template checks, `--nuclei-template-id ID` can be repeated
 up to ten times. IDs use a restricted identifier syntax; Anubis does not accept
@@ -653,13 +654,12 @@ remains potential and includes the emitted payload; independently reproduce it.
 stages when running a targeted SQLi experiment.
 Sqlmap and Semgrep use private Python venvs; Python/venv must be available.
 
-External tools share the scan-wide request budget and rate limiter. No per-tool
-request quotas are imposed, and unused work by one tool is immediately available
-to other enabled tools. Set `--tool-max-requests N` only to add an operator-chosen
-cap across all external tools. The built-in verifier reserve and global request
-limit still apply. Reports show the shared cap (if set) and actual request counts
-by tool; each `tool_runs` record records the executed binary/template digest,
-status, spend, runtime, and finding count.
+External tools have no default request quota. `--max-requests N` is the only
+request-count cap and applies to all scan stages together; omit it for unlimited
+request count. When explicitly set, Anubis reserves part of that total for
+built-in verification. Reports show whether the total cap is unlimited or set and
+record actual request counts by tool. Each `tool_runs` record records the executed
+binary/template digest, status, spend, runtime, and finding count.
 
 Dalfox is installed and version-checked through the managed toolchain. Its adapter
 uses version-specific CLI flags and parses the tool's JSONL metadata/finding records;

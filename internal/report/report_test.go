@@ -23,18 +23,26 @@ func TestSummaryShowsWordlistAccountingWithoutPayloadValues(t *testing.T) {
 	}
 }
 
-func TestSummaryShowsOneSharedToolCapAndUsage(t *testing.T) {
+func TestSummaryShowsGlobalRequestCapAndToolUsage(t *testing.T) {
 	var out bytes.Buffer
-	Summary(&out, model.Result{ID: "scan", Status: "partial", ToolRequestLimit: 60,
+	Summary(&out, model.Result{ID: "scan", Status: "partial", RequestLimit: 60, RequestLimitSet: true,
 		RequestsByTool: map[string]int{"nuclei": 55, "katana": 55}})
 	got := out.String()
-	for _, want := range []string{"External-tool request cap: 60", "External-tool requests by tool (one shared cap):", "katana=55", "nuclei=55"} {
+	for _, want := range []string{"Total request cap: 60", "External-tool requests by tool:", "katana=55", "nuclei=55"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("summary missing %q: %s", want, got)
 		}
 	}
 	if strings.Contains(got, "allowance/used") || strings.Contains(got, "katana=55/") || strings.Contains(got, "nuclei=55/") {
 		t.Fatalf("summary still reports per-tool quotas: %s", got)
+	}
+}
+
+func TestSummaryExplainsUnlimitedDefaultRequestCount(t *testing.T) {
+	var out bytes.Buffer
+	Summary(&out, model.Result{ID: "scan", Status: "completed", RequestLimitSet: true})
+	if !strings.Contains(out.String(), "Total request cap: unlimited (rate and scan duration still apply)") {
+		t.Fatalf("unlimited request default was not shown: %s", out.String())
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -98,8 +99,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	rate := fs.Int("rate", 5, "global requests per second (separate from threads)")
 	pages := fs.Int("max-pages", 100, "maximum pages to crawl")
 	depth := fs.Int("depth", 3, "crawl depth")
-	requests := fs.Int("max-requests", 500, "total HTTP request budget including retry and verification")
-	toolMaxRequests := fs.Int("tool-max-requests", 0, "optional combined HTTP request cap for external tools (0 means no separate cap; global scan/verifier budgets still apply)")
+	requests := fs.Int("max-requests", 0, "optional total HTTP request cap across scan stages (default: unlimited)")
 	duration := fs.Duration("duration", 30*time.Minute, "maximum scan duration")
 	private := fs.Bool("allow-private", false, "allow explicitly scoped private/loopback targets for labs")
 	noUpdate := fs.Bool("no-update", false, "skip toolchain update checks")
@@ -300,8 +300,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if *duration <= 0 {
 		return fmt.Errorf("duration must be positive")
 	}
-	if *toolMaxRequests < 0 || *toolMaxRequests > *requests {
-		return fmt.Errorf("--tool-max-requests must be 0 (default) or between 1 and --max-requests")
+	if *requests < 0 {
+		return fmt.Errorf("--max-requests must be zero (unlimited) or a positive integer")
 	}
 	for i, raw := range includes {
 		u, parseErr := url.Parse(raw)
@@ -344,7 +344,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return db.SaveResult(saveCtx, r)
-	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, APICatalog: *apiCatalog, OASTCallback: *oastCallback, TLSCAFile: *tlsCA, TLSInsecure: *tlsInsecure, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, ToolMaxRequests: *toolMaxRequests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, APICatalog: *apiCatalog, OASTCallback: *oastCallback, TLSCAFile: *tlsCA, TLSInsecure: *tlsInsecure, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err
@@ -379,7 +379,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if *resumeID != "" {
 		fmt.Fprintf(out, "Read-only continuation of %s with a new run budget; old findings remain in the parent result.\n", *resumeID)
 	}
-	fmt.Fprintf(out, "Scan %s | threads=%d rate=%d/s\n", e.ID(), *threads, *rate)
+	requestCap := "unlimited"
+	if *requests > 0 {
+		requestCap = strconv.Itoa(*requests)
+	}
+	fmt.Fprintf(out, "Scan %s | threads=%d rate=%d/s request-cap=%s\n", e.ID(), *threads, *rate, requestCap)
 	issues := []model.Issue{}
 	versions := map[string]string{}
 	m := toolchain.Manager{Dir: paths.Tools}
@@ -579,7 +583,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		result.Findings = append(result.Findings, wp.findings...)
 		issues = append(issues, wp.issues...)
 		if wp.err != nil {
-			message := e.Scrub(toolFailureMessage("wpscan", wp.err, wp.issues, e.ToolStats()["wpscan"], result.ToolRequestLimit, *toolMaxRequests))
+			message := e.Scrub(toolFailureMessage("wpscan", wp.err, wp.issues, e.ToolStats()["wpscan"], result.RequestLimit))
 			fmt.Fprintln(errOut, message)
 			issues = append(issues, model.Issue{Stage: "wpscan", Reason: message})
 		}
@@ -709,7 +713,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			result.Findings = append(result.Findings, r.findings...)
 			issues = append(issues, r.issues...)
 			if r.err != nil {
-				message := e.Scrub(toolFailureMessage(tool, r.err, r.issues, e.ToolStats()[tool], result.ToolRequestLimit, *toolMaxRequests))
+				message := e.Scrub(toolFailureMessage(tool, r.err, r.issues, e.ToolStats()[tool], result.RequestLimit))
 				fmt.Fprintln(errOut, message)
 				issues = append(issues, model.Issue{Stage: tool, Reason: message})
 			}
@@ -1123,7 +1127,7 @@ func selectSQLMapTarget(endpoints []model.Endpoint, policy scope.Policy) (string
 	return "", "", false
 }
 
-func toolFailureMessage(name string, err error, gatewayIssues []model.Issue, requests, effectiveLimit, configuredLimit int) string {
+func toolFailureMessage(name string, err error, gatewayIssues []model.Issue, requests, requestLimit int) string {
 	if err == nil {
 		return ""
 	}
@@ -1131,10 +1135,10 @@ func toolFailureMessage(name string, err error, gatewayIssues []model.Issue, req
 	if strings.Contains(strings.ToLower(raw), "cancel") {
 		for _, issue := range gatewayIssues {
 			if strings.Contains(issue.Reason, "request budget reserved") {
-				if configuredLimit > 0 && effectiveLimit == configuredLimit && requests >= effectiveLimit {
-					return fmt.Sprintf("%s stopped after %d proxied requests (effective --tool-max-requests cap: %d): %s", name, requests, effectiveLimit, issue.Reason)
+				if requestLimit > 0 {
+					return fmt.Sprintf("%s stopped after %d proxied requests (--max-requests: %d, with verifier requests reserved): %s", name, requests, requestLimit, issue.Reason)
 				}
-				return fmt.Sprintf("%s stopped after %d proxied requests (no dedicated tool cap; shared --max-requests budget/verifier reserve): %s", name, requests, issue.Reason)
+				return fmt.Sprintf("%s stopped after %d proxied requests (shared scan request budget): %s", name, requests, issue.Reason)
 			}
 		}
 	}

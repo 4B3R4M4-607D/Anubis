@@ -192,7 +192,7 @@ func TestGatewayTokenBindingRejectsInvalidRoutes(t *testing.T) {
 }
 
 func TestGatewayBudgetStopsActiveToolContext(t *testing.T) {
-	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 30, ToolMaxRequests: 1, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 1, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil
 	})})
 	if err != nil {

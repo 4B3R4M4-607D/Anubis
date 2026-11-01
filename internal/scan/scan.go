@@ -41,7 +41,6 @@ type Options struct {
 	Cookies                                        *SessionCookies
 	Include, Exclude                               []string
 	Threads, Rate, MaxPages, MaxDepth, MaxRequests int
-	ToolMaxRequests                                int
 	AllowPrivate                                   bool
 	TLSCAFile                                      string
 	TLSInsecure                                    bool
@@ -183,8 +182,8 @@ func (e *Engine) AllowToolPost(rawURL, contentType, body string) bool {
 var gitHEAD = regexp.MustCompile(`^(ref: refs/heads/[A-Za-z0-9._/-]+|[a-f0-9]{40}|[a-f0-9]{64})\r?\n?$`)
 
 func New(opts Options) (*Engine, error) {
-	if opts.Threads < 1 || opts.Threads > 128 || opts.Rate < 1 || opts.Rate > 1000 || opts.MaxPages < 1 || opts.MaxDepth < 0 || opts.MaxRequests < 1 {
-		return nil, fmt.Errorf("threads must be 1..128, rate 1..1000; page/request budgets must be positive and depth non-negative")
+	if opts.Threads < 1 || opts.Threads > 128 || opts.Rate < 1 || opts.Rate > 1000 || opts.MaxPages < 1 || opts.MaxDepth < 0 || opts.MaxRequests < 0 {
+		return nil, fmt.Errorf("threads must be 1..128, rate 1..1000; max-requests must be non-negative; page budget positive and depth non-negative")
 	}
 	if len(opts.Workflows) > 10 {
 		return nil, fmt.Errorf("workflow limit is 10")
@@ -276,7 +275,7 @@ func New(opts Options) (*Engine, error) {
 	}
 	opts.tlsConfig = tlsConfig
 	f := newFetcher(p, opts)
-	return &Engine{options: opts, policy: p, http: f, secrets: secrets, oastBase: oastBase, oastRegistry: oast.Registry{SchemaVersion: oast.SchemaVersion}, tlsCustomCA: tlsCustomCA, tlsInsecure: opts.TLSInsecure, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", ToolRequestLimit: f.toolMaxRequests, Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
+	return &Engine{options: opts, policy: p, http: f, secrets: secrets, oastBase: oastBase, oastRegistry: oast.Registry{SchemaVersion: oast.SchemaVersion}, tlsCustomCA: tlsCustomCA, tlsInsecure: opts.TLSInsecure, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", RequestLimit: opts.MaxRequests, RequestLimitSet: true, Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
 }
 
 func (e *Engine) ID() string              { return e.result.ID }

@@ -50,13 +50,12 @@ the same IP is dialed, avoiding a second resolver pass. Private addresses requir
 `--allow-private`. Redirects are handled as explicit subsequent scoped requests.
 The fetcher enforces concurrency, RPS, request budget, bounded retry and body size.
 
-The budget has classes. `crawl` (page fetch and discovered seeds) and `tool`
-(gateway traffic from Katana/Nuclei/Dalfox) may not spend the reserved verifier
-tail, which is `max/4` clamped to 4..50 requests once the budget reaches 16;
-`verify` (built-in checks, disclosure probes, source maps) may spend the whole
-budget. By default, tool traffic has no separate cap or per-tool quota: it shares
-the scan-wide request budget with crawl and respects the reserved verifier tail.
-`--tool-max-requests` adds a combined external-tool cap only when explicitly set.
+Request-count limiting is opt-in: with no `--max-requests`, the fetcher does not
+cap request count. RPS, duration, scope and crawler page/depth bounds still apply.
+When `--max-requests N` is explicitly set, it caps the total across crawl, tools,
+retries and verification. In that capped mode, crawl/tool traffic preserve a
+verifier tail of `max/4` clamped to 4..50 requests once the budget reaches 16;
+verification may spend the remaining total.
 When crawl reaches
 the reserve it stops queueing pages, records one `budget` gap and lets
 verification of already-fetched pages run. Per-scan `requests_by_stage` makes
@@ -76,11 +75,9 @@ Each external scanner subprocess runs under a gateway-linked context. When the
 gateway denies a request because that phase/request budget is spent, it cancels
 the active subprocess so the tool cannot keep generating requests that will only
 be rejected. Tool traffic counters include sent requests; gateway issues account
-for the budget stop. `--tool-max-requests` sets an optional combined cap for all
-external tools; when omitted, only the scan-wide request budget and verifier
-reserve apply. Any explicit cap is clamped to preserve those global limits. An
-interrupted tool reports its consumed requests and gateway reason. Reports show
-actual request counts by tool without assigning each tool a quota.
+for the budget stop. There is no separate external-tool cap. An interrupted tool
+reports its consumed requests and gateway reason. Reports show actual request
+counts by tool without assigning each tool a quota.
 
 Nuclei uses only HTTP templates from Anubis's hash-locked managed snapshot,
 disables OAST and excludes the `dos`, `fuzz`, `bruteforce` and `intrusive` tags.

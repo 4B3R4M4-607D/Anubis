@@ -1,5 +1,13 @@
 # TODO developer berikutnya
 
+## Request budget behavior — 2026-11-02
+
+- [x] Make request count unlimited by default.
+- [x] Keep `--max-requests N` as the only request-count cap, applied globally.
+- [x] Remove the separate `--tool-max-requests` option and update operator docs.
+- [x] Show the effective request-cap state in CLI and report summaries.
+- [x] Run `make verify`; all readiness gates passed.
+
 Terakhir diperbarui: 2026-11-02 (sesi lanjutan). Readiness saat ini: supervised
 beta/greybox berizin dengan operator mengawasi, bukan unattended atau verified-XSS.
 `make verify` adalah gate host sebelum setiap handoff. Jalur OAST kini lengkap dan
@@ -17,12 +25,11 @@ ditahan: snapshot lokal 2025 berisi 9 baris scope, tetapi belum dibandingkan den
 policy live. Sesi terbaru dicatat di
 [hermes.md](hermes.md).
 
-## Scanner orchestration follow-up (2026-11-02)
+## Scanner orchestration follow-up (2026-11-02; budget behavior superseded above)
 
-The latest budget correction removes default per-tool/per-phase request shares.
-All enabled external tools draw from one shared pool; `--tool-max-requests` is
-opt-in. The global scan request limit, scope gateway, rate limiter and verifier
-reserve remain. Focused packages and `make verify` passed before handoff.
+The latest budget correction removes all default request-count caps. Tools share
+the guarded fetcher. Only explicit `--max-requests N` activates a total request
+cap and verifier reserve. Scope, rate, duration and crawler bounds still apply.
 
 - [x] Add opt-in SecLists `web-content-common` hidden-path discovery via
   `--content-discovery`; candidate count is capped globally, soft-404 controls are

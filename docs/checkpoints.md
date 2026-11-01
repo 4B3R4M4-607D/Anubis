@@ -1,5 +1,15 @@
 # Development checkpoints
 
+## 2026-11-02 — request-count cap is opt-in
+
+Default `--max-requests` is now unlimited; removed `--tool-max-requests` so there
+is one intuitive request-count control. Supplying `--max-requests N` caps the
+combined requests across all scan stages and preserves a verifier tail. With it
+omitted, request count itself does not stop crawling or tools. RPS, duration,
+scope, and page/depth limits still apply. CLI and reports say `unlimited` when no
+cap is set. Regression tests cover default-unlimited and explicit-cap behavior.
+Full verification remains to be run.
+
 ## 2026-11-02 — Nuclei always broad by default, fail closed without templates
 
 Documented and tested the actual selection contract: absent explicit
@@ -16,14 +26,11 @@ fallback hash (`a3cee0…`), so it used the managed corpus, but Nuclei was stopp
 its old 55-request quota. Focused adapter/CLI tests and `make verify` passed; no
 external targets were contacted.
 
-## 2026-11-02 — shared external-tool request pool
+## 2026-11-02 — shared external-tool request pool (superseded by opt-in global cap)
 
-Removed the default one-third external-tool cap and all fixed sequential/parallel
-per-tool shares. When the operator omits `--tool-max-requests`, enabled tools share
-the scan-wide request pool. An explicit `--tool-max-requests` remains an optional
-combined cap. The scan-wide request maximum, shared RPS limiter, scope gateway and
-reserved built-in-verification requests still apply. Terminal reports now state
-when no dedicated tool cap was configured and list actual per-tool request counts.
+This earlier checkpoint removed per-tool shares, but retained a global
+`--max-requests` default. The newer checkpoint above also removes that default:
+request count is unlimited unless `--max-requests N` is explicitly supplied.
 Focused scan/CLI/report tests and `make verify` pass, including vet/race, 69-case
 corpus, release, checkpoint/resume, DOM SAST and OAST gates. No external target was
 contacted.

@@ -20,15 +20,15 @@ import (
 
 func TestToolFailureMessageExplainsGatewayBudgetCancellation(t *testing.T) {
 	issues := []model.Issue{{Stage: "gateway", Reason: "request budget reserved for built-in verification"}}
-	got := toolFailureMessage("dalfox", context.Canceled, issues, 30, 30, 0)
-	want := "dalfox stopped after 30 proxied requests (no dedicated tool cap; shared --max-requests budget/verifier reserve): request budget reserved for built-in verification"
+	got := toolFailureMessage("dalfox", context.Canceled, issues, 30, 500)
+	want := "dalfox stopped after 30 proxied requests (--max-requests: 500, with verifier requests reserved): request budget reserved for built-in verification"
 	if got != want {
 		t.Fatalf("tool budget cancellation message = %q, want %q", got, want)
 	}
 }
 
 func TestToolFailureMessagePreservesNonBudgetError(t *testing.T) {
-	got := toolFailureMessage("dalfox", context.DeadlineExceeded, nil, 12, 30, 20)
+	got := toolFailureMessage("dalfox", context.DeadlineExceeded, nil, 12, 500)
 	if got != context.DeadlineExceeded.Error() {
 		t.Fatalf("non-budget tool failure changed: %q", got)
 	}
@@ -42,15 +42,6 @@ func TestContentDiscoveryTargetsAreConcreteAndBounded(t *testing.T) {
 	}
 	if got := selectContentDiscoveryTargets([]string{"*.example"}, 5); len(got) != 0 {
 		t.Fatalf("wildcard scope was selected for directory discovery: %v", got)
-	}
-}
-
-func TestToolFailureMessageNamesCustomLimit(t *testing.T) {
-	issues := []model.Issue{{Stage: "gateway", Reason: "request budget reserved for built-in verification"}}
-	got := toolFailureMessage("nuclei", context.Canceled, issues, 20, 20, 20)
-	want := "nuclei stopped after 20 proxied requests (effective --tool-max-requests cap: 20): request budget reserved for built-in verification"
-	if got != want {
-		t.Fatalf("custom tool budget message = %q, want %q", got, want)
 	}
 }
 

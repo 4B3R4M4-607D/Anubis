@@ -80,12 +80,12 @@ explicitly scan start, not exact HTTP collection time. Full request/response
 provenance and contradiction resolution are not implemented.
 
 The crawler rotates across origins, preserving FIFO order within each origin
-and its cursor between batches. External tools share the scan-wide request pool;
-no default per-tool or per-phase quota is assigned. `--tool-max-requests` adds an
-optional combined tool cap only when explicitly supplied. The global request
-limit and verifier reserve remain enforced. Per-tool counts and repeated issue
-counts expose actual use and exhaustion. A successful tool process can still have
-incomplete coverage after gateway rejection.
+and its cursor between batches. Request count is unlimited unless the operator
+sets `--max-requests N`, which caps all scan stages together. No per-tool or
+per-phase quota is assigned. When the total cap is set, crawl/tool traffic leaves
+a verifier reserve. Per-tool counts and repeated issue counts expose actual use
+and exhaustion. A successful tool process can still have incomplete coverage
+after gateway rejection.
 
 ## Checkpoints and schema compatibility
 

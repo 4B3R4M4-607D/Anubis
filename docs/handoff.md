@@ -1,5 +1,14 @@
 # Developer handoff
 
+## Request-count behavior — 2026-11-02
+
+Current CLI defaults to unlimited request count. `--max-requests N` is the only
+request-count cap and applies across all stages, including tools, retries and
+verification; the old `--tool-max-requests` flag was removed. When a total cap is
+explicitly supplied, crawl/tool traffic preserves a verifier reserve. Rate,
+duration, scope and crawler page/depth bounds remain separate. Check the latest
+verification result in `docs/progress.md` before using a handoff build.
+
 ## Nuclei coverage clarification — 2026-11-02
 
 Anubis does not tech-filter Nuclei. Without explicit `--nuclei-template-id`, it
@@ -12,15 +21,11 @@ Nuclei to HTTP, disables OAST, and excludes `dos`, `fuzz`, `bruteforce`, and
 issue and skips Nuclei; run `anubis templates update`. Missing-snapshot behavior is
 tested. `make verify` passes after this change.
 
-## Current budget correction — 2026-11-02
+## Historical budget correction — superseded 2026-11-02
 
-Default per-tool and per-phase request quotas have been removed. External tools
-share one request pool; `--tool-max-requests` is optional and applies only when the
-operator sets it. The scan-wide max-request limit, scope/rate gateway, and reserved
-built-in-verification tail remain. The older handoff section below records the
-previous fixed-share behavior and is historical. Focused packages and `make verify`
-passed, including the race suite and all readiness fixtures. No external target
-was contacted.
+This earlier checkpoint removed per-tool and per-phase quotas but still described
+a scan-wide default request limit. The current behavior is documented at the top:
+request count is unlimited unless `--max-requests N` is supplied.
 
 ## Current checkpoint — 2026-11-02 (bounded discovery and parallel orchestration)
 

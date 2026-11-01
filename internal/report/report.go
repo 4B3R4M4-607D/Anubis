@@ -50,10 +50,12 @@ func Summary(w io.Writer, r model.Result) {
 		severity[f.Severity]++
 	}
 	fmt.Fprintf(w, "\nScan %s [%s]\nDuration: %s | Requests: %d | Retries: %d | Endpoints fetched: %d\n", r.ID, r.Status, r.Duration.Round(1000000), r.Requests, r.Retries, len(r.Endpoints))
-	if r.ToolRequestLimit > 0 {
-		fmt.Fprintf(w, "External-tool request cap: %d (within global request and verifier-reserve limits)\n", r.ToolRequestLimit)
-	} else if len(r.RequestsByTool) > 0 {
-		fmt.Fprintln(w, "External-tool request cap: none configured (tools share the scan-wide request budget and verifier reserve)")
+	if r.RequestLimitSet {
+		if r.RequestLimit > 0 {
+			fmt.Fprintf(w, "Total request cap: %d (includes retries and all scan stages)\n", r.RequestLimit)
+		} else {
+			fmt.Fprintln(w, "Total request cap: unlimited (rate and scan duration still apply)")
+		}
 	}
 	if len(r.RequestsByTool) > 0 {
 		tools := make([]string, 0, len(r.RequestsByTool))
@@ -65,7 +67,7 @@ func Summary(w io.Writer, r model.Result) {
 		for _, tool := range tools {
 			parts = append(parts, fmt.Sprintf("%s=%d", tool, r.RequestsByTool[tool]))
 		}
-		fmt.Fprintf(w, "External-tool requests by tool (one shared cap): %s\n", strings.Join(parts, " "))
+		fmt.Fprintf(w, "External-tool requests by tool: %s\n", strings.Join(parts, " "))
 	}
 	for _, run := range r.ToolRuns {
 		requestUse := fmt.Sprintf("requests=%d", run.Requests)

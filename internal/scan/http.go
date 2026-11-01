@@ -64,7 +64,6 @@ type fetcher struct {
 	next                           time.Time
 	interval                       time.Duration
 	requests, retries, maxRequests int
-	toolMaxRequests                int
 	reserved                       int
 	stages                         map[string]int
 	activeTool                     string
@@ -134,11 +133,7 @@ func newFetcher(p scope.Policy, opts Options) *fetcher {
 		}
 	}
 	reserved := reservedBudget(opts.MaxRequests)
-	toolLimit := opts.ToolMaxRequests
-	if toolLimit > 0 {
-		toolLimit = min(toolLimit, max(0, opts.MaxRequests-reserved))
-	}
-	return &fetcher{cacheEnabled: opts.DiscoveryCache, cache: map[string]cacheEntry{}, slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reserved, toolMaxRequests: toolLimit, stages: map[string]int{}, tools: map[string]int{}, cookies: opts.Cookies, headers: opts.Headers, headerOrigins: origins}
+	return &fetcher{cacheEnabled: opts.DiscoveryCache, cache: map[string]cacheEntry{}, slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reserved, stages: map[string]int{}, tools: map[string]int{}, cookies: opts.Cookies, headers: opts.Headers, headerOrigins: origins}
 }
 
 func pause(ctx context.Context, d time.Duration) error {
@@ -215,23 +210,19 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string, t
 				return response{}, ctx.Err()
 			}
 			f.mu.Lock()
-			limit := f.maxRequests
-			if stage != stageVerify {
-				limit -= f.reserved
-			}
-			if stage == stageTool {
-				if f.toolMaxRequests > 0 && f.stages[stageTool] >= f.toolMaxRequests {
+			if f.maxRequests > 0 {
+				limit := f.maxRequests
+				if stage != stageVerify {
+					limit -= f.reserved
+				}
+				if f.requests >= limit {
+					exhausted := f.requests >= f.maxRequests
 					f.mu.Unlock()
+					if exhausted {
+						return response{}, errBudgetExhausted
+					}
 					return response{}, errReservedBudget
 				}
-			}
-			if f.requests >= limit {
-				exhausted := f.requests >= f.maxRequests
-				f.mu.Unlock()
-				if exhausted {
-					return response{}, errBudgetExhausted
-				}
-				return response{}, errReservedBudget
 			}
 			now := time.Now()
 			delay := time.Until(f.next)
