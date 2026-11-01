@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `CHECKPOINT_HASH` membatasi
+Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `5d43db4` membatasi
 tool lifecycle sesuai dependency scan; `--resume-semgrep` sudah lolos parent/child
 VulnNodeApp. `make check`, build, benchmark 67/67, dan curriculum tujuh app
 `20261101T200259-curriculum` lulus; semua scan partial. Resource baseline terpisah:

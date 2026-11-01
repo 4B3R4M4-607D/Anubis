@@ -1,6 +1,6 @@
 # Developer handoff
 
-Current local checkpoint `CHECKPOINT_HASH`: scan startup derives the toolchain set
+Current local checkpoint `5d43db4`: scan startup derives the toolchain set
 from active phases, freezes only those binaries, and skips Nuclei template operations
 when Nuclei is disabled. `--no-update` in a fresh data home makes no downloads and
 reports the missing selected tool with an install hint. Seven-app curriculum

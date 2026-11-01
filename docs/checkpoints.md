@@ -16,7 +16,7 @@ only Semgrep enabled (`3672b379aa1dd639d2424500`) records just Semgrep in its to
 and snapshot. A fresh data-home scan with `--no-update` leaves tool and snapshot
 directories empty and writes a `toolchain` issue naming the missing required tool and
 install command. Benchmark 67/67. No external target. Source commit:
-`CHECKPOINT_HASH` (local, not pushed).
+`5d43db4` (local, not pushed).
 
 ## 2026-11-01 — SecLists decision and anonymous Semgrep resume
 
