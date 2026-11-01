@@ -21,8 +21,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"anubis/internal/runner"
 )
 
 type Manager struct {
@@ -229,7 +227,7 @@ func (m Manager) Install(ctx context.Context, name string) (Lock, error) {
 }
 
 func probe(ctx context.Context, t Tool, file string) error {
-	r, e := runner.Run(ctx, runner.Request{Binary: file, Args: t.VersionArgs, Timeout: 15 * time.Second, OutputLimit: 8192})
+	r, e := probeTool(ctx, t, file, 15*time.Second)
 	if e != nil || strings.TrimSpace(r.Stdout+r.Stderr) == "" || r.Truncated {
 		return fmt.Errorf("version probe failed: %v: %s", e, r.Stderr)
 	}

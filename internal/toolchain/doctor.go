@@ -2,6 +2,7 @@ package toolchain
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,7 +19,7 @@ type Tool struct {
 var Registry = []Tool{
 	{"subfinder", []string{"-version"}}, {"dnsx", []string{"-version"}},
 	{"httpx", []string{"-version"}}, {"katana", []string{"-version"}},
-	{"nuclei", []string{"-version"}}, {"dalfox", []string{"version"}},
+	{"nuclei", []string{"-version"}}, {"dalfox", []string{"--version"}},
 	{"semgrep", []string{"--version"}}, {"dom-sast", []string{"--version"}},
 	{"sqlmap", []string{"--version"}}, {"interactsh-client", []string{"-version"}},
 }
@@ -43,7 +44,7 @@ func Inspect(ctx context.Context, dir string) []Status {
 			if !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
 				s.State = "not-executable"
 			} else {
-				r, err := runner.Run(ctx, runner.Request{Binary: path, Args: t.VersionArgs, Timeout: 5 * time.Second, OutputLimit: 8192})
+				r, err := probeTool(ctx, t, path, 5*time.Second)
 				s.VersionOutput = strings.TrimSpace(r.Stdout + "\n" + r.Stderr)
 				if err != nil {
 					s.State = "probe-failed"
@@ -61,4 +62,29 @@ func Inspect(ctx context.Context, dir string) []Status {
 		statuses = append(statuses, s)
 	}
 	return statuses
+}
+
+// probeTool keeps compatibility probes local. Older Dalfox releases reject the
+// version flags; passing "version" to those CLIs is interpreted as a scan target
+// and can trigger DNS/network traffic. Fall back only to help, never a target.
+func probeTool(ctx context.Context, t Tool, path string, timeout time.Duration) (runner.Result, error) {
+	r, err := runner.Run(ctx, runner.Request{Binary: path, Args: t.VersionArgs, Timeout: timeout, OutputLimit: 8192})
+	if t.Name != "dalfox" || err == nil {
+		return r, err
+	}
+	if !strings.Contains(strings.ToLower(r.Stdout+r.Stderr), "unknown flag") {
+		return r, err
+	}
+	help, helpErr := runner.Run(ctx, runner.Request{Binary: path, Args: []string{"-h"}, Timeout: timeout, OutputLimit: 8192})
+	output := help.Stdout + "\n" + help.Stderr
+	if helpErr != nil {
+		return help, helpErr
+	}
+	if !strings.Contains(strings.ToLower(output), "dalfox") || !strings.Contains(output, "Usage:") {
+		return help, fmt.Errorf("unrecognized legacy Dalfox help output")
+	}
+	help.Stdout = "Dalfox legacy CLI detected using safe help probe; exact version unavailable"
+	help.Stderr = ""
+	help.Truncated = false
+	return help, nil
 }

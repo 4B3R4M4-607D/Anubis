@@ -14,6 +14,12 @@ authenticated seven-lab replay is recorded in `docs/lab-coverage-matrix.md` and
 The working tree should be checked before continuing in case the operator has made
 new edits.
 
+The latest toolchain follow-up fixes a probe hazard discovered during the review:
+legacy Dalfox interprets `dalfox version` as a target and tries DNS. Current code
+uses `--version`, then a validated help-only fallback for legacy builds. Regression
+tests cover both generations and ensure no positional target is invoked. Preserve
+this no-network probe behavior when changing tool doctor or install logic.
+
 SecLists guidance is already implemented and documented in
 [`architecture.md`](architecture.md#wordlist-and-payload-provenance): curated
 immutable corpus entries, user-local install and hash verification, explicit

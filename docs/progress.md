@@ -1,5 +1,18 @@
 # Current progress
 
+## 2026-11-01 — make Dalfox doctor/install probe safe across CLI generations
+
+The old `dalfox version` probe was not safe across versions: the local v2 CLI treats
+`version` as a target URL and tried DNS resolution for host `version`. The default
+data home has Dalfox v3.2.4, which supports `--version`; the isolated lab home has a
+legacy v2 import, which rejects that flag. Anubis now uses `--version` first and
+falls back only to validated `-h` output for legacy CLI. It never passes the word
+`version` as a positional argument. Tests cover both probe generations, truncated
+help, and assert the unsafe argument is never executed. Both data homes now report
+Dalfox detected. `make check`, build and benchmark 67/67 pass. No HTTP scan target
+was contacted. The prior probe's unintended DNS attempt is documented; no future
+doctor/install probe should perform network activity.
+
 ## 2026-11-01 — integrate and train managed DOM sink SAST
 
 Normal external-mode scans now run a separate managed ESLint 10.14.0 + Mozilla

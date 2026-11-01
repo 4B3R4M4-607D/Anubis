@@ -34,14 +34,19 @@ func TestDoesNotTrustPathAndReportsBrokenProbe(t *testing.T) {
 	}
 }
 
-func TestDalfoxDoctorUsesVersionSubcommand(t *testing.T) {
+func TestDalfoxDoctorUsesSafeLegacyHelpProbe(t *testing.T) {
 	dir := t.TempDir()
 	current := filepath.Join(dir, "dalfox", "current")
 	if err := os.MkdirAll(current, 0700); err != nil {
 		t.Fatal(err)
 	}
 	binary := filepath.Join(current, "dalfox")
-	script := "#!/bin/sh\nif [ \"$1\" = version ]; then echo 'Dalfox v3.5.2'; exit 0; fi\necho 'unknown flag' >&2; exit 1\n"
+	marker := filepath.Join(dir, "unsafe-version-target-called")
+	script := "#!/bin/sh\n" +
+		"if [ \"$1\" = version ]; then touch '" + marker + "'; exit 99; fi\n" +
+		"if [ \"$1\" = --version ]; then echo 'unknown flag: --version' >&2; exit 1; fi\n" +
+		"if [ \"$1\" = -h ]; then echo 'Dalfox legacy CLI'; echo 'Usage: dalfox [flags]'; printf '%09000d' 0; exit 0; fi\n" +
+		"exit 2\n"
 	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -49,10 +54,35 @@ func TestDalfoxDoctorUsesVersionSubcommand(t *testing.T) {
 		if status.Name != "dalfox" {
 			continue
 		}
-		if status.State != "detected" || !strings.Contains(status.VersionOutput, "Dalfox v3.5.2") {
+		if status.State != "detected" || !strings.Contains(status.VersionOutput, "legacy CLI") || strings.Contains(status.VersionOutput, "Usage:") {
 			t.Fatalf("Dalfox status = %#v", status)
 		}
+		if _, err := os.Stat(marker); !os.IsNotExist(err) {
+			t.Fatalf("unsafe 'version' target probe ran: stat err=%v", err)
+		}
 		return
+	}
+	t.Fatal("Dalfox is absent from the tool registry")
+}
+
+func TestDalfoxDoctorUsesVersionFlagForCurrentCLI(t *testing.T) {
+	dir := t.TempDir()
+	current := filepath.Join(dir, "dalfox", "current")
+	if err := os.MkdirAll(current, 0700); err != nil {
+		t.Fatal(err)
+	}
+	binary := filepath.Join(current, "dalfox")
+	script := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'dalfox 3.5.2'; exit 0; fi\nif [ \"$1\" = version ]; then exit 99; fi\nexit 2\n"
+	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range Inspect(context.Background(), dir) {
+		if status.Name == "dalfox" {
+			if status.State != "detected" || !strings.Contains(status.VersionOutput, "dalfox 3.5.2") {
+				t.Fatalf("Dalfox status = %#v", status)
+			}
+			return
+		}
 	}
 	t.Fatal("Dalfox is absent from the tool registry")
 }

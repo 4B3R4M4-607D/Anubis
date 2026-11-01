@@ -1,5 +1,19 @@
 # Hermes development log
 
+## Follow-up — offline Dalfox compatibility probe (2026-11-01)
+
+Current tool status revealed default Anubis data home uses Dalfox v3.2.4, while the
+isolated lab home contains a legacy v2 import. The previously selected `version`
+subcommand caused the legacy CLI to parse `version` as a URL and attempt DNS
+resolution for that host. The registry now probes `--version`; if rejected, it runs
+only `-h`, validates the Dalfox help signature, and reports version-unavailable
+detection without preserving the large help output. A fake legacy binary fails if
+the positional `version` arg is invoked; a second fixture covers modern version
+output and help truncation. Both real local data homes now report Dalfox detected.
+`make check`, build, and 67/67 synthetic benchmark passed. No HTTP target was
+contacted; final doctor probes perform no network access. Follow-up code checkpoint
+will be recorded after commit.
+
 ## Follow-up — manual DOM sink lead triage on the seven-app replay (2026-11-01)
 
 Re-read the 27 DOM sink locations from replay

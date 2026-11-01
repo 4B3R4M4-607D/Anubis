@@ -1,5 +1,18 @@
 # Development checkpoints
 
+## 2026-11-01 — keep Dalfox compatibility probes offline
+
+Inspection found that the `version` argument is unsafe on legacy Dalfox: it is
+treated as a URL and attempted DNS for host `version`. Switched the primary probe to
+`--version` (works on v3). When a legacy CLI rejects that flag, Anubis now verifies
+its `-h` output and reports detection without retaining the large help text; it never
+falls back to a positional target. Regression fixtures assert that `version` is
+never called and cover modern v3 output plus truncated legacy help output.
+`make check`, build, and benchmark 67/67 pass. Both local data homes now report
+Dalfox detected: default home v3.2.4, managed-lab legacy import via safe help probe.
+No HTTP scan target was contacted. Reproduction showed the old probe attempted DNS
+resolution for the literal host `version`; the new unit/final-status probes are local.
+
 ## 2026-11-01 — manually triage DOM SAST leads across seven labs
 
 Reviewed emitted sink locations against the corresponding live loopback JavaScript
