@@ -52,9 +52,18 @@ func TestSemgrepAuditSummaryOmitsSourceCodeAndFindingMessages(t *testing.T) {
 }
 
 func TestSemgrepArgumentsUseBoundedPerRuleTimeout(t *testing.T) {
-	want := []string{"scan", "--oss-only", "--config", "rules.yaml", "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", "--max-target-bytes", "1000000", "src"}
+	want := []string{"scan", "--oss-only", "--config", "rules.yaml", "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", "--max-target-bytes", "4194304", "src"}
 	if got := semgrepArguments("rules.yaml", "src"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("semgrepArguments() = %#v, want %#v", got, want)
+	}
+}
+
+func TestSemgrepPerFileLimitStaysWithinAggregateJSBudget(t *testing.T) {
+	if semgrepMaxTargetBytes <= 1_242_633 {
+		t.Fatalf("Semgrep per-file limit %d still excludes the measured Juice Shop bundle", semgrepMaxTargetBytes)
+	}
+	if semgrepMaxTargetBytes > 16<<20 {
+		t.Fatalf("Semgrep per-file limit %d exceeds aggregate JS budget", semgrepMaxTargetBytes)
 	}
 }
 

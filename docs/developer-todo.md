@@ -1,9 +1,10 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. JSON POST eksplisit kini probing scalar nested
-berbatas RFC 6901; secret di key token/credential ikut runtime redaction. Curriculum
-`20261101T213225` mencapai 7/7 seed, 688 request; benchmark 67/67. Gap bundle Juice
-Shop dan OAST provider/korelasi tetap terbuka. Source checkpoint `60936fd`.
+Terakhir diperbarui: 2026-11-01. Batas file Semgrep naik menjadi 4 MiB di bawah
+budget JS global 16 MiB; Juice Shop `main.js` kini mencapai parser tetapi masih
+parsial karena syntax error. Curriculum `20261101T214115` mencapai 7/7 seed;
+benchmark 67/67. Gap parser bundle Juice Shop dan OAST provider/korelasi tetap
+terbuka. Source checkpoint akan dicatat setelah commit sesi ini.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
@@ -17,8 +18,8 @@ Legenda: `[x]` selesai dan diverifikasi pada sesi 2026-11-01, `[~]` sebagian,
 - [x] Baca [handoff](handoff.md), [progress](progress.md), lalu
   [kontrak fitur terbaru](provenance-workflow-resume.md). `hermes.md` dan review lama
   adalah riwayat.
-- [x] Periksa `git status --short` dan `git log -5 --oneline`. Working tree berisi
-  perubahan sesi sebelumnya; tidak ada reset dan perubahan dipertahankan.
+- [x] Periksa `git status --short` dan `git log -5 --oneline`. Working tree bersih
+  saat pengambilalihan; sesi sebelumnya sudah tersimpan sebagai checkpoint.
 - [x] Pastikan Go 1.24+, C compiler dan Python 3 tersedia (Go 1.26.5, gcc 15.3.0,
   Python 3.14.6). Cache lokal dipakai via `GOMODCACHE`/`GOCACHE`; tanpa sudo.
 - [x] Periksa Docker: 7 service + edge up, WebGoat `unhealthy` karena healthcheck
@@ -327,10 +328,12 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] Semgrep managed adapter diuji pada fixture JS positif/patched: source
   `location.hash -> innerHTML` menghasilkan satu potential, `DOMPurify.sanitize`
   tidak. Timeout rule dinaikkan dari default 5 ke 10 detik; regression argument
-  test lulus. Batas 1,000,000 byte kini eksplisit dan Anubis melaporkan file yang
-  dilewati dengan URL tersanitasi. Juice Shop `main.js` 1.24 MB memberi issue
-  coverage pada scan `f963e0694c044b67a71ae5a6`; tidak dinaikkan ke 2 MB karena
-  uji manual pada file itu tidak memberi verdict yang utuh. Semgrep 1.183.0 juga
+  test lulus. Batas per file kini 4 MiB, di bawah budget JavaScript global
+  16 MiB; adapter v3 mencegah reuse hasil dengan batas lama. Scan Juice Shop
+  `d429416696d79c34271bdce7` memilih `main.js` 1.24 MB sebagai input Semgrep,
+  tetapi parser tetap mengembalikan syntax error sehingga stage partial. Ini
+  memperbaiki skip batas ukuran, bukan gap parsing atau cakupan SAST-nya. Semgrep
+  1.183.0 juga
   gagal parse fixture JavaScript `static {}` (termasuk `--experimental`); formatter
   membuat bundle parse sebagian saja. Error bertag kini dilaporkan sebagai
   `PartialParsing` beserta jumlah skipped token ranges dan line/column yang
@@ -338,16 +341,17 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   di host ini dan menerima static block, tapi itu parser saja tanpa taint verifier;
   belum dijadikan dependency Anubis. Juice Shop tujuh-app sweep (`summary.json` di
   run `20261101T204813-semgrep-seven`) memilih 9 asset, menganalisis 8, melewati
-  `main.js` 1,242,633 byte dan melaporkan satu timeout parser; tidak ada Semgrep
-  finding. Coverage error sekarang mengubah stage status menjadi `partial` dan tidak
-  dapat di-resume. Large bundle SAST masih gap, bukan hasil negatif.
+  `main.js` 1,242,633 byte dan melaporkan satu timeout parser. Setelah cap dinaikkan,
+  `main.js` masuk analisis tetapi syntax error tetap membuat stage partial; tidak ada
+  finding dari replay ini. Coverage error mengubah stage status menjadi `partial` dan
+  tidak dapat di-resume. Large bundle SAST masih gap, bukan hasil negatif.
 - [x] Tambahkan SAST dari `sourcesContent` source map hanya setelah map lolos
   signature + same-directory soft-404 control + repeated response. Ekstraksi hanya
   inline `.js/.mjs/.cjs/.jsx`, tanpa fetch terhadap path yang tertulis di map;
   maksimum 100 source/4 MiB per map dan tetap di dalam global JavaScript cap 16 MiB.
   Source path tidak masuk ke input identity mentah, source code tidak masuk artifact
   atau tool-audit output, dan fingerprint cache memakai identity hash dengan adapter
-  v2. VulnNodeApp source map vendor dianalisis 11 input tanpa finding. Harness
+  v2 (untuk source-map input). VulnNodeApp source map vendor dianalisis 11 input tanpa finding. Harness
   `python3 scripts/train-sourcemap-semgrep.py` menghasilkan satu potential untuk
   source-map XSS fixture dan nol pada patched `DOMPurify.sanitize` control; source
   text leak check lulus. Ini menambah cakupan source-map inline, bukan menyelesaikan
@@ -416,11 +420,12 @@ provider publik atau target eksternal yang dipanggil.
   `20261101T192111-curriculum`; measurements are Anubis process only, not Docker
   target containers or host-wide utilization. See the resource table in the lab
   matrix. Not a capacity guarantee.
-- [~] Semgrep Juice Shop pada scan `f963e0694c044b67a71ae5a6` berjalan tanpa
-  error tool dan secara eksplisit melaporkan `main.js` 1.24 MB sebagai tidak
-  dianalisis. Corpus valid 67/67; tujuh-app builtin-only curriculum mencapai 7/7
-  seed (`20261101T193134-curriculum`). Ukuran/resource coverage Semgrep lintas
-  aplikasi belum diukur dan large-bundle SAST tetap gap. Replay terbaru
+- [~] Semgrep Juice Shop pada scan `d429416696d79c34271bdce7` memilih `main.js`
+  1.24 MB untuk analisis setelah batas per-file naik ke 4 MiB; parser 1.183.0
+  mengembalikan syntax error dan stage partial, jadi parser/large-bundle SAST tetap
+  gap. Corpus valid 67/67; tujuh-app builtin-only curriculum terbaru mencapai 7/7
+  seed (`20261101T214115-curriculum`). Semgrep lintas tujuh aplikasi sebelumnya
+  mencakup 16 input dengan 15 analyzed; replay terbaru
   `20261101T204301-curriculum` tetap lolos seluruh seed; spot check memastikan
   `/main.js.map` adalah SPA soft-404 dan bundle tidak menyebut `sourceMappingURL`.
   Ini menolak source map sebagai solusi untuk bundle Juice Shop, bukan menyelesaikan

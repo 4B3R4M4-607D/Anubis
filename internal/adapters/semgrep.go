@@ -21,12 +21,12 @@ import (
 	"anubis/internal/toolchain"
 )
 
-// Semgrep's current default max-target-bytes is 1,000,000. Keep the limit
-// explicit and report omitted bundles as coverage, rather than relying on a
-// version-specific stderr warning.
-const semgrepMaxTargetBytes = 1_000_000
+// Keep per-file analysis below the scan's 16 MiB aggregate JavaScript budget,
+// while allowing ordinary minified application bundles such as Juice Shop's
+// 1.24 MB main.js. Oversized files remain explicit coverage gaps.
+const semgrepMaxTargetBytes = 4 << 20
 
-const semgrepAdapterVersion = "semgrep-js-v2"
+const semgrepAdapterVersion = "semgrep-js-v3"
 
 // CoverageIncompleteError means Semgrep ran or inputs were assessed, but one or
 // more JavaScript assets could not be analyzed. Partial findings remain usable;
@@ -316,7 +316,7 @@ func semgrepArguments(rules, sourceDir string) []string {
 	// Semgrep's default five-second per-rule timeout can expire on ordinary
 	// minified application bundles. Keep the raised per-file rule limit bounded;
 	// the subprocess still has a three-minute overall deadline above.
-	return []string{"scan", "--oss-only", "--config", rules, "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", "--max-target-bytes", "1000000", sourceDir}
+	return []string{"scan", "--oss-only", "--config", rules, "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", "--max-target-bytes", strconv.Itoa(semgrepMaxTargetBytes), sourceDir}
 }
 
 const jsRules = `rules:

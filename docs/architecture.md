@@ -355,7 +355,9 @@ Source-map input is accepted only after the map passes its positive signature,
 same-directory soft-404 control, and repeated-response check. Anubis reads only
 `sourcesContent` for `.js`, `.mjs`, `.cjs`, and `.jsx` entries; it never fetches
 source paths named inside a map. Extraction is capped at 100 entries and 4 MiB per
-map, and shares the 16 MiB scan JavaScript budget. Source code is temporary input to
+map, and shares the 16 MiB scan JavaScript budget. Each Semgrep file is capped at
+4 MiB so common minified bundles above Semgrep's 1 MB default can be analyzed while
+remaining within the aggregate scan budget. Source code is temporary input to
 Semgrep and is not copied into evidence or tool audit output. Each rule/file has a
 ten-second timeout and the complete process has a three-minute deadline.
 Tool-reported timeouts, parse errors and skipped large files remain explicit

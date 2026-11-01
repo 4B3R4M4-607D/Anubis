@@ -1,5 +1,22 @@
 # Development checkpoints
 
+## 2026-11-01 — Semgrep bundle input cap and adapter v3
+
+Increased the explicit per-file Semgrep input limit to 4 MiB, below the existing
+16 MiB aggregate JavaScript cap, and bumped the adapter identity to v3 to invalidate
+stage artifacts created with the previous input policy. Juice Shop scan
+`d429416696d79c34271bdce7` now sends its 1,242,633-byte `main.js` to Semgrep rather
+than skipping it; Semgrep 1.183.0 still reports a syntax error and the stage remains
+partial. This removes a size-limit gap but does not resolve the parser gap.
+
+The vulnerable/patched source-map-to-Semgrep harness passed with one potential on
+the positive and zero on the patched control, with source-text artifact check
+passing (`e3a7106b77724a6fa36f579b`). Seven-lab regression curriculum
+`20261101T214115-curriculum` reached 7/7 seeds in 688 requests; all scans remain
+partial and the VulnNodeApp LFI canary reproduced after 4/12 candidates. `make
+check` (vet + race), build, and synthetic benchmark 67/67 passed. No external target
+or provider was contacted.
+
 ## 2026-11-01 — exact OAST event to generated-payload matching
 
 The OAST collector now records a payload index when an event's normalized full ID

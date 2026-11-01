@@ -585,8 +585,9 @@ DNS dialing currently use the built-in guarded transport rather than dnsx/httpx
 subprocesses. Nuclei uses its imported/updated HTTP templates, or a single bundled
 Git HEAD template when that corpus is missing. Semgrep uses bundled local rules;
 no LLM/API token is required. Semgrep allows up to ten seconds per rule/file and
-three minutes for the whole subprocess. The per-file target cap is 1,000,000 bytes;
-Anubis reports oversized JavaScript assets by sanitized URL, and parse/analysis
+three minutes for the whole subprocess. The per-file target cap is 4 MiB, bounded
+by the 16 MiB aggregate JavaScript budget. Anubis reports oversized JavaScript assets
+by sanitized URL, and parse/analysis
 errors include the tool's error class and mapped asset URL (plus up to three
 line/column ranges and skipped-token count for partial parses) without copying
 source snippets into diagnostics. These remain

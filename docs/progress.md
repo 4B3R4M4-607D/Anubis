@@ -1,5 +1,25 @@
 # Current progress
 
+## 2026-11-01 — raise bounded Semgrep file size for real app bundles
+
+Raised Semgrep's explicit per-file cap from 1,000,000 bytes to 4 MiB, within the
+existing 16 MiB aggregate JavaScript budget. The adapter version is now v3 so the
+Semgrep stage cache cannot reuse an output produced under the old input-size policy.
+On local Juice Shop, scan `d429416696d79c34271bdce7` selected all nine JS inputs,
+including the 1,242,633-byte `main.js`; Semgrep 1.183.0 still returned a syntax
+error for that bundle and the stage remained partial. The size skip is fixed, parser
+coverage is not. No source snippets were added to diagnostics.
+
+The source-map vulnerable/patched fixture passed again with adapter v3
+(`e3a7106b77724a6fa36f579b`): one potential on the vulnerable source, zero on the
+patched control, four inputs, and source-text artifact check passed. The seven-lab
+builtin curriculum `20261101T214115-curriculum` reached all seven seeds (688
+requests; all partial), including the pinned VulnNodeApp LFI canary after 4/12 tried
+candidates. `make check` (vet + race), `make build`, and benchmark 67/67 passed.
+This curriculum checks cross-app regression, not Semgrep analysis on all seven apps.
+The established separate seven-app Semgrep sweep remains 15/16 analyzed; no Semgrep
+finding there is a vulnerability conclusion. No external target/provider contacted.
+
 ## 2026-11-01 — correlate OAST events to generated payloads
 
 `oast listen` now reads the bounded local payload list and exact-matches each
