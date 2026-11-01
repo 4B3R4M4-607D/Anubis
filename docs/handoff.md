@@ -1,5 +1,13 @@
 # Developer handoff
 
+Latest scanner change: `--tool-max-requests N` sets the absolute external-tool cap;
+zero retains the one-third default. The gateway enforces it, clamps it under the
+global budget/verifier reserve, shares it across phases, and stores effective
+`tool_request_limit`. Unit/gateway cancellation tests pass, as do `make check`, build,
+67-case benchmark, and the seven-app curriculum `20261101T202044-curriculum` (7/7
+seeds; all partial). No external target ran. Check [architecture](architecture.md)
+and [TODO](developer-todo.md) before changing request budget policy.
+
 Current local checkpoint `5d43db4`: scan startup derives the toolchain set
 from active phases, freezes only those binaries, and skips Nuclei template operations
 when Nuclei is disabled. `--no-update` in a fresh data home makes no downloads and

@@ -49,6 +49,9 @@ func Summary(w io.Writer, r model.Result) {
 		severity[f.Severity]++
 	}
 	fmt.Fprintf(w, "\nScan %s [%s]\nDuration: %s | Requests: %d | Retries: %d | Endpoints fetched: %d\n", r.ID, r.Status, r.Duration.Round(1000000), r.Requests, r.Retries, len(r.Endpoints))
+	if r.ToolRequestLimit > 0 {
+		fmt.Fprintf(w, "External-tool request cap: %d (within global request and verifier-reserve limits)\n", r.ToolRequestLimit)
+	}
 	if len(r.RequestsByStage) > 0 {
 		stages := make([]string, 0, len(r.RequestsByStage))
 		for stage := range r.RequestsByStage {

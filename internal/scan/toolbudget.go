@@ -6,6 +6,9 @@ func (e *Engine) SetToolPlan(names []string) {
 	e.http.mu.Lock()
 	defer e.http.mu.Unlock()
 	e.http.toolPlan = append([]string(nil), names...)
+	if len(names) == 0 {
+		e.result.ToolRequestLimit = 0
+	}
 }
 func (e *Engine) SetToolPhase(name string) {
 	e.http.mu.Lock()
@@ -17,7 +20,7 @@ func (e *Engine) SetToolPhase(name string) {
 			break
 		}
 	}
-	allowance := max(0, max(1, e.http.maxRequests/3)-e.http.stages[stageTool])
+	allowance := max(0, e.http.toolMaxRequests-e.http.stages[stageTool])
 	e.http.activeTool = name
 	e.http.phaseRequests = 0
 	e.http.toolLimit = allowance / max(1, remaining)

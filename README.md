@@ -503,6 +503,11 @@ remains potential and includes the emitted payload; independently reproduce it.
 SQLi experiment.
 Sqlmap and Semgrep use private Python venvs; Python/venv must be available.
 
+External tools share one total request cap. The default is one third of
+`--max-requests`; set `--tool-max-requests N` for an absolute per-scan cap. The
+effective value is clamped to preserve the global request budget and built-in
+verifier reserve, and appears in the result summary.
+
 Dalfox is installed and version-checked through the managed toolchain. Its adapter
 uses version-specific CLI flags and parses the tool's JSONL metadata/finding records;
 matches stay `potential`. By default it verifies reflection candidates discovered by

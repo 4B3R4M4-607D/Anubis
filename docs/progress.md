@@ -1,5 +1,19 @@
 # Current progress
 
+## 2026-11-01 — configurable external-tool budget
+
+Replaced the fixed-only external-tool request policy with `--tool-max-requests N`;
+zero preserves the one-third default. The gateway enforces the effective cap for
+all tools, including token preflight traffic, and retains fair phase allocation.
+The effective cap is clamped below the global request budget so reserved built-in
+verification traffic remains available; it is persisted and shown in reports.
+Cancellation diagnostics explain whether the cap came from default policy or the
+operator flag.
+
+`make check` (vet + race), build, and benchmark 67/67 passed. Curriculum
+`20261101T202044-curriculum` reached all seven seeds with 688 requests; all remain
+partial. No external target ran.
+
 ## 2026-11-01 — scan-scoped tool installation and snapshots
 
 Scan startup now installs/updates only dependencies of enabled phases and freezes

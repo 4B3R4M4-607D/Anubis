@@ -1,5 +1,21 @@
 # Development checkpoints
 
+## 2026-11-01 — configurable external-tool request cap
+
+Added `--tool-max-requests N` as an absolute per-scan cap; zero keeps the one-third
+default. The fetcher clamps the effective cap to the global budget minus the
+built-in verifier reserve, applies it to all external-tool gateway traffic, and
+shares it fairly across sequential tool phases. The effective cap is persisted as
+`tool_request_limit` and printed in reports. Budget cancellation diagnostics now
+identify custom-vs-default policy. The global request budget and verifier reserve
+remain hard limits.
+
+Validation: unit tests cover default phase shares, custom cap, clamp and active
+subprocess cancellation through the gateway. `make check` (vet + race suite) and
+`make build` pass. Seven-app curriculum `20261101T202044-curriculum`: 7/7 seeds,
+688 requests, all statuses partial. Benchmark 67/67 (verified 15/0/0/38; reflection
+5/0/0/4; coverage 2/0/0/3). No external target. Commit to be recorded after commit.
+
 ## 2026-11-01 — per-scan managed tool dependencies
 
 Changed scan startup to derive dependencies from enabled stages instead of walking

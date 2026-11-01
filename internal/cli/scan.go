@@ -72,6 +72,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	pages := fs.Int("max-pages", 100, "maximum pages to crawl")
 	depth := fs.Int("depth", 3, "crawl depth")
 	requests := fs.Int("max-requests", 500, "total HTTP request budget including retry and verification")
+	toolMaxRequests := fs.Int("tool-max-requests", 0, "total external-tool HTTP request cap (0 uses one-third of --max-requests; built-in verifier reserve remains enforced)")
 	duration := fs.Duration("duration", 30*time.Minute, "maximum scan duration")
 	private := fs.Bool("allow-private", false, "allow explicitly scoped private/loopback targets for labs")
 	noUpdate := fs.Bool("no-update", false, "skip toolchain update checks")
@@ -217,6 +218,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if *duration <= 0 {
 		return fmt.Errorf("duration must be positive")
 	}
+	if *toolMaxRequests < 0 || *toolMaxRequests > *requests {
+		return fmt.Errorf("--tool-max-requests must be 0 (default) or between 1 and --max-requests")
+	}
 	for i, raw := range includes {
 		u, parseErr := url.Parse(raw)
 		if parseErr == nil && (u.Scheme == "http" || u.Scheme == "https") && u.RawQuery != "" {
@@ -254,7 +258,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return db.SaveResult(saveCtx, r)
-	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, ToolMaxRequests: *toolMaxRequests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err
@@ -349,7 +353,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if templateDir != "" {
 		versions["nuclei-templates"] = "sha256:" + templateLock.SHA256
 	}
-	e.SetToolPlan(verifierToolPlan(*skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0))
+	initialToolPlan := []string{}
+	if !*builtinOnly {
+		initialToolPlan = verifierToolPlan(*skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0)
+	}
+	e.SetToolPlan(initialToolPlan)
 	var gateway *scan.Gateway
 	var network adapters.NetworkOptions
 	seeds := []string{}
@@ -470,7 +478,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				finishTool()
 				result.Findings = append(result.Findings, findings...)
 				if runErr != nil {
-					message := e.Scrub(toolFailureMessage(tool, runErr, gateway.Issues(), e.ToolStats()[tool], *requests))
+					message := e.Scrub(toolFailureMessage(tool, runErr, gateway.Issues(), e.ToolStats()[tool], result.ToolRequestLimit, *toolMaxRequests))
 					fmt.Fprintln(errOut, message)
 					issues = append(issues, model.Issue{Stage: tool, Reason: message})
 				}
@@ -485,7 +493,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			finishTool()
 			result.Findings = append(result.Findings, findings...)
 			if err != nil {
-				message := e.Scrub(toolFailureMessage("sqlmap", err, gateway.Issues(), e.ToolStats()["sqlmap"], *requests))
+				message := e.Scrub(toolFailureMessage("sqlmap", err, gateway.Issues(), e.ToolStats()["sqlmap"], result.ToolRequestLimit, *toolMaxRequests))
 				fmt.Fprintln(errOut, message)
 				issues = append(issues, model.Issue{Stage: "sqlmap", Reason: message})
 			}
@@ -680,7 +688,7 @@ func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei bool
 	return plan
 }
 
-func toolFailureMessage(name string, err error, gatewayIssues []model.Issue, requests, maxRequests int) string {
+func toolFailureMessage(name string, err error, gatewayIssues []model.Issue, requests, effectiveLimit, configuredLimit int) string {
 	if err == nil {
 		return ""
 	}
@@ -688,8 +696,11 @@ func toolFailureMessage(name string, err error, gatewayIssues []model.Issue, req
 	if strings.Contains(strings.ToLower(raw), "cancel") {
 		for _, issue := range gatewayIssues {
 			if strings.Contains(issue.Reason, "request budget reserved") {
-				allowance := max(1, maxRequests/3)
-				return fmt.Sprintf("%s stopped after %d proxied requests (tool allowance: %d, one-third of --max-requests): %s", name, requests, allowance, issue.Reason)
+				policy := "default one-third of --max-requests"
+				if configuredLimit > 0 {
+					policy = "--tool-max-requests"
+				}
+				return fmt.Sprintf("%s stopped after %d proxied requests (effective external-tool cap: %d; policy: %s): %s", name, requests, effectiveLimit, policy, issue.Reason)
 			}
 		}
 	}

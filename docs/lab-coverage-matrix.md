@@ -1,5 +1,10 @@
 # Lab coverage matrix (2026-11-01)
 
+Latest seven-app regression after scan-scoped tool installation and custom tool
+budget: `20261101T202044-curriculum`. All seeds reached; 688 requests; all seven
+scans partial. Synthetic benchmark 67/67. The curriculum is builtin-only and checks
+regressions in its existing detectors/wordlists, not external scanner tool caps.
+
 ## Fixed seven-app resource baseline
 
 Run: `anubis-data/training/20261101T192111-curriculum/summary.json`. Scanner

@@ -61,9 +61,11 @@ Each external scanner subprocess runs under a gateway-linked context. When the
 gateway denies a request because that phase/request budget is spent, it cancels
 the active subprocess so the tool cannot keep generating requests that will only
 be rejected. Tool traffic counters include sent requests; gateway issues account
-for the budget stop. External tools have a default global cap of one third of
-`--max-requests`; an interrupted tool reports its consumed requests, allowance and
-the gateway's budget reason. The ratio is currently fixed.
+for the budget stop. External tools default to a global cap of one third of
+`--max-requests`; `--tool-max-requests` sets an absolute operator-selected cap. The
+effective cap is clamped to preserve the global request budget and built-in verifier
+reserve, recorded in results, and split fairly across sequential phases. An
+interrupted tool reports its consumed requests, effective cap and gateway reason.
 
 Nuclei uses only HTTP templates from Anubis's hash-locked managed snapshot,
 disables OAST and excludes the `dos`, `fuzz`, `bruteforce` and `intrusive` tags.

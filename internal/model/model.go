@@ -64,6 +64,7 @@ type Result struct {
 	Started            time.Time           `json:"started"`
 	Duration           time.Duration       `json:"duration_ns"`
 	Requests           int                 `json:"requests"`
+	ToolRequestLimit   int                 `json:"tool_request_limit,omitempty"`
 	Retries            int                 `json:"retries"`
 	// RequestsByStage splits the request budget into crawl, tool-gateway and
 	// built-in verification traffic. Verification traffic is reserved, so a zero

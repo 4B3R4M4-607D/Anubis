@@ -37,3 +37,63 @@ func TestToolSharesLeaveLaterAdapterAndCrawlerBudget(t *testing.T) {
 		t.Fatal(stats)
 	}
 }
+
+func TestConfiguredToolLimitRespectsVerifierReserveAndPhaseFairness(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 90, ToolMaxRequests: 60, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.result.ToolRequestLimit != 60 {
+		t.Fatalf("recorded tool limit = %d", e.result.ToolRequestLimit)
+	}
+	e.SetToolPlan([]string{"one", "two"})
+	e.SetToolPhase("one")
+	for i := 0; i < 30; i++ {
+		if _, err := e.http.tool(context.Background(), "http://lab.example/"); err != nil {
+			t.Fatalf("first phase request %d: %v", i, err)
+		}
+	}
+	if _, err := e.http.tool(context.Background(), "http://lab.example/"); err == nil {
+		t.Fatal("first phase exceeded half of configured allowance")
+	}
+	e.SetToolPhase("two")
+	for i := 0; i < 30; i++ {
+		if _, err := e.http.tool(context.Background(), "http://lab.example/"); err != nil {
+			t.Fatalf("second phase request %d: %v", i, err)
+		}
+	}
+	if _, err := e.http.tool(context.Background(), "http://lab.example/"); err == nil {
+		t.Fatal("tool traffic exceeded configured cap")
+	}
+	if got := e.StageStats()[stageTool]; got != 60 {
+		t.Fatalf("tool request count = %d", got)
+	}
+	if got := e.StageStats()[stageVerify]; got != 0 {
+		t.Fatal("test unexpectedly issued verification traffic")
+	}
+}
+
+func TestConfiguredToolLimitClampsBeforeVerifierReserve(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 30, ToolMaxRequests: 100, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := e.result.ToolRequestLimit, 23; got != want {
+		t.Fatalf("effective tool cap = %d, want %d (30 global minus 7 reserve)", got, want)
+	}
+}
+
+func TestEmptyToolPlanDoesNotReportUnusedExternalCap(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1, MaxPages: 1, MaxRequests: 90})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.SetToolPlan(nil)
+	if e.result.ToolRequestLimit != 0 {
+		t.Fatalf("empty tool plan reported cap %d", e.result.ToolRequestLimit)
+	}
+}

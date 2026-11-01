@@ -338,17 +338,18 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   mengirim 30 request tool dan tidak menghasilkan finding. Jangan menganggap bWAPP
   `security_level=high` sebagai kontrol negatif: endpoint `/xss_get.php` tetap
   memantulkan marker mentah setelah sesi disetel high.
-- [x] Batas tool berasal dari aturan global satu pertiga `--max-requests`; verifikasi
-  request-budget cancellation sekarang menampilkan jumlah request, allowance, dan
-  alasan reserve di stderr. Scan fixture `109e56783d0aa972621df515` mencapai 30/30
-  tool requests dan menampilkan pesan tersebut.
-- [ ] Evaluasi apakah rasio satu pertiga perlu menjadi konfigurasi operator setelah
-  baseline tujuh lab dibandingkan.
+- [x] Batas tool default satu pertiga `--max-requests`; cancellation menampilkan
+  request terpakai, cap efektif dan alasan gateway. `--tool-max-requests N` kini
+  memungkinkan cap absolut per scan; cap tetap dijaga di gateway, dibagi fair antar
+  phase, dan dijepit agar tidak melewati budget global/verifier reserve. Hasil
+  merekam cap efektif. Unit/gateway tests lulus; curriculum tujuh lab
+  `20261101T202044-curriculum` 7/7 seed, 688 request; benchmark 67/67.
 - [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai
   potential.
-- [~] Catat tool/version/template snapshot, request spend dan limit. Sesi ini hanya
-  memakai engine bawaan (`--builtin-only`), jadi snapshot toolchain identik dengan
-  baseline; `requests_by_stage` tercatat per scan.
+- [~] Catat tool/version/template snapshot, request spend dan limit. `toolchain`,
+  `requests_by_stage`, dan `tool_request_limit` kini tercatat. Per-scan managed tool
+  selection menghilangkan tools yang tidak dipakai. Template digest dan budget
+  efektif per phase/tool masih belum diringkas eksplisit di hasil.
 
 ## 4. OAST: buktikan collector sebelum verifier
 

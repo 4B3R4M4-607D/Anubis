@@ -37,6 +37,7 @@ type Options struct {
 	Cookies                                        *SessionCookies
 	Include, Exclude                               []string
 	Threads, Rate, MaxPages, MaxDepth, MaxRequests int
+	ToolMaxRequests                                int
 	AllowPrivate                                   bool
 	Transport                                      http.RoundTripper // Test seam; never exposed through CLI.
 	Progress                                       func(string)
@@ -240,7 +241,8 @@ func New(opts Options) (*Engine, error) {
 	if _, e = rand.Read(id); e != nil {
 		return nil, e
 	}
-	return &Engine{options: opts, policy: p, http: newFetcher(p, opts), secrets: secrets, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
+	f := newFetcher(p, opts)
+	return &Engine{options: opts, policy: p, http: f, secrets: secrets, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", ToolRequestLimit: f.toolMaxRequests, Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
 }
 
 func (e *Engine) ID() string              { return e.result.ID }
