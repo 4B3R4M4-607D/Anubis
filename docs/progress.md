@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-11-02 — external scope preflight and stale handoff correction
+
+Added `scope check --check-file FILE --require-all` to validate a complete
+candidate URL batch offline against the same include/OOS policy used by scans. It
+prints one JSON decision per URL, and strict mode exits non-zero if any is denied.
+CLI tests cover include, exclusion, and out-of-scope candidates; no network code is
+called. Corrected the prior Hermes count: the local private InstaDeep main snapshot
+contains nine rendered scope entries, but is dated 2025-10-01 and does not prove
+current scope. Live program scope/rules still need operator confirmation before any
+external scan. Added [scope validation procedure](scope-validation.md) and aligned
+the current TODO/handoff status with supervised beta and the implemented OAST path.
+Focused `go test ./internal/cli` and full `make verify` passed: 69/69 corpus,
+race suite, release checksum, checkpoint/resume, DOM SAST fixture and OAST fixture.
+No external target was accessed.
+
 ## 2026-11-02 (lanjutan 2) — distribution and real-target operating readiness
 
 Closed four operational gaps that blocked real engagements and one distribution

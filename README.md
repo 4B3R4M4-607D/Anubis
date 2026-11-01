@@ -33,6 +33,7 @@ independent of the zero-AI-token design.
 | [Docker labs](docs/docker-lab-todo.md) | Deploy/rebuild instructions, ports and fixture accounts |
 | [Operator runbook](docs/operations.md) | Scope, sessions, TLS, budgets, OAST, result reading, stop conditions |
 | [Readiness assessment](docs/readiness.md) | Go/no-go by engagement type, proven gates, known gaps |
+| [External scope gate](docs/scope-validation.md) | Private scope review and offline candidate preflight before a real-target pilot |
 
 Start a handoff with `docs/handoff.md` and `docs/progress.md`. Development
 checkpoints use local Git commits. Runtime evidence and private inputs are
@@ -110,6 +111,10 @@ This command evaluates rules locally and makes no network requests:
   --targets-file targets.txt \
   --oos-file excluded.txt \
   https://api.example.com
+
+./bin/anubis scope check \
+  --targets-file targets.txt --oos-file excluded.txt \
+  --check-file pilot-candidates.txt --require-all   # offline batch gate
 ```
 
 - A plain domain includes only that hostname, across HTTP(S) ports.

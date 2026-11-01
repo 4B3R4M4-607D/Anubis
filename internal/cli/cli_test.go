@@ -55,6 +55,48 @@ func TestLocalLifecycle(t *testing.T) {
 	}
 }
 
+func TestScopeCheckBatchFileCanBeUsedAsOfflineGate(t *testing.T) {
+	dir := t.TempDir()
+	include := filepath.Join(dir, "include.txt")
+	exclude := filepath.Join(dir, "exclude.txt")
+	candidates := filepath.Join(dir, "candidates.txt")
+	if err := os.WriteFile(include, []byte("https://app.example\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exclude, []byte("https://app.example/admin\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(candidates, []byte("https://app.example/\nhttps://app.example/admin/users\nhttps://outside.example/\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr bytes.Buffer
+	err := Run(context.Background(), []string{"scope", "check", "--targets-file", include, "--oos-file", exclude, "--check-file", candidates, "--require-all"}, &out, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "2 of 3 candidate URLs") {
+		t.Fatalf("strict batch scope gate should fail on two denied candidates: err=%v output=%s", err, out.String())
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("scope gate must emit one JSON decision per candidate, got %d: %s", len(lines), out.String())
+	}
+	for i, want := range []string{`"allowed":true`, `"allowed":false`, `"allowed":false`} {
+		if !strings.Contains(lines[i], want) {
+			t.Fatalf("candidate %d decision mismatch: %s", i, lines[i])
+		}
+	}
+}
+
+func TestScopeCheckBatchFileRejectsAmbiguousInputModes(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "candidates.txt")
+	if err := os.WriteFile(file, []byte("https://app.example/\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr bytes.Buffer
+	err := Run(context.Background(), []string{"scope", "check", "--include", "app.example", "--check-file", file, "https://app.example/"}, &out, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "not both") {
+		t.Fatalf("mixed URL input modes should be rejected, got %v", err)
+	}
+}
+
 func TestAuthenticatedScanHeadersAndArtifacts(t *testing.T) {
 	const session = "session-cli-test-5d84e1"
 	const token = "token-cli-test-a90c32"

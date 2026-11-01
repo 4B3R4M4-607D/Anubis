@@ -1,9 +1,12 @@
 # Implementation status
 
 The product design is approved. A milestone is complete only after its code and
-checks pass; the complete V0 scanner is still in development.
+checks pass. Current status is supervised beta for authorized, operator-led
+greybox assessments; external readiness remains conditional on live scope/rules
+review and real-engagement validation. See [readiness](readiness.md) and the
+[scope gate](scope-validation.md).
 
-## Current revision — 31 October 2026
+## Current revision — 2 November 2026
 
 Anubis supports assessment with or without an operator-supplied authenticated
 session. Repeatable `-H` / `--header` and `--headers-file` are implemented. Headers

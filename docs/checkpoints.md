@@ -1,5 +1,16 @@
 # Development checkpoints
 
+## 2026-11-02 — offline batch scope preflight
+
+`scope check` now accepts `--check-file` (one candidate URL per line) and
+`--require-all`. It emits a JSON decision per candidate and returns non-zero if any
+candidate fails the include/OOS policy; no network requests are made. CLI tests
+cover an allowed origin, an explicit exclusion and an outside hostname. Added a
+private-program scope review and first-pilot procedure. Corrected the Hermes
+snapshot count: main local InstaDeep HTML has nine rendered entries, but it is
+dated 2025-10-01 and is not live authorization evidence. `make verify` passed after
+the code/doc changes. No external target was scanned.
+
 ## 2026-11-02 — distribution artifact, TLS trust controls, operating readiness
 
 Added explicit TLS trust decisions (`--tls-ca`, `--tls-insecure`) that are recorded

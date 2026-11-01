@@ -1,8 +1,10 @@
 # Anubis Implementation Plan
 
-Status: **Roadmap aktif — produk masih experimental alpha.** Dokumen ini berisi
-arah produk dan milestone berikutnya; status fitur nyata mengikuti
-[progress](progress.md), bukan target V0 historis di bawah.
+Status: **Roadmap aktif — supervised beta, readiness bersyarat.** Runbook dan
+[readiness](readiness.md) mengizinkan greybox testing berizin dengan operator
+mengawasi. Unattended production, verified-XSS claims, and service distribution
+are not approved. Dokumen ini berisi arah produk dan milestone; status fitur nyata
+mengikuti [progress](progress.md), bukan target V0 historis di bawah.
 
 Review referensi terbaru: [THORN dan BLACK-RECON](reference-review.md).
 TODO eksekusi untuk developer berikutnya: [developer-todo.md](developer-todo.md).

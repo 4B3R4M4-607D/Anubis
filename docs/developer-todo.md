@@ -1,6 +1,8 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-02 (sesi lanjutan). Jalur OAST kini lengkap dan
+Terakhir diperbarui: 2026-11-02 (sesi lanjutan). Readiness saat ini: supervised
+beta/greybox berizin dengan operator mengawasi, bukan unattended atau verified-XSS.
+`make verify` adalah gate host sebelum setiap handoff. Jalur OAST kini lengkap dan
 terpisah: `oast serve` (kolektor loopback berbatas), injeksi `oast_probe` pada
 request-file dengan nonce unik + expiry, dan `oast correlate` sebagai verdict
 stage yang hanya menghasilkan `potential`. Bukti end-to-end memakai fixture
@@ -10,10 +12,19 @@ syntax campuran) menutup §5A-1; evaluasi parser bundle minified menutup §5A-2
 dengan Semgrep tetap `partial` dan DOM SAST sebagai sinyal independen. Lesson API
 JSON positif/patched (VulnerableApp LEVEL_2 vs LEVEL_3) dijalankan dengan SQLi
 `verified` dan nol pada kontrol. `make check`, build, benchmark 69/69 lulus.
-Browser XSS (§5) tetap opsional dan belum dikerjakan. Sesi terbaru dicatat di
+Browser XSS (§5) tetap opsional dan belum dikerjakan. Assessment InstaDeep tetap
+ditahan: snapshot lokal 2025 berisi 9 baris scope, tetapi belum dibandingkan dengan
+policy live. Sesi terbaru dicatat di
 [hermes.md](hermes.md).
-Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
+Status: supervised beta bersyarat; kerjakan berurutan dan catat hasil di
 [progress.md](progress.md).
+
+Gate sebelum assessment eksternal: scope InstaDeep belum live-verified. Snapshot
+private main page menunjukkan 9 entri, tetapi bertanggal 2025-10-01; daftar current
+harus dicocokkan operator terhadap program live. Batch preflight offline tersedia:
+`scope check --targets-file ... --oos-file ... --check-file ... --require-all`.
+Prosedur: [scope-validation.md](scope-validation.md). Jangan mulai scan target
+eksternal sebelum operator mencatat konfirmasi scope/rules/rate.
 
 Legenda: `[x]` selesai dan diverifikasi (sesi 2026-11-01 dan 2026-11-02), `[~]`
 sebagian, `[ ]` belum.
@@ -33,6 +44,10 @@ sebagian, `[ ]` belum.
   11/0/0/23, reflection 5/0/0/4, coverage 2/0/0/3, kill/restart lolos).
 - [ ] Pindah mesin: evidence/database harus dipindah privat; schema 3 tidak dibaca
   binary schema 2. (Tidak berlaku untuk sesi ini.)
+- [x] Tambah pemeriksaan batch URL offline untuk persiapan pilot: `scope check`
+  menerima `--check-file` dan `--require-all`, mencetak satu JSON verdict per URL,
+  gagal jika ada satu kandidat di luar scope/OOS. Tests membuktikan ia tidak membuat
+  koneksi jaringan. Ini memeriksa policy lokal, bukan keabsahan authorization.
 
 Jangan reset volume, `down -v`, prune image atau menghentikan service host lain.
 Port lab 38101–38107.
@@ -129,9 +144,10 @@ make those checks part of Anubis.
   verified pada 2 rps, 1 thread. Summary `20261101T050855-auth-parameter-discovery` (latest replay; verified positives reconfirmed).
   Juice Shop `q` sudah menjadi positive sebelumnya. WebGoat SQLi kini punya paired
   positive/patched control, tetapi parameter-name discovery di lab tetap root-only.
-  WebWolf local callback receiver sudah lulus nonce control; scanner OAST integration
-  dan vulnerability lesson belum ada. VulnerableApp masih perlu endpoint-specific
-  positive/patched controls.
+  WebWolf local callback receiver sudah lulus nonce control; target-triggered OAST
+  sudah punya integration test terpisah di `scripts/train-oast-ssrf.py` (bukti loopback,
+  bukan provider publik). VulnerableApp masih perlu endpoint-specific positive/patched
+  controls untuk kelas bug lain.
 - [x] Tambahkan endpoint-specific VulnerableApp SQLi pair melalui parameter-name
   discovery `id`: LEVEL_2 menghasilkan H2 syntax-error positif yang diverifikasi
   deterministik; UnionBasedSQLInjection LEVEL_3 adalah PreparedStatement control.
@@ -142,7 +158,8 @@ make those checks part of Anubis.
   Anubis OAST. Jangan lakukan parameter fuzzing pada receiver karena setiap GET
   membuat event inbox. Authenticated JWT encode/decode POST transport juga passed
   (`scripts/train-webwolf-jwt-post.py`, scan `a5b09d38e1fcc33f53441288`); ini akses/
-  method coverage, bukan vulnerability verdict atau OAST integration. Tidak ada
+  method coverage, bukan vulnerability verdict. Anubis OAST integration dibuktikan
+  oleh fixture loopback berbeda; public-provider routing masih belum tervalidasi. Tidak ada
   safe query endpoint yang ditemukan untuk parameter-name fuzzing.
 - [x] Lesson parameter-name pada endpoint GET DVWA dengan kontrol low/impossible:
   exact `name`, satu kandidat pinned, token segar untuk impossible. Kedua level
@@ -322,9 +339,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   encode, valid decode dan malformed decode controls; Anubis reached `/jwt/decode`
   with imported session and 200 response. Cookie/JWT dummy secrets absent from
   output/artifacts. No finding expected or claimed.
-- [~] WebWolf target-triggered SSRF/OAST lesson remains open: callback receiver test
-  is host-generated only; no Anubis OAST provider/correlation integration yet.
-  Jangan kirim callback berulang yang hanya menambah inbox noise.
+- [~] WebWolf app-specific SSRF lesson remains open: host-generated receiver check
+  (`scripts/test-webwolf-callback.py`) is not proof that WebWolf triggers outbound
+  requests. Anubis OAST collect/inject/correlate is implemented and has a separate
+  loopback SSRF fixture, but this app lesson and public-provider routing remain
+  unvalidated. Jangan kirim callback berulang yang hanya menambah inbox noise.
 - [x] Tambah index katalog OpenAPI 3/Swagger 2 yang dibatasi: same-origin only,
   250 paths/1.000 methods, concrete scoped GET tanpa path parameter saja yang
   masuk crawler; metode lain dan path berparameter menjadi ineligible surfaces.
@@ -438,7 +457,7 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   dan jumlah findings. Per-scan managed tool selection menghilangkan tools yang
   tidak dipakai. CLI Nuclei positive/patched fixture pair diverged as expected.
 
-## 4. OAST: buktikan collector sebelum verifier
+## 4. OAST: implementasi loopback selesai; provider publik masih bersyarat
 
 - [x] Local WebWolf receiver `/WebWolf/landing/{nonce}` menerima callback kontrol dari
   host dan nonce unik muncul di authenticated `/WebWolf/requests`; nonce kontrol yang
@@ -448,8 +467,9 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   raw event stream dibuang setelah proses, summary mode 0600, status timeout/cancel
   dibedakan. Event `full-id` kini dicocokkan exact dengan payload yang dibuat sesi
   tersebut dan summary menyimpan payload index 1-based, jumlah generated/matched,
-  serta batas file/baris. Tetap tidak ada korelasi scan/request atau verdict.
-  CLI integration test memakai binary Interactsh palsu; tidak menghubungi provider.
+  serta batas file/baris untuk sesi Interactsh itu sendiri. Ini terpisah dari
+  korelasi Anubis scan/request, yang sekarang ditangani oleh `oast_probe`, `oast
+  serve`, dan `oast correlate`.
 - [~] Gunakan provider yang dipilih operator; jelaskan data yang dikirim. Lokal:
   kolektor loopback `oast serve` (default) hanya menyimpan method, path prefix,
   nama query key, peer dan waktu; nilai/header/body dibuang dan bind non-loopback
@@ -468,10 +488,12 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   mengagregasi duplikat serta menolak token kedaluwarsa.
 - [x] Pisahkan event collector dari verdict. `oast serve` hanya mengumpulkan,
   `oast correlate` (dan stage CLI setelah scan) memutuskan, dan tidak ada jalur
-  yang menaikkan callback menjadi `verified`.
+  yang menaikkan callback menjadi `verified`. Harness loopback positif/patched:
+  `scripts/train-oast-ssrf.py`; `make verify` mengulangnya.
 
-Belum dikerjakan: belum ada provider publik yang dipilih operator. Tidak ada callback
-provider publik atau target eksternal yang dipanggil.
+Belum dikerjakan: validasi callback lintas-jaringan dengan provider publik yang
+dipilih operator. Ini dibutuhkan untuk blind OAST pada target yang tidak bisa
+mencapai collector lokal; tidak memblokir supervised scan biasa tanpa OAST.
 
 ## 5. Browser XSS tetap opsional
 

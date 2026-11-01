@@ -1,5 +1,16 @@
 # Hermes development log
 
+## Correction — InstaDeep saved scope count and current gate (2026-11-02)
+
+The earlier 2026-11-01 statement that only 4 of 9 scope rows were rendered is
+incorrect. A read-only parse of the main private snapshot
+`lab/Yeswehack/Instadeep/index.html` finds nine rendered scope spans. The other
+saved file `index_files/instadeep-wildcards-program.html` is not the scope table.
+This corrects only the local snapshot count: that snapshot says last update
+2025-10-01 and does not establish current scope/rules. No live scope API data was
+available in this session, and no external scan was run. Current gate and offline
+candidate-check procedure are in [scope-validation.md](scope-validation.md).
+
 ## Follow-up — integrated toolchain sweep over the seven lab apps (2026-11-01)
 
 Added `scripts/train-tools-seven.py`, which runs the normal tool plan on all seven
@@ -1129,37 +1140,39 @@ rute-nya berbasis path dengan body POST/JSON.
 
 Sumber scope: snapshot lokal `lab/Yeswehack/Instadeep/index.html` (program
 "Instadeep - wildcards program", update terakhir 2025-10-01). Entri yang terbaca
-dari snapshot: wildcard `*.instadeep.com`, `*.aichor.ai`, `*.deeppack.ai`,
-`*.deeppcb.ai` serta host eksplisit `auth.aichor.ai`, `deep-pack.eu.auth0.com`,
-`deep-pcb.eu.auth0.com`, `genomics-product.eu.auth0.com`. **Hanya 4 dari 9 baris
-scope yang ter-render di snapshot**, jadi daftar lengkapnya belum terverifikasi —
-ini dicatat sebagai batasan, bukan diasumsikan.
+dari snapshot mencakup 9 scope entries. Program hostnames sengaja tidak diulang di
+riwayat tracked ini karena snapshot program privat. Koreksi 2026-11-02: pernyataan
+lama bahwa hanya 4/9 baris ter-render itu keliru; parser memeriksa file inner-page,
+bukan tabel pada main `index.html`. Snapshot tetap bertanggal 2025-10-01 dan tidak
+membuktikan daftar scope/rules masih berlaku. Lihat [scope validation
+gate](scope-validation.md); operator harus membandingkan live program sebelum
+assessment berikutnya.
 
 Batas yang dipatuhi: GET-only (`--builtin-only`, tanpa tool eksternal), 1
 request/detik, 10 halaman, 45 request, tanpa POST/mutasi, tanpa follow redirect ke
 luar scope, tanpa credential.
 
-### Percobaan 1 — `https://www.instadeep.com/` sebagai target eksplisit
+### Percobaan 1 — corporate hostname snapshot sebagai target eksplisit
 
 ```
 Scan 08747dd6f7d142e515a10025   requests=2 (crawl=2, verify=0)   status=partial
-endpoint: 301 https://www.instadeep.com/  -> Location https://instadeep.com/
-issue: redirect | https://instadeep.com/ | not-followed-out-of-scope
+endpoint: HTTP 301 from explicit www host to its apex hostname
+issue: redirect | destination not included by the exact explicit URL rule
 ```
 
-Perilaku ini **benar**: include eksplisit `https://www.instadeep.com/` tidak
-memberi izin ke apex `instadeep.com`. Scan tidak berpura-pura bersih — ia mencatat
+Perilaku ini **benar**: include eksplisit pada hostname `www` tidak memberi izin
+ke apex. Scan tidak berpura-pura bersih — ia mencatat
 bahwa tidak ada konten in-scope yang tercapai.
 
-### Percobaan 2 — include wildcard `*.instadeep.com`
+### Percobaan 2 — include wildcard dari snapshot
 
 ```
 Scan 7798f6682043558b0e94e907   requests=39 (crawl=7, verify=32)   status=partial
-endpoint: 200 https://instadeep.com/  (WordPress)
-          301 https://www.instadeep.com/solutions
+endpoint: 200 pada apex (WordPress)
+          301 dari `www` menuju route `/solutions`
           200 4 berkas JS (jquery, jquery-migrate, purify, fancybox)
 temuan:   0 verified, 0 potential, 4 observation (JS sink .innerHTML di library vendored)
-issue:    39 scope (cmp.osano.com, deepchain.bio, deeppack.ai, deeppcb.ai, aichor.ai, ...)
+issue:    39 scope denials (third-party and non-confirmed destinations)
           1 budget (crawl berhenti lebih awal demi jatah verifier)
           1 discovery (wildcard root di-seed; subdomain discovery butuh Subfinder)
 ```
@@ -1171,10 +1184,10 @@ ada temuan pada situs marketing WordPress ini, dan itu bukan klaim "target aman"
 halaman yang diuji hanya 7, tidak ada parameter yang diuji, dan file backup yang
 dicoba hanya jalur probe baku.
 
-Catatan penting untuk operator: percobaan 2 mengikuti apex `instadeep.com` karena
-policy `*.instadeep.com` di engine mengizinkannya. Apakah apex termasuk salah satu
-dari 9 entri scope **belum** dikonfirmasi dari snapshot. Konfirmasi ke program
-sebelum melaporkan apa pun dari host apex.
+Catatan penting: wildcard engine Anubis mengizinkan apex sesuai semantik yang
+terdokumentasi, tetapi itu tidak membuktikan apex diizinkan oleh program. Karena
+scope snapshot sudah tua, jangan ulangi pilot pada apex atau hostname lain sampai
+operator mengonfirmasi aturan live.
 
 ## 7. Berkas yang berubah
 
@@ -1220,22 +1233,24 @@ instadeep (2 percobaan)            -> tercatat di atas
 ## 9. Yang belum terbukti (jangan diklaim)
 
 - Angka corpus adalah corpus sintetis; tidak ada estimasi presisi/recall dunia nyata.
-- Boolean differential SQLi berhenti di `potential`; belum ada konfirmasi OAST
-  atau eksploitasi manual di sesi ini.
+- Boolean differential SQLi berhenti di `potential`; OAST callback dan exploit
+  reproduction were not part of that archived session.
 - Tidak ada eksekusi browser, jadi semua refleksi (termasuk bWAPP) tetap
   `potential`, bukan XSS terverifikasi.
 - IDOR/BOLA pada VulnNodeApp `/idor` belum dinilai; detektor hanya menemukan SQLi
   di parameter yang sama.
 - WebGoat/WebWolf belum dijalankan (sesi operator belum diberikan).
 - Target nyata: 2 scan, 41 request total, 0 temuan. Itu bukan bukti target aman.
-- Scope InstaDeep belum lengkap diverifikasi (4 dari 9 entri ter-render).
+- Scope InstaDeep live belum diverifikasi. The 4/9 local-render count was corrected
+  later: the main snapshot contains nine entries, but is stale (2025-10-01).
 
 ## 10. Langkah berikutnya
 
 1. Konfirmasi 9 entri scope InstaDeep ke program, lalu ulangi integrasi dengan
    `--targets-file` eksplisit (bukan wildcard) dan `--robots`.
-2. OAST: buktikan collector dengan provider pilihan operator sebelum menaikkan
-   verdict SSRF/blind-injection; sekarang correlation belum ada.
+2. OAST: at that archived point, correlation was not implemented. It has since
+   been added and verified against a loopback fixture; a public provider is still
+   needed for targets unable to reach a local callback collector.
 3. Detektor LFI/path-traversal berbasis kontrol eksplisit (`--request-file` sudah
    bisa, oracle generik belum).
 4. JSON/multipart body untuk workflow dan request-file; VulnerableApp menunggu ini.

@@ -63,6 +63,12 @@ applications; that requires engagements, not labs.
 
 ## 4. Pre-engagement checklist
 
+Before an external run, verify the current program scope/rules while authenticated
+to the program, keep the export private, and offline-check every proposed candidate
+with `scope check --check-file ... --require-all`. The local InstaDeep snapshot is
+dated 2025-10-01 and is not a substitute for current rules. See
+[scope-validation](scope-validation.md).
+
 ```sh
 make verify                                              # all gates green
 anubis version && anubis --home "$ANUBIS_HOME" doctor     # provenance + tools

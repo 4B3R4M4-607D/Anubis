@@ -159,11 +159,16 @@ func scopeCommand(args []string, out, errOut io.Writer) error {
 	fs.Var(&excludes, "exclude", "exclude rule; repeatable")
 	input := fs.String("targets-file", "", "include rules from file")
 	oos := fs.String("oos-file", "", "exclusions from file")
+	checkFile := fs.String("check-file", "", "candidate URLs to check, one per line; no network requests")
+	requireAll := fs.Bool("require-all", false, "return non-zero if any candidate URL is outside scope")
 	if e := fs.Parse(args[1:]); e != nil {
 		return e
 	}
-	if fs.NArg() == 0 {
-		return fmt.Errorf("provide at least one URL to check after the flags")
+	if fs.NArg() == 0 && *checkFile == "" {
+		return fmt.Errorf("provide URL arguments or --check-file")
+	}
+	if fs.NArg() > 0 && *checkFile != "" {
+		return fmt.Errorf("use URL arguments or --check-file, not both")
 	}
 	for _, spec := range []struct {
 		path string
@@ -181,16 +186,33 @@ func scopeCommand(args []string, out, errOut io.Writer) error {
 	if e != nil {
 		return e
 	}
+	candidates := append([]string(nil), fs.Args()...)
+	if *checkFile != "" {
+		candidates, e = readLines(*checkFile)
+		if e != nil {
+			return fmt.Errorf("read candidate URL file: %w", e)
+		}
+		if len(candidates) == 0 {
+			return fmt.Errorf("candidate URL file has no URLs")
+		}
+	}
 	type decision struct {
 		URL     string `json:"url"`
 		Allowed bool   `json:"allowed"`
 		Reason  string `json:"reason"`
 	}
-	for _, u := range fs.Args() {
+	denied := 0
+	for _, u := range candidates {
 		ok, reason := p.Allows(u)
+		if !ok {
+			denied++
+		}
 		if e = json.NewEncoder(out).Encode(decision{u, ok, reason}); e != nil {
 			return e
 		}
+	}
+	if *requireAll && denied > 0 {
+		return fmt.Errorf("scope preflight failed: %d of %d candidate URLs are outside scope or excluded", denied, len(candidates))
 	}
 	return nil
 }
@@ -235,5 +257,6 @@ Commands:
 
 Example:
   anubis scope check --include '*.example.com' --exclude admin.example.com https://api.example.com
+  anubis scope check --targets-file scope.txt --check-file candidates.txt --require-all
 
 Use scan --help for request budgets and concurrency settings.`

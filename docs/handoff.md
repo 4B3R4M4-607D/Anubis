@@ -2,6 +2,19 @@
 
 ## Current checkpoint — 2026-11-02 (distribution + operating readiness)
 
+Scope correction and pilot gate: local private main InstaDeep snapshot contains
+nine rendered scope entries (the earlier 4/9 count in Hermes was wrong), but the
+snapshot is dated 2025-10-01 and is not current authorization evidence. The live
+program must be checked by the operator before external scanning. `scope check`
+now supports offline candidate batches with `--check-file --require-all`; see
+[scope validation](scope-validation.md). No external scan has been run in this
+continuation.
+
+The batch scope CLI is covered by tests and `make verify` passed after this
+change (69/69 corpus plus all readiness fixtures). The candidate file must be
+operator-prepared and private; a successful local policy check is not evidence of
+authorization.
+
 Operating-readiness work landed on top of the OAST/DOM SAST checkpoint:
 
 - **TLS**: default verification; `--tls-ca FILE` replaces roots for the scan,
