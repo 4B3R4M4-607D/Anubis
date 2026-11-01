@@ -3,7 +3,7 @@
 Terakhir diperbarui: 2026-11-01. JSON POST eksplisit kini probing scalar nested
 berbatas RFC 6901; secret di key token/credential ikut runtime redaction. Curriculum
 `20261101T213225` mencapai 7/7 seed, 688 request; benchmark 67/67. Gap bundle Juice
-Shop dan OAST provider/korelasi tetap terbuka. Perubahan batch ini belum di-commit.
+Shop dan OAST provider/korelasi tetap terbuka. Source checkpoint `60936fd`.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di

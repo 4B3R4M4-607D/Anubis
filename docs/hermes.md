@@ -16,7 +16,8 @@ The seven app labs have no known safe nested-JSON positive/patched endpoint, so 
 extension is backed by engine fixtures only. Validation passed: `make check` (vet +
 race suite), build, benchmark 67/67, and curriculum
 `20261101T213225-curriculum` (7/7 seeds, 688 requests, all partial). No external
-target or OAST provider was contacted. Source checkpoint is pending.
+target or OAST provider was contacted. Source checkpoint `60936fd` is local and not
+pushed.
 
 ## Follow-up — reproducible seven-app resource measurement (2026-11-01)
 

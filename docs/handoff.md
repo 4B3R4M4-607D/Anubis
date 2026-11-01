@@ -1,17 +1,16 @@
 # Developer handoff
 
-Latest working scanner change extends explicitly supplied JSON POST analysis to
-nested object/array scalar leaves (RFC 6901), capped at 16 leaves and 8 levels. It
-also fixes a reproduced leak of a sensitive JSON sibling into the generated curl
-PoC by registering token/credential-like field values with runtime redaction. Full
-race/check, build, 67-case benchmark and seven-app curriculum passed; summary
+Latest scanner checkpoint `60936fd` extends explicitly supplied JSON POST analysis
+to nested object/array scalar leaves (RFC 6901), capped at 16 leaves and 8 levels.
+It also fixes a reproduced leak of a sensitive JSON sibling into generated curl
+PoCs; short tokens are redacted structurally. Full race/check, build, 67-case
+benchmark and seven-app curriculum passed; summary
 `20261101T213225-curriculum` reached all seeds in 688 requests, all partial. There
 is no current lab with a safe nested-JSON positive/patched pair, so treat the new
-behavior as engine-fixture coverage only. These changes are not committed yet. See
-[progress](progress.md), [checkpoints](checkpoints.md), and
-[developer TODO](developer-todo.md).
+behavior as engine-fixture coverage only. See [progress](progress.md),
+[checkpoints](checkpoints.md), and [developer TODO](developer-todo.md).
 
-Latest code checkpoint `d1ba21a` adds bounded Semgrep analysis of inline JavaScript
+Previous source-map checkpoint `d1ba21a` added bounded Semgrep analysis of inline JavaScript
 from verified source maps. VulnNodeApp vendor-map negative and a vulnerable/patched
 loopback XSS source-map pair passed; the fixture produced one `potential` and no
 patched finding, with source-text leak checks passing. Reproduction after the
@@ -31,7 +30,7 @@ requests and reproduced one controlled `verified` SQLi. See
 [lab matrix](lab-coverage-matrix.md). No external target or OAST provider was
 contacted.
 
-Latest code commit `9b05d6a` classifies Semgrep coverage errors as stage `partial` rather than
+Earlier Semgrep coverage checkpoint `9b05d6a` classifies Semgrep coverage errors as stage `partial` rather than
 `failed`; partial outputs remain non-reusable. Verified on Juice Shop
 (`be98f7ffbed9ade2c8c8b91d`): 8/9 inputs analyzed, one >1 MB bundle skipped, one
 chunk timeout. A seven-app Semgrep sweep is summarized privately at
@@ -39,14 +38,14 @@ chunk timeout. A seven-app Semgrep sweep is summarized privately at
 analyzed, zero Semgrep findings, cookie artifact search passed). See the matrix and
 developer TODO; this is not a clean security conclusion.
 
-Latest lab replay: `20261101T204301-curriculum` reached all seven service seeds
+Earlier lab replay: `20261101T204301-curriculum` reached all seven service seeds
 (688 requests), with all scan statuses partial; benchmark 67/67. Resource/evidence
 details and scan IDs are in [lab coverage](lab-coverage-matrix.md). Juice Shop's
 large `main.js` has no source-map reference and `/main.js.map` is an SPA soft-404, so
 the known Semgrep bundle limitation remains unresolved. Do not promote curriculum
 counts into real-world accuracy claims.
 
-Latest working update: the main plan now indexes the existing [SecLists
+Earlier working update: the main plan indexed the existing [SecLists
 architecture](architecture.md#wordlist-and-payload-provenance): only pinned,
 reviewed, bounded per-class corpora are used; credential brute force and password
 spraying remain out of scope. OAST listener output has a bounded, deduplicated,
@@ -106,7 +105,7 @@ prioritize large-bundle/partial-parser SAST coverage, and continue the lab matri
 Do not equate a partial seven-app curriculum or the Semgrep cache test with
 operational readiness.
 
-Latest scanner change makes Semgrep's 1,000,000-byte per-file limit explicit and
+An earlier scanner change made Semgrep's 1,000,000-byte per-file limit explicit and
 reports skipped JavaScript URLs with redaction. Parse errors map to asset URLs
 without including raw source snippets; tagged `PartialParsing` errors report the
 skipped token-range count and up to three source line/column ranges. Juice Shop scan

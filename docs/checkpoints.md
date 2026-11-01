@@ -19,8 +19,8 @@ no app-level vulnerability claim for this extension.
 Validation: `make check` (vet + full race suite), `make build`, benchmark 67/67 and
 seven-app curriculum `20261101T213225-curriculum` (7/7 seeds, 688 requests, all
 partial). The VulnNodeApp LFI canary again matched after 4/12 tried candidates.
-No external target or OAST provider was contacted. Source and docs are not committed
-yet.
+No external target or OAST provider was contacted. Source checkpoint `60936fd` is
+local and not pushed.
 
 ## 2026-11-01 — bounded source-map JavaScript analysis
 
