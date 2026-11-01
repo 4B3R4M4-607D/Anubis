@@ -1,5 +1,28 @@
 # Hermes development log
 
+## Follow-up — VulnNodeApp authenticated POST XSS pair (2026-11-01)
+
+Added `scripts/train-vulnnode-xss-pair.py`. The harness logs into the local
+VulnNodeApp fixture, checks both POST routes directly with one harmless markup
+string, imports the temporary Netscape cookie jar, and authorizes only the two
+matching POST form actions. With 1 thread, 1 rps and a 60-request ceiling, scan
+`a61c80965874f96314b31852` used 46 requests and produced one potential
+`Unescaped POST HTML input reflection` on `/reflected-xss`, zero reflection leads
+on `/xss-exercise`, 12 observations, and 9 issues/skips. Two of the three discovered
+POST surfaces were eligible; the unrelated profile form remained skipped. Cookie
+leak checks passed. This is an application-level positive/sanitizer pair; no browser
+execution or confirmed XSS claim.
+
+The first run exposed incorrect coverage metadata: a POST form was actually
+authorized and replayed but marked as skipped under the GET-only profile. The scan
+now marks only exact, unique, non-sensitive and authorized/scheduled POST forms as
+eligible, and a regression test asserts both the replay and metadata. Focused
+`internal/scan` tests and `make build` passed. Full `make check`, benchmark and
+seven-app replay also passed: benchmark 67/67, and all seven seeds reached in
+`anubis-data/training/20261101T151951-curriculum/summary.json` (all scans partial).
+Regression harness rerun `a61c80965874f96314b31852` asserts the two authorized POST
+surfaces eligible and the unrelated profile update ineligible. No external target ran.
+
 ## Follow-up — token-aware parameter fuzzing and DVWA XSS pair (2026-11-01)
 
 Allowed `parameter_fuzzing` to combine with request-file `token_source_url` /

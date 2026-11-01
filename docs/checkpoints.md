@@ -1,5 +1,23 @@
 # Development checkpoints
 
+## Authenticated POST XSS pair and surface eligibility — 2026-11-01
+
+Added a VulnNodeApp positive/sanitizer POST pair using an operator fixture account.
+Only `/reflected-xss?default=English` and `/xss-exercise?default=English` were
+authorized for POST. Scan `a61c80965874f96314b31852` used 46 requests at 1 rps and
+produced one potential raw-reflection lead and zero on the sanitizer endpoint. It
+inventoried those two POST forms as eligible and an unrelated profile update form
+as skipped; cookies were absent from CLI/artifacts. Harness:
+`python3 scripts/train-vulnnode-xss-pair.py`.
+
+The training run exposed and fixed inaccurate eligibility metadata for explicitly
+authorized POST forms. A regression test covers the scheduling and surface record.
+`make check` (vet and race suite), `make build`, benchmark (67/67) and the seven-app
+curriculum passed after the change. Curriculum summary
+`anubis-data/training/20261101T151951-curriculum/summary.json`; all seeds reached,
+all scans partial. No external assessment. Remaining priorities: nonce-aware Dalfox
+request handling and more endpoint-level positive/patched controls.
+
 ## Token-aware parameter fuzzing + DVWA low/impossible XSS signal pair — 2026-11-01
 
 Added fresh CSRF refresh to parameter-value fuzzing. Each baseline, control,

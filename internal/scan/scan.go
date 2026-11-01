@@ -505,7 +505,9 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 							reason += "; crawl depth reached"
 						}
 					}
-					if e.surface(form.Method, form.URL, "html-form", form.Inputs, reason) {
+					postScheduled := actionAuthorized && postActions[form.URL] == 1 && !form.Sensitive &&
+						(hasExplicitPostRequest(e.options.Requests, form) || e.AllowToolPost(form.URL, "application/x-www-form-urlencoded", form.Body))
+					if e.surface(form.Method, form.URL, "html-form", form.Inputs, reason, postScheduled) {
 						push(form.URL, "html-form", o.p.depth+1)
 					}
 				}

@@ -1,5 +1,33 @@
 # Current progress
 
+## 2026-11-01 — authenticated POST XSS pair on VulnNodeApp
+
+Added `scripts/train-vulnnode-xss-pair.py`. The local fixture login then manually
+confirmed raw `<svg/onload=alert(1)>` reflection on `/reflected-xss` and sanitizer
+output on `/xss-exercise`. A 1 rps Anubis scan with only those two POST actions
+authorized completed 46 requests: one potential reflection lead on the raw endpoint,
+zero on the control, and no session-cookie leak. Scan
+`a61c80965874f96314b31852`; details in the [lab matrix](lab-coverage-matrix.md).
+
+The run exposed inaccurate surface metadata: an explicitly authorized, scheduled
+POST form was shown as ineligible under the GET-only profile. Surface accounting now
+marks only unambiguous, authorized POST forms (or fully specified explicit POSTs) as
+eligible; a regression test covers it. This does not imply all inputs on the form
+were tested. The harness also asserts these two surfaces eligible and the unrelated
+profile-update POST ineligible. Final scan `a61c80965874f96314b31852`: 46 requests,
+one lead, zero filtered-control leads, 2 eligible and 1 skipped POST form.
+
+After this code change, `make check` (go vet + full race suite), `make build`, and
+the 67-case benchmark passed (15/0/0/38 verified-detector counts; reflection
+signals 5/0/0/4; coverage/access 2/0/0/3; synthetic corpus only). The seven-app
+curriculum replay `20261101T151951-curriculum` reached all seven seeds; all scans
+remain partial. Scan IDs: Juice Shop `3f92c9576d2987cbbdd80006`, DVWA
+`f8e080277a02e37d82f44a47`, VulnerableApp `67169bd8b82d4fad01e02ec5`, WebGoat
+`92d16ef8d7c08fc64837bb28`, WebWolf `b2ee085ffd6eb7b8e18a6b81`, bWAPP
+`588bcc8ff83f0e47c6566028`, VulnNodeApp `1022f39ff64ad83ef27ac208`. The
+VulnNodeApp LFI canary reproduced after four selected candidates. Token-aware
+Dalfox design remains open; no external assessment was run.
+
 ## 2026-11-01 — token-aware parameter fuzzing and DVWA pair
 
 Parameter-value fuzzing now accepts per-request CSRF refresh via

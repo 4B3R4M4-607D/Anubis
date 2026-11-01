@@ -218,8 +218,11 @@ JavaScript API/module references. A discovered form includes the value of the su
 control a browser would send when that button is clicked, because applications that
 gate their handler on `isset($_GET['Submit'])` never execute otherwise. It
 inventories unsupported inputs as surfaces and records why they were skipped.
-Dynamic SPA expressions and browser execution are not generally resolved.
-Eligibility never means that an input was tested.
+Dynamic SPA expressions and browser execution are not generally resolved. An exact,
+unambiguous, non-sensitive POST form explicitly authorized with `--post-form` is
+inventoried as eligible after Anubis schedules its bounded replay; ambiguous or
+credential/token forms remain skipped. Eligibility still does not mean every field
+was tested.
 
 Semgrep runs bundled local JavaScript data-flow rules on collected assets, without
 fetching rules or using AI. Each rule/file has a ten-second timeout and the complete

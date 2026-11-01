@@ -31,6 +31,16 @@ corpus and `make build check` passed.
 [lab-coverage-matrix.md](lab-coverage-matrix.md) records per-module expected versus
 observed behaviour, scan IDs and gaps; it supersedes the older aggregate tables for
 current detector claims.
+
+Latest local training added an authenticated VulnNodeApp POST XSS pair. The raw
+`/reflected-xss` route produced one potential lead and sanitizer route
+`/xss-exercise` produced none (scan `a61c80965874f96314b31852`, 46 requests at 1
+rps). It also corrected input-surface metadata for explicitly authorized POST
+forms. Reproduce with `python3 scripts/train-vulnnode-xss-pair.py`; no external
+target was used. See the latest Hermes entry and lab matrix. Next: run the full
+`make check`/build, benchmark, and seven-app curriculum have passed against this
+code (`20261101T151951-curriculum`, all seven seeds reached, scans partial). Next,
+continue endpoint-specific controls and design nonce-aware Dalfox support.
 External-tool POSTs now require an operator-authorized exact action, one discovered
 non-sensitive form schema and only its urlencoded field names. If a page has
 multiple forms sharing the same action, the crawler records a gap and does not

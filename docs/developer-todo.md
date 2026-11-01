@@ -153,7 +153,18 @@ make those checks part of Anubis.
   `python3 scripts/train-parameter-dvwa-xss.py`. Ini mengukur fuzzer/reflection
   signal, bukan automatic XSS verdict; Dalfox tidak mendukung token refresh dan
   tidak dijalankan pada route ini. bWAPP high tetap bukan patched control.
-- [ ] Tambah pasangan app-level pada endpoint lain dan rancang token-aware Dalfox
+- [x] Tambah pasangan app-level authenticated POST XSS di VulnNodeApp: `/reflected-xss`
+  menghasilkan satu potential reflection lead, sedangkan `/xss-exercise` sanitizer
+  control menghasilkan nol; scan `a61c80965874f96314b31852` (46 request, 1 rps).
+  Harness `scripts/train-vulnnode-xss-pair.py` juga menguji secara langsung markup
+  yang diterima kedua endpoint dan memastikan cookie tak muncul di output/artifact.
+  Latihan ini menemukan dan memperbaiki metadata bug: form POST yang eksplisit
+  diizinkan serta benar-benar dijadwalkan kini dicatat eligible. Regression test
+  menutup perilaku itu. Surface bukan klaim bahwa semua field telah diuji.
+- [x] Setelah perubahan, `make check` (vet + race suite), `make build`, benchmark
+  67/67, dan tujuh app curriculum lulus seed-reach gate; summary
+  `20261101T151951-curriculum`. Semua scan parsial dan bukan hasil clean.
+- [ ] Rancang token-aware Dalfox
   yang tetap melewatkan tiap request melalui gateway sebelum mengaktifkannya di
   route nonce-protected.
 - [ ] Evaluasi daftar SecLists khusus XSS/SQLi sebagai sumber kandidat saja;

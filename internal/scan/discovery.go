@@ -239,7 +239,7 @@ func sensitiveInput(name string) bool {
 	return false
 }
 
-func (e *Engine) surface(method, raw, source string, inputs []string, reason string) bool {
+func (e *Engine) surface(method, raw, source string, inputs []string, reason string, explicitlyScheduled bool) bool {
 	if len(e.result.Surfaces) >= 2000 {
 		if !e.surfaceLimited {
 			e.issue("coverage", "", "input surface limit reached")
@@ -252,7 +252,7 @@ func (e *Engine) surface(method, raw, source string, inputs []string, reason str
 		return false
 	}
 	e.seenSurfaces[key] = true
-	if reason == "" && method != "GET" {
+	if reason == "" && method != "GET" && !explicitlyScheduled {
 		reason = "method not scheduled by GET-only profile"
 	}
 	if reason == "" {
@@ -291,7 +291,7 @@ func (e *Engine) scriptReferences(source, body string, bases []string, depth int
 			if strings.HasPrefix(ref.Value, "/") || strings.HasPrefix(ref.Value, "http://") || strings.HasPrefix(ref.Value, "https://") {
 				contexts = []string{source}
 			} else {
-				e.surface(ref.Method, source, ref.Kind, nil, "relative request URL has unknown document base")
+				e.surface(ref.Method, source, ref.Kind, nil, "relative request URL has unknown document base", false)
 				continue
 			}
 		}
@@ -309,7 +309,7 @@ func (e *Engine) scriptReferences(source, body string, bases []string, depth int
 			if depth >= e.options.MaxDepth {
 				reason = "crawl depth reached"
 			}
-			if e.surface(ref.Method, raw, ref.Kind, nil, reason) {
+			if e.surface(ref.Method, raw, ref.Kind, nil, reason, false) {
 				push(raw, ref.Kind, depth+1)
 			}
 		}

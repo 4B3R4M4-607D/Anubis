@@ -110,3 +110,39 @@ func TestDiscoverySchedulesOnlyScopedGET(t *testing.T) {
 		t.Fatal("credential value leaked")
 	}
 }
+
+func TestAuthorizedPOSTFormIsReportedAsEligible(t *testing.T) {
+	posts := 0
+	e, err := New(Options{
+		Include:   []string{"http://lab.example/"},
+		PostForms: []string{"http://lab.example/submit"},
+		Threads:   1, Rate: 1000, MaxPages: 2, MaxDepth: 1, MaxRequests: 10,
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			body := `<form method="POST" action="/submit"><input name="q"></form>`
+			if r.Method == http.MethodPost {
+				posts++
+				b, _ := io.ReadAll(r.Body)
+				body = "<p>" + string(b) + "</p>"
+			}
+			return &http.Response{StatusCode: http.StatusOK,
+				Header: http.Header{"Content-Type": []string{"text/html"}},
+				Body:   io.NopCloser(strings.NewReader(body))}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := e.Run(context.Background())
+	if posts == 0 {
+		t.Fatal("explicitly authorized POST form was not exercised")
+	}
+	for _, surface := range result.Surfaces {
+		if surface.Method == http.MethodPost && surface.URL == "http://lab.example/submit" {
+			if !surface.Eligible || surface.Reason != "" {
+				t.Fatalf("authorized POST form incorrectly reported as ineligible: %+v", surface)
+			}
+			return
+		}
+	}
+	t.Fatalf("authorized POST form missing from surface inventory: %+v", result.Surfaces)
+}
