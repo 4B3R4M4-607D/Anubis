@@ -2,7 +2,7 @@
 
 ## Current checkpoint — 2026-11-01
 
-Managed DOM sink SAST is implemented on this working tree: ESLint 10.14.0 plus
+Managed DOM sink SAST is implemented: ESLint 10.14.0 plus
 Mozilla `eslint-plugin-no-unsanitized` 4.1.5, pinned lock/config hashes, user-local
 Node/npm install, and a separate scan stage. It emits `potential` sink leads only;
 parser/size gaps are `partial`, and missing JS is `skipped`. Fresh install into a
@@ -10,9 +10,10 @@ temporary data home succeeded without sudo; `tools status` detected `v10.14.0`.
 `python3 scripts/train-dom-sast.py` passed the vulnerable/patched fixture. The
 authenticated seven-lab replay is recorded in `docs/lab-coverage-matrix.md` and
 `docs/progress.md`; DVWA retains a known parser gap. Full race checks, build and the
-67-case benchmark and fresh-install check passed. Local checkpoint: `23d2e45`.
-The working tree should be checked before continuing in case the operator has made
-new edits.
+67-case benchmark and fresh-install check passed. Code checkpoint `23d2e45`.
+Latest toolchain fix is `f6ee18e`; DOM signal triage docs are `3d0100a`. The working
+tree was clean after those commits; check again before continuing in case the
+operator has made new edits.
 
 The latest toolchain follow-up fixes a probe hazard discovered during the review:
 legacy Dalfox interprets `dalfox version` as a target and tries DNS. Current code

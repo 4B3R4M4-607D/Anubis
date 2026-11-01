@@ -4,7 +4,9 @@ Terakhir diperbarui: 2026-11-01. Managed DOM SAST (ESLint 10.14.0 + Mozilla
 no-unsanitized 4.1.5) sudah masuk scan sebagai stage terpisah dan hanya menghasilkan
 `potential`. Fixture pasangan lulus; sweep tujuh lab tercatat di matriks, dengan
 DVWA parser gap tetap `partial`. `make check`, build, benchmark 67/67 lulus.
-Checkpoint lokal `23d2e45`. OAST provider/korelasi dan browser XSS masih terbuka.
+DOM SAST `23d2e45`, triage `3d0100a`, toolchain probe fix `f6ee18e`. OAST
+provider/korelasi dan browser XSS masih terbuka. Dalfox doctor sekarang 10/10
+detected di data home default; lihat §6 untuk inventory tiap home.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di

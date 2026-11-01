@@ -11,8 +11,7 @@ detection without preserving the large help output. A fake legacy binary fails i
 the positional `version` arg is invoked; a second fixture covers modern version
 output and help truncation. Both real local data homes now report Dalfox detected.
 `make check`, build, and 67/67 synthetic benchmark passed. No HTTP target was
-contacted; final doctor probes perform no network access. Follow-up code checkpoint
-will be recorded after commit.
+contacted; final doctor probes perform no network access. Code checkpoint `f6ee18e`.
 
 ## Follow-up — manual DOM sink lead triage on the seven-app replay (2026-11-01)
 
