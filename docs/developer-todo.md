@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Perubahan working tree terbaru mengimplementasikan
+Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `7e84d8a` mengimplementasikan
 `--resume-semgrep`; parent/child VulnNodeApp berhasil memakai stage yang cocok.
 `make check`, build, benchmark 67/67, dan curriculum tujuh app
 `20261101T195509-curriculum` lulus; semua scan partial. Resource baseline terpisah:

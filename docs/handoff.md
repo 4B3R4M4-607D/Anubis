@@ -11,7 +11,8 @@ contexts are rejected.
 `make check`, build and the seven-app `20261101T195509-curriculum` passed (688
 requests; all scans remain partial). No external target ran. Read
 [tool-stage-resume.md](tool-stage-resume.md) and the first checkpoint entry before
-changing this contract. Working-tree changes are not committed.
+changing this contract. Source checkpoint `7e84d8a` is local, not pushed; the working
+tree is clean.
 
 Next: inspect the remaining unchecked items in [developer TODO](developer-todo.md),
 prioritize large-bundle/partial-parser SAST coverage, and continue the lab matrix.

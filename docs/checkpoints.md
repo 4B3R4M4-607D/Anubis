@@ -28,8 +28,8 @@ Validation: `make check` (vet + race suite), `make build`, focused cache/runtime
 tests, seven-app run `20261101T195509-curriculum` (all seven seeds reached, 688
 requests, all scans partial), and synthetic benchmark 67/67 (verified
 15/0/0/38; reflection 5/0/0/4; coverage 2/0/0/3). No external target was assessed.
-Large or partial Semgrep output is deliberately non-reusable. Local working-tree
-changes are not committed yet.
+Large or partial Semgrep output is deliberately non-reusable. Source checkpoint
+`7e84d8a` is local and not pushed.
 
 ## 2026-11-01 — explicit Semgrep bundle coverage
 
