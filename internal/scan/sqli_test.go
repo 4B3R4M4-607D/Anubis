@@ -12,6 +12,7 @@ func TestDatabaseErrorSignatures(t *testing.T) {
 		"sequelize":  `SequelizeDatabaseError: ER_BAD_FIELD_ERROR`,
 		"php-pdo":    `PDOException: SQLSTATE[42000]: Syntax error`,
 		"postgresql": `unterminated quoted string at or near "'"`,
+		"h2":         `org.h2.jdbc.JdbcSQLSyntaxErrorException: Syntax error in SQL statement`,
 	}
 	for name, body := range positive {
 		if databaseError([]byte(body)) == "" {
@@ -27,6 +28,7 @@ func TestDatabaseErrorSignatures(t *testing.T) {
 		`<p>Database connection failed: timeout</p>`,
 		`<html><body>Invalid input, please try again</body></html>`,
 		`Warning: mysql_fetch_array() expects parameter 1 to be resource`,
+		`org.h2.jdbc.JdbcSQLDataException: Data conversion error converting "null"`,
 	} {
 		if family := databaseError([]byte(body)); family != "" {
 			t.Errorf("false positive %q for %q", family, body)

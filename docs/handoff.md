@@ -6,9 +6,18 @@ serah terima. Source checkpoint terbaru tercatat di [checkpoints](checkpoints.md
 Dokumen ini melengkapi TODO dengan konteks lingkungan dan batas desain.
 
 Current continuation (2026-11-01):
-[hermes.md](hermes.md) is the latest session log: pinned SecLists XSS alert-only
-candidate is integrated as explicit `xss_payload_fuzzing` and queues only stable raw
-HTML reflection for Dalfox; authenticated DVWA low/impossible integration passed
+[hermes.md](hermes.md) is the latest session log: H2 error-based SQLi support now
+has a VulnerableApp positive/PreparedStatement negative pair; exact H2 syntax errors
+are distinguished from ordinary H2 data exceptions. Harness
+`scripts/train-vulnerableapp-parameter-pair.py`, scan
+`0ac3b19ed3994945d273a911` (17 requests; verified positive, no patched SQLi).
+WebWolf callback receiver control also passed, but is not Anubis OAST integration.
+Latest seven-app curriculum `20261101T184345-curriculum`, all seeds reached and
+all scans partial. No external target ran.
+
+Prior local checkpoint `c55824c` integrated the pinned SecLists XSS alert-only
+candidate as explicit `xss_payload_fuzzing`; it queues only stable raw HTML
+reflection for Dalfox. Authenticated DVWA low/impossible integration passed
 with one potential on low, zero leads on patched, and no session/CSRF leakage.
 Validation: race suite, build, benchmark 67/67, and seven-app curriculum reached
 all seeds (all scans partial; summary `20261101T154830-curriculum`; checkpoint

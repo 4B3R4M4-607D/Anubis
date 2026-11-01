@@ -1,5 +1,35 @@
 # Current progress
 
+## 2026-11-01 — H2 error signature and VulnerableApp positive/patched pair
+
+The first endpoint-specific VulnerableApp lesson correctly found `id` but did not
+produce a SQLi verdict: its H2 `JdbcSQLSyntaxErrorException` was not in Anubis's
+concrete driver signature set. Added that exact exception signature and a negative
+unit fixture for `JdbcSQLDataException`, avoiding a broad H2-error match. The
+authenticated-free local lesson pairs
+`ErrorBasedSQLInjectionVulnerability/LEVEL_2?id=` with
+`UnionBasedSQLInjectionVulnerability/LEVEL_3?id=`. It uses the pinned SecLists
+parameter-name corpus to select exact `id`, a benign `candidate_value=1`, then the
+existing controlled SQLi verifier. Scan `0ac3b19ed3994945d273a911`: 17 requests,
+positive H2 error reproduced as one high/verified SQLi; PreparedStatement control
+produced zero SQLi findings. Both list runs tried 1/1 with the expected hash.
+The scan remained partial due its deliberately small crawl budget.
+
+WebWolf's focused receiver check passed again
+(`20261101T184250-webwolf-callback`): unique loopback callback appeared in the
+authenticated inbox and an unsubmitted token did not. This remains a receiver
+control only; no Anubis OAST or target-triggered SSRF flow was exercised. Avoid
+parameter fuzzing on its callback receiver because each GET creates inbox state.
+
+After the detector change, `make check` (vet + full race suite), build and the
+67-case labelled benchmark passed (67/67; 15/0/0/38 detector counts). Seven-app
+curriculum reached all seeds, all scans partial, summary
+`20261101T184345-curriculum`: Juice Shop `c1f06b285cc66e82c20756d7`, DVWA
+`c87bc5115a5b741304926b28`, VulnerableApp `f2fb6e28db8e791eccac2030`, WebGoat
+`f69f1e539282876cdfe9765d`, WebWolf `ab2be5d4d42f51b2b9853c63`, bWAPP
+`b196ef84d0019cf6de0cb2a0`, VulnNodeApp `b2ba8522ec8d6b217b21a7e5`. No external
+target ran.
+
 ## 2026-11-01 — pinned SecLists XSS lead to Dalfox
 
 Added the pinned SecLists `Fuzzing/XSS/Polyglots/XSS-Polyglot-Ultimate-0xsobky.txt`

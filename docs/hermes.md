@@ -1,5 +1,33 @@
 # Hermes development log
 
+## Follow-up — VulnerableApp H2 SQLi pair and WebWolf receiver retest (2026-11-01)
+
+SecLists parameter-name discovery on VulnerableApp's SQLi endpoint selected the
+known `id` parameter, but its existing H2 syntax error was not recognized. Added
+only `org.h2.jdbc.JdbcSQLSyntaxErrorException` as the H2 error family. A unit
+negative confirms `JdbcSQLDataException` alone does not match. The paired local
+lesson uses `/ErrorBasedSQLInjectionVulnerability/LEVEL_2?id=` and
+`/UnionBasedSQLInjectionVulnerability/LEVEL_3?id=` with exact `id` selection and
+benign candidate value `1`. Scan `0ac3b19ed3994945d273a911` used 17 requests,
+discovered the selected parameter at both endpoints, verified one H2 SQLi on the
+positive, and produced no SQLi potential/finding on the PreparedStatement control.
+The scan remains partial because it intentionally caps crawl at one page.
+
+WebWolf control `scripts/test-webwolf-callback.py` was rerun: loopback callback
+HTTP 200 appeared in authenticated inbox; unsubmitted token control was absent.
+This proves receiver behavior only. Anubis OAST integration and a target-triggered
+callback remain TODO; do not fuzz `/landing/{nonce}` because requests persist to
+the receiver inbox.
+
+After the scanner change: focused scan tests, `make check` (vet + race), build and
+67-case benchmark passed (67/67; 15/0/0/38 labelled detector counts). Seven-app
+curriculum reached all seeds, all scans partial, summary
+`20261101T184345-curriculum`: Juice Shop `c1f06b285cc66e82c20756d7`, DVWA
+`c87bc5115a5b741304926b28`, VulnerableApp `f2fb6e28db8e791eccac2030`, WebGoat
+`f69f1e539282876cdfe9765d`, WebWolf `ab2be5d4d42f51b2b9853c63`, bWAPP
+`b196ef84d0019cf6de0cb2a0`, VulnNodeApp `b2ba8522ec8d6b217b21a7e5`. No external
+target ran.
+
 ## Follow-up — pinned SecLists XSS lead to Dalfox (2026-11-01)
 
 Reviewed and pinned SecLists `Fuzzing/XSS/Polyglots/XSS-Polyglot-Ultimate-0xsobky.txt`

@@ -1,8 +1,9 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terkini `c55824c`; SecLists XSS-to-Dalfox,
-token-aware parameter fuzzing, pasangan DVWA low/impossible dan tujuh-lab replay sudah diuji.
-Lanjutkan prioritas operasional berikutnya.
+Terakhir diperbarui: 2026-11-01. Checkpoint terkini `c55824c` (feature) dan next
+local checkpoint pending: H2 SQLi signature + VulnerableApp paired lesson.
+SecLists XSS-to-Dalfox, token refresh dan tujuh-lab replay tetap tervalidasi.
+Lanjutkan prioritas operasional berikutnya setelah checkpoint commit.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -118,8 +119,19 @@ make those checks part of Anubis.
   WebWolf local callback receiver sudah lulus nonce control; scanner OAST integration
   dan vulnerability lesson belum ada. VulnerableApp masih perlu endpoint-specific
   positive/patched controls.
-- [ ] Perluas parameter-name lesson ke tiga lab tersisa dan pasangkan kontrol negatif
-  stabil per aplikasi; jangan simpulkan tidak ada parameter dari root/prefix terbatas.
+- [x] Tambahkan endpoint-specific VulnerableApp SQLi pair melalui parameter-name
+  discovery `id`: LEVEL_2 menghasilkan H2 syntax-error positif yang diverifikasi
+  deterministik; UnionBasedSQLInjection LEVEL_3 adalah PreparedStatement control.
+  Run `0ac3b19ed3994945d273a911`, 17 request, pinned name-list hash tercatat.
+- [~] WebWolf endpoint-specific control tetap fokus ke receiver `/WebWolf/landing/{nonce}`:
+  positive nonce diterima dan unsubmitted nonce tidak muncul di authenticated inbox
+  (`20261101T184250-webwolf-callback`). Ini belum menguji target-triggered SSRF atau
+  Anubis OAST. Jangan lakukan parameter fuzzing pada receiver karena setiap GET
+  membuat event inbox. WebWolf JWT API adalah POST; endpoint-specific request-file
+  read-only lesson masih belum ada.
+- [ ] Perluas parameter-name lesson ke dua lab tersisa yang punya query endpoint
+  aman dan paired stable controls; jangan simpulkan tidak ada parameter dari root/
+  prefix terbatas.
 - [x] Audit semantic-name blocklist terhadap seluruh 6.453 entry SecLists. Tokenizer
   mengenali camelCase/acronym/underscore/hyphen dan compound berisiko tetap fail-closed;
   tests menutup `csrfToken`, `user_id`, `apiKey`, `deleteUser`, `profileFile`, serta
@@ -190,7 +202,7 @@ make those checks part of Anubis.
   [arsitektur](architecture.md#wordlist-and-payload-provenance).
 - [x] Setelah perubahan: focused tests, `make check` (vet + full race), build,
   benchmark 67/67 dan seven-app curriculum lulus seed-reach; summary
-  `20261101T154830-curriculum`. Semua scan tetap partial, bukan clean results.
+  `20261101T184345-curriculum`. Semua scan tetap partial, bukan clean results.
 - [x] Wordlist jobs di-schedule round-robin: satu kandidat per entry per putaran;
   regression test membuktikan urutan A1,B1,A2,B2.
 - [x] Pertahankan provenance: manifest memuat pin commit upstream, path, SHA-256,
@@ -261,8 +273,10 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   body. Ini menguji guard saja; authenticated API/write route belum diuji.
 - [x] WebGoat SQLi paired positive/PreparedStatement negative control (lesson IDs di
   atas).
-- [ ] Tambahkan lesson endpoint-specific WebWolf dan VulnerableApp; parameter-name
-  root samples belum menjadi kontrol positif untuk keduanya.
+- [x] Tambahkan lesson endpoint-specific VulnerableApp (bukti di §2A).
+- [~] Tambahkan lesson endpoint-specific WebWolf: receiver control ada, tetapi
+  belum ada end-to-end Anubis OAST/SSRF lesson atau read-only JWT API request-file
+  control. Jangan kirim callback berulang yang hanya menambah inbox noise.
 - [ ] Lanjutkan dengan request yang reversible dan session fixture; parsing katalog
   API/JSON link tetap read-only sampai endpoint/method mendapat kontrol lab yang jelas.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:

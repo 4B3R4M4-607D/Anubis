@@ -49,6 +49,7 @@ var dbErrorPatterns = []struct {
 	{"PDO/SQLSTATE", regexp.MustCompile(`(?i)(SQLSTATE\[[0-9A-Z]{5}\]|PDOException)`)},
 	{"Sequelize", regexp.MustCompile(`(?i)sequelizedatabaseerror`)},
 	{"Hibernate", regexp.MustCompile(`(?i)org\.hibernate\.(exception|QueryException)`)},
+	{"H2", regexp.MustCompile(`(?i)org\.h2\.jdbc\.JdbcSQLSyntaxErrorException`)},
 	{"Django", regexp.MustCompile(`(?i)django\.db\.utils\.(OperationalError|ProgrammingError)`)},
 }
 

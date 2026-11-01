@@ -290,6 +290,10 @@ control did not produce and a repeat request reproduces, on a matching status or
 report a database error are rejected. Boolean differential detection stays
 `potential`. Both run through the same scoped fetcher, keep the request's token
 preflight, and stop early to leave budget for the remaining verifiers.
+H2 error matching is limited to `org.h2.jdbc.JdbcSQLSyntaxErrorException`; other H2
+driver errors such as the baseline's `JdbcSQLDataException` are not treated as SQLi.
+The H2 signature is covered by a concrete unit fixture and the local
+VulnerableApp vulnerable/prepared-query pair.
 For an explicitly supplied JSON POST request, each top-level scalar is replayed
 as JSON while preserving sibling values and content type; nested objects/arrays,
 multipart and automatic JSON API discovery are not covered. JSON error-based curl

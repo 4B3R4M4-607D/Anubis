@@ -1,5 +1,22 @@
 # Development checkpoints
 
+## 2026-11-01 — H2 SQLi signature and VulnerableApp paired lesson
+
+Added a specific H2 SQL syntax-error signature for
+`org.h2.jdbc.JdbcSQLSyntaxErrorException`; the generic H2 data-conversion exception
+is not accepted. Unit fixtures cover both. New harness
+`scripts/train-vulnerableapp-parameter-pair.py` uses pinned SecLists parameter-name
+discovery on `ErrorBasedSQLInjectionVulnerability/LEVEL_2?id=` and
+`UnionBasedSQLInjectionVulnerability/LEVEL_3?id=`. The positive yields one
+high/verified SQLi after quote, benign control and repeat; the PreparedStatement
+control yields no SQLi finding. Scan `0ac3b19ed3994945d273a911`, 17 requests.
+
+Also reran WebWolf's local receiver control: submitted loopback nonce appears in
+authenticated inbox and absent control does not (`20261101T184250-webwolf-callback`).
+This is not Anubis OAST or SSRF integration. `make check`, build, 67/67 labelled
+benchmark and seven-app curriculum passed; latest curriculum
+`20261101T184345-curriculum`, all scans partial. No external target ran.
+
 ## 2026-11-01 — pinned SecLists XSS corpus and Dalfox lead path
 
 Added manifest entry `xss-polyglot-ultimate` from the exact pinned SecLists
