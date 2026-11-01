@@ -1,5 +1,19 @@
 # Development checkpoints
 
+## 2026-11-01 — bounded OpenAPI catalog indexing
+
+Added passive indexing for recognized OpenAPI 3 and Swagger 2 JSON. Deterministic
+limits are 250 paths and 1,000 operations. Same-origin servers only; scoped
+concrete GET routes without path parameters enter the normal crawler. Non-GET and
+parameterized routes are inventoried as ineligible surfaces; request bodies and
+path values are never inferred. Synthetic engine tests prove these boundaries,
+including external-server rejection and limit behavior.
+
+No current lab served a recognized catalog during the seven-app curriculum, so
+real-app coverage remains open. `make check`, build, benchmark 67/67, and all seven
+curriculum seeds passed (`20261101T190722-curriculum`; all partial). No external
+target ran. Source checkpoint pending.
+
 ## 2026-11-01 — CSRF-aware SecLists parameter-name discovery pair
 
 Fixed parameter-name discovery baselines for tokenized GET forms. Fresh hidden

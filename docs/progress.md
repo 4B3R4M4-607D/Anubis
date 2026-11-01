@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-11-01 — bounded OpenAPI catalog indexing
+
+The crawler now recognizes OpenAPI 3 and Swagger 2 JSON catalogs. It indexes a
+deterministic maximum of 250 paths and 1,000 operations, rejects cross-origin
+servers, queues only scoped concrete GET routes without path parameters, and
+records non-GET or parameterized operations as ineligible surfaces. It never
+infers/sends a request body or guesses path values. Synthetic engine tests cover
+safe GET discovery, write suppression, parameterized routes, external server
+rejection, and the catalog cap.
+
+No current lab returned a recognized OpenAPI catalog during the seven-app
+curriculum, so there is no real-app positive yet. `make check`, build, benchmark
+67/67, and all seven lab seeds passed; curriculum
+`20261101T190722-curriculum`, all scans partial. No external target ran.
+
 ## 2026-11-01 — rotating CSRF normalization in parameter-name discovery
 
 A new DVWA parameter-name lesson exposed a false negative: low found exact

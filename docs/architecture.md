@@ -281,6 +281,18 @@ inventoried as eligible after Anubis schedules its bounded replay; ambiguous or
 credential/token forms remain skipped. Eligibility still does not mean every field
 was tested.
 
+When a JSON response is a recognized OpenAPI 3 or Swagger 2 document, Anubis
+indexes at most 250 paths and 1,000 operations in deterministic order. It accepts
+only same-origin server definitions. Concrete, scoped GET operations without
+path parameters enter the ordinary bounded crawler; unsafe routes are filtered
+by the existing route policy. Non-GET operations and routes requiring path values
+are recorded as ineligible surfaces. Anubis does not infer request bodies,
+credentials, or path parameter values from the catalog. Synthetic engine fixtures
+cover positive GET discovery, write-method suppression, template inventory,
+cross-origin server rejection, and catalog limits. None of the current seven lab
+apps exposed a recognized OpenAPI document in the fixed curriculum, so app-level
+catalog behavior remains unobserved.
+
 Semgrep runs bundled local JavaScript data-flow rules on collected assets, without
 fetching rules or using AI. Each rule/file has a ten-second timeout and the complete
 process has a three-minute deadline. Tool-reported timeouts, parse errors and

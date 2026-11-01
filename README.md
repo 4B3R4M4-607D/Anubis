@@ -427,6 +427,13 @@ remain subject to scope, exclusions, route policy and the shared request budget.
 Sitemap indexes are limited to ten documents and 200 locations per document;
 XML directives are rejected. Gzipped sitemap files are not yet supported.
 
+The crawler indexes recognized OpenAPI 3 and Swagger 2 JSON catalogs with fixed
+path/operation limits. It follows only scoped concrete GET routes without path
+parameters. Other methods and parameterized routes are listed as surfaces; Anubis
+does not invent bodies or path values. No lab service exposed a recognized catalog
+in the current seven-app curriculum, so this feature currently has synthetic
+engine coverage only.
+
 Anubis supports assessment with or without authentication. Supply an existing
 session with repeatable `-H` / `--header`, with flags before targets:
 

@@ -1,5 +1,9 @@
 # Lab coverage matrix (2026-11-01)
 
+OpenAPI catalog index is covered by synthetic engine fixtures only. The seven
+local apps did not return a recognized OpenAPI/Swagger JSON document during the
+fixed curriculum. Therefore no app-level API catalog discovery claim is made.
+
 DVWA authenticated XSS GET endpoint plus pinned SecLists parameter-name discovery:
 exact `name`, max one, fresh token from the endpoint on impossible. Low scan
 `5ef7e047402e252dfd55c5ae` recorded one stable parameter lead and one built-in

@@ -448,6 +448,31 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				continue
 			}
 			e.cookies(o.p.url, o.r)
+			if strings.Contains(ct, "json") {
+				operations, recognized, limited := parseOpenAPICatalog(o.p.url, o.r.Body)
+				if recognized {
+					if limited {
+						e.issue("coverage", o.p.url, "OpenAPI catalog operation limit reached")
+					}
+					for _, operation := range operations {
+						if operation.Method == http.MethodGet && !operation.Parameterized && o.p.depth < e.options.MaxDepth {
+							if allowed, _ := e.policy.Allows(operation.URL); allowed {
+								push(operation.URL, "openapi-get", o.p.depth+1)
+							} else {
+								e.surface(operation.Method, operation.URL, "openapi", nil, "outside configured scope", false)
+							}
+							continue
+						}
+						reason := "method indexed only; request bodies are never inferred or sent from the catalog"
+						if operation.Method == http.MethodGet && operation.Parameterized {
+							reason = "path parameters require an operator supplied value"
+						} else if operation.Method == http.MethodGet && o.p.depth >= e.options.MaxDepth {
+							reason = "crawl depth reached"
+						}
+						e.surface(operation.Method, operation.URL, "openapi", nil, reason, false)
+					}
+				}
+			}
 			if e.options.Sitemap && (strings.Contains(ct, "xml") || strings.HasSuffix(strings.SplitN(o.p.url, "?", 2)[0], ".xml")) && o.p.depth < e.options.MaxDepth {
 				locations, index, err := sitemapLocations(o.r.Body)
 				if err != nil {

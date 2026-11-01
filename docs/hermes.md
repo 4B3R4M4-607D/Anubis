@@ -1,5 +1,16 @@
 # Hermes development log
 
+## Follow-up — bounded OpenAPI catalog indexing (2026-11-01)
+
+Crawler recognizes OpenAPI 3 and Swagger 2 JSON and indexes at most 250 paths /
+1,000 operations deterministically. Same-origin servers only. It queues scoped,
+concrete GET operations without path parameters; write methods and parameterized
+routes are inventoried but never requested. Synthetic engine tests verify GET
+discovery, write suppression, templated path accounting, cross-origin rejection,
+and bounds. The seven running apps did not expose a recognized catalog, so a real
+app positive remains open. `make check`, build, 67/67 benchmark and seven-app
+curriculum passed (`20261101T190722-curriculum`, all partial). No external target.
+
 ## Follow-up — CSRF-aware parameter-name discovery on DVWA (2026-11-01)
 
 The first paired lesson found `name` at low but the impossible control stopped

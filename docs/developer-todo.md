@@ -292,8 +292,13 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [~] WebWolf target-triggered SSRF/OAST lesson remains open: callback receiver test
   is host-generated only; no Anubis OAST provider/correlation integration yet.
   Jangan kirim callback berulang yang hanya menambah inbox noise.
-- [ ] Lanjutkan dengan request yang reversible dan session fixture; parsing katalog
-  API/JSON link tetap read-only sampai endpoint/method mendapat kontrol lab yang jelas.
+- [x] Tambah index katalog OpenAPI 3/Swagger 2 yang dibatasi: same-origin only,
+  250 paths/1.000 methods, concrete scoped GET tanpa path parameter saja yang
+  masuk crawler; metode lain dan path berparameter menjadi ineligible surfaces.
+  Synthetic positive/negative engine tests lulus; tujuh lab tidak menyediakan
+  dokumen katalog yang dikenali, jadi app-level positive masih terbuka.
+- [ ] Lanjutkan API lessons hanya dengan request reversible dan session fixture;
+  jangan mengirim method/body yang belum memiliki kontrol lab jelas.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:
   (a) header injection lewat interpolasi, (b) probe SQL kehilangan token preflight,
   (c) form GET yang butuh nilai tombol submit. Ketiganya punya uji regresi.
