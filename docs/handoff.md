@@ -1,5 +1,15 @@
 # Developer handoff
 
+Latest working update: the main plan now indexes the existing [SecLists
+architecture](architecture.md#wordlist-and-payload-provenance): only pinned,
+reviewed, bounded per-class corpora are used; credential brute force and password
+spraying remain out of scope. OAST listener output has a bounded, deduplicated,
+private event summary and removes its raw event stream; a fake-client integration
+test passed. It does not yet prove a live provider callback or correlate callback
+events to scan requests. No provider or external target was contacted. `make check`
+(vet + race suite), build, and focused OAST tests pass. See the latest entries in
+[progress](progress.md) and [checkpoints](checkpoints.md).
+
 Checkpoint `b793167` records each external scanner execution under `tool_runs` with
 status, binary version/SHA-256, template SHA-256, requests/allowance, findings and
 duration. Local Nuclei `git-config` positive/patched fixture scans are

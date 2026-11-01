@@ -1,5 +1,21 @@
 # Development checkpoints
 
+## 2026-11-01 — SecLists plan index and OAST event summary
+
+Added a concise SecLists decision to the main implementation plan: use pinned,
+reviewed, class-specific upstream lists for bounded non-credential fuzzing; retain
+credential brute force/password spraying as out of scope. The architecture and
+working manager already implement this policy for the curated corpora.
+
+The OAST listener now normalizes and deduplicates Interactsh JSONL into a bounded
+0600 summary, drops raw event data after collection, records completion/timeout/
+cancellation, and explicitly reports that it has event IDs only—no scan/request
+correlation or vulnerability verdict. A fake-client CLI integration test verifies
+the artifact permissions, data minimization and output. No provider or target was
+contacted. `make check` (vet + race suite), `make build`, and focused OAST tests pass.
+Real provider delivery, target-triggered callbacks and request correlation remain
+open. Source checkpoint to be recorded after this change is committed.
+
 ## 2026-11-01 — per-tool execution provenance and Nuclei pair
 
 Added `tool_runs` to persisted results. Each Katana/Nuclei/Dalfox/sqlmap execution

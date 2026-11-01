@@ -360,6 +360,10 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   host dan nonce unik muncul di authenticated `/WebWolf/requests`; nonce kontrol yang
   tidak dikirim tidak muncul. Harness: `python3 scripts/test-webwolf-callback.py`. Ini
   hanya menguji receiver lokal, bukan callback dari target atau integrasi Anubis.
+- [x] `oast listen` menulis summary event terstruktur, deduplicated dan dibatasi;
+  raw event stream dibuang setelah proses, summary mode 0600, status timeout/cancel
+  dibedakan, dan report menyatakan belum ada korelasi request/scan atau verdict.
+  CLI integration test memakai binary Interactsh palsu; tidak menghubungi provider.
 - [ ] Gunakan provider yang dipilih operator; jelaskan data yang dikirim.
 - [ ] Buktikan callback terkontrol benar-benar diterima (bukan hanya proses client
   berjalan). Uji provider unavailable, timeout, cancellation, duplicate.

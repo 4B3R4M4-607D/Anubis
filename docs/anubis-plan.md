@@ -7,6 +7,19 @@ arah produk dan milestone berikutnya; status fitur nyata mengikuti
 Review referensi terbaru: [THORN dan BLACK-RECON](reference-review.md).
 TODO eksekusi untuk developer berikutnya: [developer-todo.md](developer-todo.md).
 
+## Sumber payload dan wordlist
+
+SecLists adalah upstream untuk payload/wordlist yang cocok; Anubis tidak
+menduplikasi corpus manual atau mengaktifkan semua daftar secara otomatis.
+Maintainer memilih file per kelas bug, mem-pin commit/path/hash/lisensi, lalu
+membatasi selector, request, rate, dan concurrency. Fuzzing non-kredensial seperti
+LFI, content discovery, parameter discovery/value, dan kandidat XSS dapat
+ditambahkan setelah kontrol lab positif/patched. Credential brute force dan
+password spraying tetap di luar roadmap. Daftar terpasang lokal dan hasil
+menyimpan provenance agar run dapat direproduksi. Implementasi dan batas rinci:
+[arsitektur SecLists](architecture.md#wordlist-and-payload-provenance) dan
+[developer TODO](developer-todo.md).
+
 ## Produk
 
 Anubis adalah bot security assessment lokal dan 0-token untuk meringankan pekerjaan bug hunter dan pentester. Operator memberikan scope bug-bounty yang sah, Anubis menjalankan enumerasi, DAST, dan static analysis JavaScript secara otomatis, lalu operator melakukan validasi akhir terhadap hasilnya.

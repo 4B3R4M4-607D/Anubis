@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-11-01 — SecLists plan index and bounded OAST event normalization
+
+The main plan now links the established SecLists design in one place: pinned,
+reviewed lists are selected by vulnerability class, fuzzing is bounded and opt-in,
+and credential brute force/password spraying remain out of scope. The manifest and
+wordlist CLI already provide curated LFI, content, parameter and XSS corpora.
+
+OAST listener events are now summarized with deduplication and field/stream bounds;
+raw JSONL is removed after processing, the summary is private, and status metadata
+distinguishes timeout/cancellation. Output explicitly says events are not correlated
+to a scan/request and do not establish impact. Fake Interactsh CLI test passed; no
+provider or target was contacted. Validation: focused OAST tests, `make check` (vet +
+race suite), and `make build` passed. Remaining OAST gates: operator-selected provider
+delivery, target-triggered controlled callback, and request/scan nonce correlation.
+
 ## 2026-11-01 — persisted per-tool execution provenance
 
 Result JSON and reports now expose one execution record per network scanner stage:
