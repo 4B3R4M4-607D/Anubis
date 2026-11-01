@@ -8,8 +8,9 @@ and emitted seven DOM sink warnings. It emitted one warning on the `innerHTML`
 positive fixture and zero on the paired `textContent` control. This plugin identifies
 unsafe sinks but does not prove user-controlled data flow; it is not yet integrated,
 and such output must remain `potential`. No npm dependency tree or source bundle was
-retained. Next: implement managed installation/adapter and calibrate across the lab
-matrix before enabling it in scans.
+retained. Also fixed Semgrep fingerprint metadata to record the actual 4 MiB limit;
+the regression test ties cache metadata to the runtime setting. Next: implement
+managed installation/adapter and calibrate across the lab matrix before enabling it.
 
 ## 2026-11-01 — correct Dalfox status probe
 

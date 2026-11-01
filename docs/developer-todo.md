@@ -5,7 +5,7 @@ parse Juice Shop `main.js` 1,24 MB; ESLint 10.14.0 + plugin no-unsanitized 4.1.5
 berhasil parse dan memberi 7 sink warning, tetapi belum membuktikan taint flow dan
 belum masuk product. Curriculum `20261101T214115` mencapai 7/7 seed; benchmark
 67/67. Gap parser/SAST fallback Juice Shop dan OAST provider/korelasi tetap terbuka.
-Source checkpoint terbaru akan dicatat setelah commit sesi ini.
+Source checkpoint terbaru `63b9953`.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di

@@ -1,6 +1,6 @@
 # Developer handoff
 
-Current uncommitted code fixes Semgrep stage fingerprint metadata to derive
+Checkpoint `63b9953` fixes Semgrep stage fingerprint metadata to derive
 `max-target-bytes` from the adapter's 4 MiB setting instead of the stale 1,000,000
 value; focused regression and full race/check, build, benchmark passed. A temporary
 ESLint 10.14.0 + Mozilla `no-unsanitized` 4.1.5 evaluation parsed the large Juice

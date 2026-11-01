@@ -12,7 +12,9 @@ was not added to Anubis or its runtime toolchain; warnings remain an evaluated
 candidate, not findings. Next work is a reproducible managed installation and
 adapter that keeps these results at `potential`, plus calibration across the seven
 apps and existing vulnerable/patched controls. No downloaded bundle or npm tree was
-retained.
+retained. This pass also corrected Semgrep fingerprint metadata to derive the 4 MiB
+target cap from the adapter setting; a regression test prevents drift from runtime
+arguments. Full race suite, build and the 67-case synthetic benchmark passed.
 
 ## 2026-11-01 — fix Dalfox tool-status version probe
 
