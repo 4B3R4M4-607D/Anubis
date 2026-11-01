@@ -579,6 +579,11 @@ provider publik atau target eksternal yang dipanggil.
   `lab-coverage-matrix.md`, `labs.md`, `architecture.md`, `checkpoints.md`, dan
   checklist ini.
 - [x] `git diff --check` bersih; tidak ada artefak ignored yang di-force-add.
+- [x] Sediakan dan jalankan gate kesiapan operasi: `make verify`
+  (`scripts/verify-readiness.sh`) mencakup build, vet+race, benchmark 0-failed,
+  inventory tool di data home, isolasi checkpoint/resume, fixture DOM SAST
+  classic-script, dan fixture OAST collect/correlate. Hasil host ini: `all
+  readiness gates passed`.
 - [x] Buat commit checkpoint lokal. Tidak push/publish.
 
 Kontrak tetap: Anubis membantu pentester. Akuisisi session, reproduksi akhir,

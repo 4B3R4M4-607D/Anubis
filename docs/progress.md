@@ -68,7 +68,10 @@ collection/correlation fixture with assertions on their results. The training
 harnesses now honour `ANUBIS_TRAIN_HOME`/`ANUBIS_TRAIN_DIR`, so the gate can point
 at an alternate managed home. A scan configured with `--oast-callback`/`--oast-hits`
 but no `oast_probe` entry now reports `oast.status=not_injected` plus a coverage
-issue instead of staying silent.
+issue instead of staying silent. Executed on this host: `make verify` reported
+`Cases: 69 passed / 0 failed`, the hard-kill checkpoint/resume check, DOM SAST
+`completed inputs=4 legacy_potential=1 legacy_safe=0`, OAST `matched=1
+control_matched=0 registry=0o600`, and `all readiness gates passed`.
 
 ## 2026-11-02 — handle classic-script `with` in DOM SAST
 

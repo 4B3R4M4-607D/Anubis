@@ -41,7 +41,9 @@ partial) passed. No external target or public OAST provider was contacted.
 
 A readiness gate (`make verify`) now bundles those checks plus checkpoint/resume
 isolation and the two managed-tool fixture pairs, so an operator can validate a
-build with one loopback-only command.
+build with one loopback-only command. This host's run ended with
+`all readiness gates passed` (benchmark 69/69, DOM SAST `inputs=4 legacy=1/0`,
+OAST `matched=1 control=0 registry=0o600`).
 
 ## 2026-11-02 — DOM SAST classic-script parser fallback
 

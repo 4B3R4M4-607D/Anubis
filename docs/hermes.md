@@ -1907,6 +1907,10 @@ classic-script dan OAST collect/correlate) dengan assertion pada hasilnya. Harne
 latihan kini menerima override `ANUBIS_TRAIN_HOME`/`ANUBIS_TRAIN_DIR`.
 Scan yang diberi `--oast-callback`/`--oast-hits` tanpa entri `oast_probe` sekarang
 melaporkan `oast.status=not_injected` plus issue coverage, bukan diam.
+Eksekusi di host ini: `Cases: 69 passed / 0 failed`, checkpoint/resume hard-kill
+lulus, DOM SAST `inputs=4 legacy_potential=1 legacy_safe=0`, OAST
+`matched=1 control_matched=0 registry=0o600`, dan penutup `all readiness gates
+passed`.
 
 ### 8. Yang belum terbukti / jangan diklaim
 
