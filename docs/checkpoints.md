@@ -17,6 +17,7 @@ Curriculum scans are builtin-only and do not exercise Semgrep; the separate Juic
 Shop run is the adapter integration evidence. The 67-case benchmark also passed
 (TP/FP/FN/TN 15/0/0/38; reflection 5/0/0/4; coverage 2/0/0/3). These corpus
 metrics are not estimates for live applications.
+Source checkpoint: `e8284e8` (local commit; not pushed).
 
 ## 2026-11-01 — SecLists flow clarification and tool-stage resume design
 

@@ -1,8 +1,10 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `3bcd87e` mencatat resource
-baseline tujuh lab. `make check`, build, benchmark 67/67, dan curriculum tujuh app
-lulus; summary resource `20261101T192111-curriculum` (semua scan partial).
+Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `e8284e8` membuat batas
+Semgrep 1,000,000 byte eksplisit dan melaporkan aset yang terlewat. `make check`,
+build, benchmark 67/67, serta curriculum tujuh app `20261101T193134-curriculum`
+lulus; semua scan partial. Resource baseline terpisah:
+`20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).

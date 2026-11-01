@@ -10,12 +10,12 @@ requests, all partial). That curriculum is builtin-only and does not exercise
 Semgrep; the separate Juice Shop scan is the adapter integration evidence. Inspect
 the matching entry in the lab matrix and TODO before continuing.
 
-Most recent docs-only work clarified the [SecLists architecture](architecture.md)
+Earlier docs checkpoint `2295fd1` clarified the [SecLists architecture](architecture.md)
 and completed the design (not implementation) for external tool-stage recovery in
 [tool-stage-resume.md](tool-stage-resume.md). Existing recovery still only restores
 a sanitized GET frontier into a new builtin-only scan. The design excludes
 authenticated/session-bound and POST/workflow stage reuse pending a separate secret
-context design. `git diff --check` passed; these current edits are uncommitted.
+context design. Both docs and Semgrep changes are committed locally; nothing was pushed.
 
 `scripts/train-seven.py` now records per-scanner wall/CPU time, peak RSS, process
 I/O, stage request counts and per-service data-home bytes via Linux procfs. Latest
