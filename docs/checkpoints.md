@@ -12,7 +12,7 @@ Run `20261101T192111-curriculum`: 688 total requests; 69.1 summed scanner-proces
 seconds; 3.26 sampled CPU seconds; 46.6 MiB maximum peak RSS; 1.78 MB combined
 per-service data homes. Largest service: VulnNodeApp, 258 requests/25.94 s. The
 full per-app table and raw counters are in the lab matrix and ignored summary JSON.
-All seven scans partial. Harness smoke check passed. Source checkpoint pending.
+All seven scans partial. Harness smoke check passed. Source checkpoint `3bcd87e`.
 
 ## 2026-11-01 — bounded nested JSON API links
 

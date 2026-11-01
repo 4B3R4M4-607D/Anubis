@@ -1,10 +1,8 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `25c959d` menambahkan nested
-JSON link discovery. OpenAPI dan nested JSON link positif lulus fixture synthetic;
-tujuh app tidak menyajikan catalog/hypermedia positif. `make check`,
-build, benchmark 67/67 dan tujuh lab lulus; summary
-`20261101T191755-curriculum` (semua scan partial).
+Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `3bcd87e` mencatat resource
+baseline tujuh lab. `make check`, build, benchmark 67/67, dan curriculum tujuh app
+lulus; summary resource `20261101T192111-curriculum` (semua scan partial).
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
