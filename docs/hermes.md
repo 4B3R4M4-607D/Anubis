@@ -1,5 +1,22 @@
 # Hermes development log
 
+## Follow-up — authenticated WebWolf JWT POST transport lesson (2026-11-01)
+
+Added `scripts/train-webwolf-jwt-post.py`. Local fixture checks passed for harmless
+JWT encoding with a dummy training key, valid decode and malformed-token decode.
+Anubis then imported the temporary Netscape session and sent one explicit POST to
+`/WebWolf/jwt/decode`, returned HTTP 200. Scan `a5b09d38e1fcc33f53441288`: 4 total
+requests, 1 crawl and 3 verification requests; no vulnerability finding is claimed.
+Session, dummy signing key and generated JWT were absent from CLI output and all
+artifacts. One failed initial attempt used path scope `/WebWolf/home`, correctly
+blocked sibling `/WebWolf/jwt/decode`; the harness now scopes only the needed
+`/WebWolf/` prefix.
+
+This is authenticated POST transport/access coverage, not a vulnerability lesson.
+WebWolf's only callback test remains host-generated at `/landing/{nonce}`; target-
+triggered SSRF, Anubis OAST integration and callback correlation remain open. No
+public provider or external target was contacted.
+
 ## Follow-up — VulnerableApp H2 SQLi pair and WebWolf receiver retest (2026-11-01)
 
 SecLists parameter-name discovery on VulnerableApp's SQLi endpoint selected the

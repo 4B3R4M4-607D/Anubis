@@ -127,11 +127,13 @@ make those checks part of Anubis.
   positive nonce diterima dan unsubmitted nonce tidak muncul di authenticated inbox
   (`20261101T184250-webwolf-callback`). Ini belum menguji target-triggered SSRF atau
   Anubis OAST. Jangan lakukan parameter fuzzing pada receiver karena setiap GET
-  membuat event inbox. WebWolf JWT API adalah POST; endpoint-specific request-file
-  read-only lesson masih belum ada.
-- [ ] Perluas parameter-name lesson ke dua lab tersisa yang punya query endpoint
-  aman dan paired stable controls; jangan simpulkan tidak ada parameter dari root/
-  prefix terbatas.
+  membuat event inbox. Authenticated JWT encode/decode POST transport juga passed
+  (`scripts/train-webwolf-jwt-post.py`, scan `a5b09d38e1fcc33f53441288`); ini akses/
+  method coverage, bukan vulnerability verdict atau OAST integration. Tidak ada
+  safe query endpoint yang ditemukan untuk parameter-name fuzzing.
+- [ ] Lanjutkan parameter-name lessons hanya pada lab/endpoint yang memiliki query
+  GET aman dengan known positive/patched controls; jangan mengirim fuzz ke callback
+  receivers atau menyimpulkan tidak ada parameter dari root/prefix terbatas.
 - [x] Audit semantic-name blocklist terhadap seluruh 6.453 entry SecLists. Tokenizer
   mengenali camelCase/acronym/underscore/hyphen dan compound berisiko tetap fail-closed;
   tests menutup `csrfToken`, `user_id`, `apiKey`, `deleteUser`, `profileFile`, serta
@@ -274,9 +276,13 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] WebGoat SQLi paired positive/PreparedStatement negative control (lesson IDs di
   atas).
 - [x] Tambahkan lesson endpoint-specific VulnerableApp (bukti di §2A).
-- [~] Tambahkan lesson endpoint-specific WebWolf: receiver control ada, tetapi
-  belum ada end-to-end Anubis OAST/SSRF lesson atau read-only JWT API request-file
-  control. Jangan kirim callback berulang yang hanya menambah inbox noise.
+- [x] WebWolf authenticated JWT API POST read-only transport lesson: harmless local
+  encode, valid decode dan malformed decode controls; Anubis reached `/jwt/decode`
+  with imported session and 200 response. Cookie/JWT dummy secrets absent from
+  output/artifacts. No finding expected or claimed.
+- [~] WebWolf target-triggered SSRF/OAST lesson remains open: callback receiver test
+  is host-generated only; no Anubis OAST provider/correlation integration yet.
+  Jangan kirim callback berulang yang hanya menambah inbox noise.
 - [ ] Lanjutkan dengan request yang reversible dan session fixture; parsing katalog
   API/JSON link tetap read-only sampai endpoint/method mendapat kontrol lab yang jelas.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:

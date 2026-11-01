@@ -30,6 +30,18 @@ curriculum reached all seeds, all scans partial, summary
 `b196ef84d0019cf6de0cb2a0`, VulnNodeApp `b2ba8522ec8d6b217b21a7e5`. No external
 target ran. Source checkpoint `f97947b`.
 
+## 2026-11-01 — authenticated WebWolf JWT POST transport lesson
+
+Added `scripts/train-webwolf-jwt-post.py`. It logs in to the local WebWolf fixture,
+checks harmless JWT encode, valid decode and malformed-token decode controls, then
+imports the temporary Netscape session into Anubis and sends one explicit POST to
+`/WebWolf/jwt/decode`. Scan `a5b09d38e1fcc33f53441288` reached the authenticated
+endpoint with HTTP 200 in 4 total requests (1 crawl, 3 verify); no vulnerability
+finding is expected or claimed. Session cookie, dummy signing key and generated JWT
+were absent from output and artifacts. This closes WebWolf's authenticated POST
+transport lesson, not its SSRF/OAST lesson; only the host-generated receiver control
+exists. No callback provider was contacted.
+
 ## 2026-11-01 — pinned SecLists XSS lead to Dalfox
 
 Added the pinned SecLists `Fuzzing/XSS/Polyglots/XSS-Polyglot-Ultimate-0xsobky.txt`

@@ -18,6 +18,16 @@ benchmark and seven-app curriculum passed; latest curriculum
 `20261101T184345-curriculum`, all scans partial. Source checkpoint `f97947b`. No
 external target ran.
 
+## 2026-11-01 — authenticated WebWolf JWT POST transport lesson
+
+`scripts/train-webwolf-jwt-post.py` verifies local harmless JWT encode, valid decode,
+and malformed decode, then imports a temporary Netscape cookie jar and makes one
+explicit Anubis POST to `/WebWolf/jwt/decode`. Scan
+`a5b09d38e1fcc33f53441288` reached the authenticated endpoint with HTTP 200 in four
+requests. Session, dummy key and generated JWT were absent from output/artifacts.
+No vulnerability verdict is claimed. This does not close WebWolf target-triggered
+SSRF or Anubis OAST integration.
+
 ## 2026-11-01 — pinned SecLists XSS corpus and Dalfox lead path
 
 Added manifest entry `xss-polyglot-ultimate` from the exact pinned SecLists
