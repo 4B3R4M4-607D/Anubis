@@ -13,7 +13,7 @@ are distinguished from ordinary H2 data exceptions. Harness
 `0ac3b19ed3994945d273a911` (17 requests; verified positive, no patched SQLi).
 WebWolf callback receiver control also passed, but is not Anubis OAST integration.
 Latest seven-app curriculum `20261101T184345-curriculum`, all seeds reached and
-all scans partial. Latest source checkpoint `f97947b`. No external target ran.
+all scans partial. Latest source checkpoint `9693699`. No external target ran.
 
 Prior local checkpoint `c55824c` integrated the pinned SecLists XSS alert-only
 candidate as explicit `xss_payload_fuzzing`; it queues only stable raw HTML

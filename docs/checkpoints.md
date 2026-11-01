@@ -27,6 +27,7 @@ explicit Anubis POST to `/WebWolf/jwt/decode`. Scan
 requests. Session, dummy key and generated JWT were absent from output/artifacts.
 No vulnerability verdict is claimed. This does not close WebWolf target-triggered
 SSRF or Anubis OAST integration.
+Source checkpoint `9693699`.
 
 ## 2026-11-01 — pinned SecLists XSS corpus and Dalfox lead path
 
