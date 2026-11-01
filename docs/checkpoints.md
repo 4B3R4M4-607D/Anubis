@@ -16,6 +16,7 @@ stage status `partial`. Seven-app SAST summary is the ignored/private
 16 inputs, 15 analyzed, zero Semgrep findings, cookie leak search passed. All scan
 statuses remain partial. `make check` (vet + race), `make build`, benchmark 67/67,
 and focused tests passed. No external target or OAST provider was contacted.
+Source checkpoint `9b05d6a` is local and not pushed.
 
 ## 2026-11-01 — seven-app replay after OAST listener work
 

@@ -19,6 +19,7 @@ schema failure and cancellation, and partial artifacts remain ineligible for res
 Reproduced on Juice Shop scan `be98f7ffbed9ade2c8c8b91d`: Semgrep is `partial` with
 the size skip and per-rule timeout reported. `make check` (vet + race), build,
 benchmark 67/67 and focused tests pass. No external target or OAST provider was used.
+Code checkpoint `9b05d6a` is local and not pushed.
 
 ## 2026-11-01 — seven-lab curriculum replay and bundle-source-map check
 

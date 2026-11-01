@@ -1,6 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Semgrep coverage error kini dicatat sebagai stage
+Terakhir diperbarui: 2026-11-01. Checkpoint kode `9b05d6a`: Semgrep coverage
+error kini dicatat sebagai stage
 `partial`, bukan `failed`; tujuh-app SAST sweep mencatat 16 input (15 dianalisis),
 0 finding Semgrep, dan gap Juice Shop tetap terbuka. Curriculum `20261101T204301`
 mencapai 7/7 seed, 688 request; benchmark 67/67. OAST belum punya callback provider

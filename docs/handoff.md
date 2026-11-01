@@ -1,6 +1,6 @@
 # Developer handoff
 
-Latest code change classifies Semgrep coverage errors as stage `partial` rather than
+Latest code commit `9b05d6a` classifies Semgrep coverage errors as stage `partial` rather than
 `failed`; partial outputs remain non-reusable. Verified on Juice Shop
 (`be98f7ffbed9ade2c8c8b91d`): 8/9 inputs analyzed, one >1 MB bundle skipped, one
 chunk timeout. A seven-app Semgrep sweep is summarized privately at
