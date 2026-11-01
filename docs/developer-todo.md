@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint sebelum sesi ini `38a6824`;
-parameter discovery dan bounded SecLists parameter-value fuzzing telah diuji. Lanjutkan TODO endpoint-specific.
+Terakhir diperbarui: 2026-11-01. Checkpoint terkini `8e7e12f`; token-aware bounded
+parameter fuzzing dan pasangan DVWA low/impossible sudah diuji. Lanjutkan TODO endpoint-specific.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
