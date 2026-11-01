@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,37 @@ func TestCoverageIncompleteErrorIsClassifiableWhenWrapped(t *testing.T) {
 	}
 	if IsCoverageIncomplete(errors.New("semgrep binary unavailable")) {
 		t.Fatal("execution failure was misclassified as a coverage-only error")
+	}
+}
+
+func TestSemgrepInputIdentityKeepsDuplicateSourcesDistinctAndSafe(t *testing.T) {
+	contentHash := sha256.Sum256([]byte("same source"))
+	a := semgrepInputFilename("https://app.example/app.js.map#anubis-source-0-abcd1234", contentHash)
+	b := semgrepInputFilename("https://app.example/app.js.map#anubis-source-1-efgh5678", contentHash)
+	if a == b || len(a) != 67 || len(b) != 67 {
+		t.Fatalf("source identities collided or were malformed: %q %q", a, b)
+	}
+	context := semgrepInputContext("https://app.example/app.js.map#anubis-source-12-abcd1234")
+	if context == "" || strings.Contains(context, "app.js") {
+		t.Fatalf("embedded source identity was not safely described: %q", context)
+	}
+	identity, ok := SemgrepSourceMapInputIdentity("https://app.example/app.js.map#anubis-source-12-abcd1234")
+	if !ok || identity != "anubis-source-12-abcd1234" {
+		t.Fatalf("source-map fingerprint identity = %q, %t", identity, ok)
+	}
+	if semgrepInputContext("https://app.example/app.js.map#anubis-source-12-private/path.js") != "" {
+		t.Fatal("untrusted fragment was treated as Anubis source identity")
+	}
+}
+
+func TestSemgrepAuditSummaryOmitsSourceCodeAndFindingMessages(t *testing.T) {
+	raw := `{"version":"1.2.3","results":[{"extra":{"message":"source secret"},"extra.lines":"const token='secret'"}],"errors":[{"message":"parse snippet"}]}`
+	got := semgrepAuditSummary(raw)
+	if strings.Contains(got, "source secret") || strings.Contains(got, "token=") || strings.Contains(got, "parse snippet") {
+		t.Fatalf("Semgrep audit retained source/output content: %q", got)
+	}
+	if !strings.Contains(got, "results=1") || !strings.Contains(got, "errors=1") {
+		t.Fatalf("Semgrep audit summary lost useful counts: %q", got)
 	}
 }
 

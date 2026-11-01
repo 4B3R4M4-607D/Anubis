@@ -3,12 +3,16 @@ package scan
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -235,6 +239,77 @@ func sourceMapDetail(body []byte) string {
 	return fmt.Sprintf("The map lists %d source entries; confirm whether application code is included, because vendored library maps carry little risk.", count)
 }
 
+const sourceMapEmbeddedSourceLimit = 100
+const sourceMapEmbeddedBytesLimit = 4 << 20
+
+type embeddedJavaScriptSource struct {
+	Index   int
+	Path    string
+	Content string
+}
+
+// sourceMapJavaScriptSources returns only inline JavaScript sources. It never
+// fetches a source path from a map; all bytes come from the already verified map
+// response and remain subject to the engine's global JavaScript byte budget.
+func sourceMapJavaScriptSources(body []byte) ([]embeddedJavaScriptSource, bool) {
+	if !sourceMapSignature(body) {
+		return nil, false
+	}
+	var doc struct {
+		Sources        []string  `json:"sources"`
+		SourcesContent []*string `json:"sourcesContent"`
+	}
+	if json.Unmarshal(body, &doc) != nil || len(doc.SourcesContent) == 0 {
+		return nil, false
+	}
+	limitHit := len(doc.Sources) > sourceMapEmbeddedSourceLimit || len(doc.SourcesContent) > sourceMapEmbeddedSourceLimit
+	count := len(doc.Sources)
+	if count > len(doc.SourcesContent) {
+		count = len(doc.SourcesContent)
+	}
+	if count > sourceMapEmbeddedSourceLimit {
+		count = sourceMapEmbeddedSourceLimit
+	}
+	var total int
+	items := make([]embeddedJavaScriptSource, 0, count)
+	for i := 0; i < count; i++ {
+		content := doc.SourcesContent[i]
+		if content == nil || *content == "" || !isJavaScriptSourcePath(doc.Sources[i]) {
+			continue
+		}
+		if len(*content) > sourceMapEmbeddedBytesLimit-total {
+			limitHit = true
+			break
+		}
+		total += len(*content)
+		items = append(items, embeddedJavaScriptSource{Index: i, Path: doc.Sources[i], Content: *content})
+	}
+	if len(doc.Sources) != len(doc.SourcesContent) {
+		limitHit = true
+	}
+	return items, limitHit
+}
+
+func isJavaScriptSourcePath(raw string) bool {
+	ext := strings.ToLower(path.Ext(strings.SplitN(raw, "?", 2)[0]))
+	switch ext {
+	case ".js", ".mjs", ".cjs", ".jsx":
+		return true
+	default:
+		return false
+	}
+}
+
+func sourceMapInputURL(mapURL string, index int, sourcePath string) string {
+	h := sha256.Sum256([]byte(sourcePath))
+	u, err := url.Parse(mapURL)
+	if err != nil {
+		return mapURL + "#anubis-source-" + strconv.Itoa(index) + "-" + hex.EncodeToString(h[:4])
+	}
+	u.Fragment = "anubis-source-" + strconv.Itoa(index) + "-" + hex.EncodeToString(h[:4])
+	return u.String()
+}
+
 func fileProbes() []fileProbe {
 	return []fileProbe{
 		{path: "/.git/HEAD", title: "Git HEAD disclosure", severity: "medium", evidence: "Repeated GET returned a Git HEAD reference; a random nonexistent path returned different content. This verifies HEAD exposure in the current request context, not full repository download.", match: gitHeadsSignature},
@@ -276,41 +351,41 @@ func (e *Engine) controlURL(target string) string {
 
 // probeTarget verifies one absolute probe URL. Verification traffic uses the
 // reserved budget so discovery cannot starve these checks.
-func (e *Engine) probeTarget(ctx context.Context, target string, probe fileProbe) {
+func (e *Engine) probeTarget(ctx context.Context, target string, probe fileProbe) []byte {
 	if ok, _ := e.policy.Allows(target); !ok {
-		return
+		return nil
 	}
 	r, err := e.http.verify(ctx, target)
 	if err != nil {
 		e.fetchIssue("exposure", target, err)
-		return
+		return nil
 	}
 	if r.Truncated || r.Status != 200 || !probe.match(r.Body) {
-		return
+		return nil
 	}
 	control := e.controlURL(target)
 	if control == "" {
-		return
+		return nil
 	}
 	c, err := e.http.verify(ctx, control)
 	if err != nil {
 		e.fetchIssue("verification", target, err)
-		return
+		return nil
 	}
 	if c.Truncated || c.Status >= 500 {
 		e.issue("verification", target, "control unavailable or truncated; disclosure inconclusive")
-		return
+		return nil
 	}
 	if bytes.Equal(c.Body, r.Body) {
-		return
+		return nil
 	}
 	confirm, err := e.http.verify(ctx, target)
 	if err != nil {
 		e.fetchIssue("verification", target, err)
-		return
+		return nil
 	}
 	if confirm.Truncated || confirm.Status != 200 || !bytes.Equal(confirm.Body, r.Body) {
-		return
+		return nil
 	}
 	evidence := probe.evidence
 	if probe.detail != nil {
@@ -331,6 +406,10 @@ func (e *Engine) probeTarget(ctx context.Context, target string, probe fileProbe
 		evidence += " Retrieval is confirmed, but public source maps may be intentional; vulnerability impact is unverified."
 	}
 	e.add(status, severity, probe.title, target, "", evidence)
+	if probe.title == "JavaScript source map disclosure" {
+		return confirm.Body
+	}
+	return nil
 }
 
 // exposures probes the directory that served the first HTML page, plus the origin
@@ -402,6 +481,25 @@ func (e *Engine) sourceMaps(ctx context.Context) {
 		}
 		u.Path += ".map"
 		u.RawPath = ""
-		e.probeTarget(ctx, u.String(), probe)
+		body := e.probeTarget(ctx, u.String(), probe)
+		if len(body) == 0 {
+			continue
+		}
+		sources, limited := sourceMapJavaScriptSources(body)
+		if limited {
+			e.issue("coverage", u.String(), "source-map embedded JavaScript extraction reached its source-count or byte limit")
+		}
+		for _, source := range sources {
+			rawInput := sourceMapInputURL(u.String(), source.Index, source.Path)
+			if _, duplicate := e.JavaScript[rawInput]; duplicate {
+				continue
+			}
+			if e.jsBytes+len(source.Content) > 16<<20 {
+				e.issue("coverage", u.String(), "static JavaScript budget of 16 MiB reached while reading source-map contents")
+				break
+			}
+			e.JavaScript[rawInput] = []byte(source.Content)
+			e.jsBytes += len(source.Content)
+		}
 	}
 }

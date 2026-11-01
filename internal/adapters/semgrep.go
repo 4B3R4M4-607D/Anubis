@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,7 +26,7 @@ import (
 // version-specific stderr warning.
 const semgrepMaxTargetBytes = 1_000_000
 
-const semgrepAdapterVersion = "semgrep-js-v1"
+const semgrepAdapterVersion = "semgrep-js-v2"
 
 // CoverageIncompleteError means Semgrep ran or inputs were assessed, but one or
 // more JavaScript assets could not be analyzed. Partial findings remain usable;
@@ -66,6 +68,7 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 	}
 	eligible, skipped := selectSemgrepInputs(js)
 	urls := map[string]string{}
+	contentHashes := map[string]string{}
 	eligibleURLs := make([]string, 0, len(eligible))
 	for raw := range eligible {
 		eligibleURLs = append(eligibleURLs, raw)
@@ -73,12 +76,13 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 	sort.Strings(eligibleURLs)
 	for _, raw := range eligibleURLs {
 		body := eligible[raw]
-		h := sha256.Sum256(body)
-		name := hex.EncodeToString(h[:]) + ".js"
+		contentHash := sha256.Sum256(body)
+		name := semgrepInputFilename(raw, contentHash)
 		if e = os.WriteFile(filepath.Join(sourceDir, name), body, 0600); e != nil {
 			return nil, e
 		}
 		urls[name] = raw
+		contentHashes[name] = hex.EncodeToString(contentHash[:])
 	}
 	if len(eligible) == 0 {
 		return nil, &CoverageIncompleteError{Reason: fmt.Sprintf("Semgrep coverage incomplete: all %d JavaScript assets exceed the %d-byte per-file limit", len(skipped), semgrepMaxTargetBytes)}
@@ -88,7 +92,9 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 		return nil, e
 	}
 	r, e := runner.Run(ctx, runner.Request{Binary: binary, Args: semgrepArguments(rules, sourceDir), Dir: dir, Env: []string{"HOME=" + dir, "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0"}, Timeout: 3 * time.Minute, OutputLimit: 8 << 20})
-	if auditErr := audit(scratch, "semgrep", lock.Version, binary, []string{"scan", "--oss-only", "--config", "bundled-rules", "--json", "--metrics=off"}, r, scrub...); auditErr != nil {
+	auditResult := r
+	auditResult.Stdout = semgrepAuditSummary(r.Stdout)
+	if auditErr := audit(scratch, "semgrep", lock.Version, binary, []string{"scan", "--oss-only", "--config", "bundled-rules", "--json", "--metrics=off"}, auditResult, scrub...); auditErr != nil {
 		return nil, auditErr
 	}
 	if e != nil {
@@ -127,7 +133,8 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 			continue
 		}
 		h := sha256.Sum256([]byte(f.CheckID + "|" + raw))
-		findings = append(findings, model.Finding{ID: hex.EncodeToString(h[:16]), Status: "potential", Severity: "medium", Title: "Static JavaScript data-flow candidate: " + f.CheckID, URL: redact.URL(raw), Tool: "semgrep/" + lock.Version, Evidence: fmt.Sprintf("%s (line %d). Source artifact SHA-256: %s. Static analysis only; runtime reachability and execution are unverified.", redact.Text(f.Extra.Message), f.Start.Line, strings.TrimSuffix(filepath.Base(f.Path), ".js")), PoC: "curl --globoff --max-time 20 -- " + redact.Shell(redact.URL(raw))})
+		context := semgrepInputContext(raw)
+		findings = append(findings, model.Finding{ID: hex.EncodeToString(h[:16]), Status: "potential", Severity: "medium", Title: "Static JavaScript data-flow candidate: " + f.CheckID, URL: redact.URL(raw), Tool: "semgrep/" + lock.Version, Evidence: fmt.Sprintf("%s (line %d).%s Source artifact SHA-256: %s. Static analysis only; runtime reachability and execution are unverified.", redact.Text(f.Extra.Message), f.Start.Line, context, contentHashes[filepath.Base(f.Path)]), PoC: "curl --globoff --max-time 20 -- " + redact.Shell(redact.URL(raw))})
 	}
 	issues := []string{}
 	if len(output.Errors) > 0 {
@@ -151,6 +158,52 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 		return findings, &CoverageIncompleteError{Reason: strings.Join(issues, "; ")}
 	}
 	return findings, nil
+}
+
+func semgrepAuditSummary(raw string) string {
+	var output struct {
+		Version string            `json:"version"`
+		Results []json.RawMessage `json:"results"`
+		Errors  []json.RawMessage `json:"errors"`
+	}
+	if json.Unmarshal([]byte(raw), &output) != nil || output.Results == nil {
+		return "Semgrep JSON output omitted; summary unavailable"
+	}
+	return fmt.Sprintf("Semgrep JSON output omitted; version=%s results=%d errors=%d", redact.Text(output.Version), len(output.Results), len(output.Errors))
+}
+
+func semgrepInputFilename(raw string, contentHash [32]byte) string {
+	inputHash := sha256.Sum256([]byte(raw + "\x00" + hex.EncodeToString(contentHash[:])))
+	return hex.EncodeToString(inputHash[:]) + ".js"
+}
+
+func semgrepInputContext(raw string) string {
+	identity, ok := SemgrepSourceMapInputIdentity(raw)
+	if !ok {
+		return ""
+	}
+	return " Embedded JavaScript source-map entry " + strings.TrimPrefix(identity, "anubis-source-") + "."
+}
+
+// SemgrepSourceMapInputIdentity returns the opaque marker for Anubis-created
+// source-map inputs. Source paths are deliberately excluded from the marker.
+func SemgrepSourceMapInputIdentity(raw string) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || !strings.HasPrefix(u.Fragment, "anubis-source-") {
+		return "", false
+	}
+	identity := u.Fragment
+	parts := strings.Split(strings.TrimPrefix(identity, "anubis-source-"), "-")
+	if len(parts) != 2 || len(parts[1]) != 8 {
+		return "", false
+	}
+	if _, err = strconv.Atoi(parts[0]); err != nil {
+		return "", false
+	}
+	if _, err = hex.DecodeString(parts[1]); err != nil {
+		return "", false
+	}
+	return identity, true
 }
 
 func selectSemgrepInputs(js map[string][]byte) (map[string][]byte, []string) {

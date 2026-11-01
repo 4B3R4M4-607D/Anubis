@@ -1,11 +1,10 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint kode `9b05d6a`: Semgrep coverage
-error kini dicatat sebagai stage
-`partial`, bukan `failed`; tujuh-app SAST sweep mencatat 16 input (15 dianalisis),
-0 finding Semgrep, dan gap Juice Shop tetap terbuka. Curriculum `20261101T204301`
-mencapai 7/7 seed, 688 request; benchmark 67/67. OAST belum punya callback provider
-atau korelasi scan/request. Resource baseline: `20261101T192111-curriculum`.
+Terakhir diperbarui: 2026-11-01. Source-map inline JS kini dianalisis Semgrep
+setelah map terverifikasi; fixture vulnerable/patched lulus. Curriculum
+`20261101T211106` mencapai 7/7 seed, 688 request; benchmark 67/67. Gap bundle
+Juice Shop dan OAST provider/korelasi tetap terbuka. Source changes belum di-commit.
+Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -336,6 +335,17 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   `main.js` 1,242,633 byte dan melaporkan satu timeout parser; tidak ada Semgrep
   finding. Coverage error sekarang mengubah stage status menjadi `partial` dan tidak
   dapat di-resume. Large bundle SAST masih gap, bukan hasil negatif.
+- [x] Tambahkan SAST dari `sourcesContent` source map hanya setelah map lolos
+  signature + same-directory soft-404 control + repeated response. Ekstraksi hanya
+  inline `.js/.mjs/.cjs/.jsx`, tanpa fetch terhadap path yang tertulis di map;
+  maksimum 100 source/4 MiB per map dan tetap di dalam global JavaScript cap 16 MiB.
+  Source path tidak masuk ke input identity mentah, source code tidak masuk artifact
+  atau tool-audit output, dan fingerprint cache memakai identity hash dengan adapter
+  v2. VulnNodeApp source map vendor dianalisis 11 input tanpa finding. Harness
+  `python3 scripts/train-sourcemap-semgrep.py` menghasilkan satu potential untuk
+  source-map XSS fixture dan nol pada patched `DOMPurify.sanitize` control; source
+  text leak check lulus. Ini menambah cakupan source-map inline, bukan menyelesaikan
+  Juice Shop bundle 1.24 MB.
 - [x] Dalfox v3 menggunakan GET dan parameter dari URL eksplisit, melewati discovery
   agar tidak mencoba POST ke form hasil crawl. bWAPP low menghasilkan 4 Dalfox
   potential dengan 30 request tool dan 0 POST denial; run tetap partial karena

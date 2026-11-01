@@ -18,8 +18,9 @@ import (
 const SchemaVersion = 1
 
 type Input struct {
-	URL  string
-	Body []byte
+	URL      string
+	Identity string
+	Body     []byte
 }
 
 type FingerprintInput struct {
@@ -56,8 +57,9 @@ type Descriptor struct {
 }
 
 type InputHash struct {
-	URLSHA256 string `json:"url_sha256"`
-	SHA256    string `json:"sha256"`
+	URLSHA256      string `json:"url_sha256"`
+	IdentitySHA256 string `json:"identity_sha256,omitempty"`
+	SHA256         string `json:"sha256"`
 }
 
 // Fingerprint canonicalizes set-valued fields and hashes exact, queryless GET
@@ -79,28 +81,42 @@ func Fingerprint(in FingerprintInput) (string, int, error) {
 		if err != nil || !u.IsAbs() || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 			return "", 0, fmt.Errorf("stage input URL is not an anonymous queryless HTTP(S) GET")
 		}
+		if len(item.Identity) > 256 || strings.ContainsAny(item.Identity, "\x00\r\n") {
+			return "", 0, fmt.Errorf("stage input identity is invalid")
+		}
 		u.Scheme = strings.ToLower(u.Scheme)
 		u.Host = strings.ToLower(u.Host)
 		if u.Path == "" {
 			u.Path = "/"
 		}
 		canonicalURL := u.String()
+		canonicalIdentity := canonicalURL + "\x00" + item.Identity
 		h := sha256.Sum256(item.Body)
 		bodyHash := hex.EncodeToString(h[:])
-		if previous, ok := seen[canonicalURL]; ok {
+		if previous, ok := seen[canonicalIdentity]; ok {
 			if previous != bodyHash {
-				return "", 0, fmt.Errorf("stage input URL has conflicting response bodies")
+				return "", 0, fmt.Errorf("stage input identity has conflicting response bodies")
 			}
 			continue
 		}
-		seen[canonicalURL] = bodyHash
+		seen[canonicalIdentity] = bodyHash
 		urlHash := sha256.Sum256([]byte(canonicalURL))
-		inputs = append(inputs, InputHash{URLSHA256: hex.EncodeToString(urlHash[:]), SHA256: bodyHash})
+		inputHash := InputHash{URLSHA256: hex.EncodeToString(urlHash[:]), SHA256: bodyHash}
+		if item.Identity != "" {
+			identityHash := sha256.Sum256([]byte(item.Identity))
+			inputHash.IdentitySHA256 = hex.EncodeToString(identityHash[:])
+		}
+		inputs = append(inputs, inputHash)
 	}
 	if len(inputs) == 0 {
 		return "", 0, fmt.Errorf("stage fingerprint has no eligible inputs")
 	}
-	sort.Slice(inputs, func(i, j int) bool { return inputs[i].URLSHA256 < inputs[j].URLSHA256 })
+	sort.Slice(inputs, func(i, j int) bool {
+		if inputs[i].URLSHA256 != inputs[j].URLSHA256 {
+			return inputs[i].URLSHA256 < inputs[j].URLSHA256
+		}
+		return inputs[i].IdentitySHA256 < inputs[j].IdentitySHA256
+	})
 	d := Descriptor{
 		SchemaVersion: SchemaVersion,
 		Stage:         in.Stage,

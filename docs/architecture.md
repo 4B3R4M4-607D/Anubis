@@ -10,9 +10,22 @@ CLI -> scope/config -> tool snapshot -> discovery -> Engine.Run
                                           |
                               Katana / Nuclei / Dalfox / sqlmap
 
-Collected JavaScript -> Semgrep -> normalized candidates
+Pinned SecLists corpus -> bounded selector -> scoped requests -> deterministic verifier
+Collected JavaScript -> Semgrep ---------------------------> normalized candidates
 All results -> credential redaction -> SQLite + Markdown/JSON -> localhost reader
 ```
+
+SecLists is a versioned input source, not a scanner or verdict engine. The
+maintained manifest pins each supported upstream file by commit, path, digest and
+license notice. Operators install verified copies in their user data home without
+sudo; a scan selects only an explicitly supported list/check pair. The selector
+applies a hard candidate cap and the regular scope, rate, concurrency and request
+budgets before any candidate reaches the guarded fetcher. Candidate observations
+go to a class-appropriate deterministic verifier where available. Results retain
+list provenance and coverage counts, while a payload match alone cannot become a
+finding. Credential guessing, password spraying and unbounded corpus replay remain
+out of scope. See [Wordlist and payload provenance](#wordlist-and-payload-provenance)
+for the review and update rules.
 
 | Package | Responsibility |
 | --- | --- |
@@ -333,17 +346,26 @@ limit hits produce coverage issues. Arbitrary strings and query-bearing links ar
 not followed, avoiding speculative route construction and tokenized URLs. JSON
 link extraction is navigation evidence only, not an API vulnerability verdict.
 
-Semgrep runs bundled local JavaScript data-flow rules on collected assets, without
-fetching rules or using AI. Each rule/file has a ten-second timeout and the complete
-process has a three-minute deadline. Tool-reported timeouts, parse errors and
-skipped large files remain explicit coverage gaps; a static source-to-sink match
-is only a potential candidate until runtime behavior is reproduced.
+Semgrep runs bundled local JavaScript data-flow rules on collected assets and inline
+JavaScript recovered from verified source maps, without fetching rules or using AI.
+Source-map input is accepted only after the map passes its positive signature,
+same-directory soft-404 control, and repeated-response check. Anubis reads only
+`sourcesContent` for `.js`, `.mjs`, `.cjs`, and `.jsx` entries; it never fetches
+source paths named inside a map. Extraction is capped at 100 entries and 4 MiB per
+map, and shares the 16 MiB scan JavaScript budget. Source code is temporary input to
+Semgrep and is not copied into evidence or tool audit output. Each rule/file has a
+ten-second timeout and the complete process has a three-minute deadline.
+Tool-reported timeouts, parse errors and skipped large files remain explicit
+coverage gaps; a static source-to-sink match is only a potential candidate until
+runtime behavior is reproduced.
 
 Built-in Git HEAD/config/reflog, `.DS_Store`, `.htpasswd`, private-key, dotenv
 configuration and source-map checks use a positive signature, a soft-404 control
 path in the same directory, and a repeated identical response. Dotenv retrieval is
 an info observation: format and filename do not prove that values are live secrets.
-Source-map retrieval is also an observation until source sensitivity is reviewed.
+Source-map retrieval is also an observation until source sensitivity is reviewed;
+when a map contains bounded inline JavaScript, those sources are additionally
+eligible for static analysis but map access alone does not increase severity.
 Probe paths are derived from the directory that served the first HTML page of each
 origin (plus the origin root when the operator's path scope allows it), so
 path-scoped applications are still probed but never outside scope. Disclosed bodies

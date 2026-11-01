@@ -1,5 +1,18 @@
 # Lab coverage matrix (2026-11-01)
 
+## Inline source-map SAST
+
+The VulnNodeApp JavaScript scope includes a verified vendor source map. Anubis
+extracted ten inline JS entries plus the fetched JS asset (11 Semgrep inputs),
+completed the stage, and emitted no findings. This is a negative control for
+vendor-library sources, not evidence that other source maps are clean.
+
+The harness `python3 scripts/train-sourcemap-semgrep.py` served vulnerable and
+patched maps on loopback. Semgrep analyzed four inputs across the two maps, returned
+one potential for the `location.hash -> innerHTML` source and none for the
+`DOMPurify.sanitize` control. The artifact check confirmed fixture source text was
+not persisted. Raw run summary is ignored under `anubis-data/training/`.
+
 ## Managed Semgrep across seven labs
 
 Private summary: `anubis-data/training/20261101T204813-semgrep-seven/summary.json`.

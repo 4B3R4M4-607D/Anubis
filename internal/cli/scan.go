@@ -893,13 +893,24 @@ func semgrepStageFingerprint(manager toolchain.Manager, engine *scan.Engine, js 
 	policy := engine.Policy()
 	inputs := make([]stagecache.Input, 0, len(js))
 	for raw, body := range js {
-		inputs = append(inputs, stagecache.Input{URL: raw, Body: body})
+		inputURL := raw
+		identity := ""
+		if sourceIdentity, ok := adapters.SemgrepSourceMapInputIdentity(raw); ok {
+			parsed, parseErr := url.Parse(raw)
+			if parseErr != nil {
+				return "", 0, fmt.Errorf("invalid source-map input identity")
+			}
+			parsed.Fragment = ""
+			inputURL = parsed.String()
+			identity = sourceIdentity
+		}
+		inputs = append(inputs, stagecache.Input{URL: inputURL, Identity: identity, Body: body})
 	}
 	fingerprint, count, err := stagecache.Fingerprint(stagecache.FingerprintInput{
 		Stage: "semgrep", Adapter: adapters.SemgrepAdapterVersion(), Tool: "semgrep",
 		ToolVersion: lock.Version, ToolSHA256: lock.SHA256, RulesSHA256: adapters.SemgrepRulesSHA256(),
 		Include: policy.Include, Exclude: policy.Exclude, AllowPrivate: allowPrivate,
-		Methods: []string{"GET"}, Options: []string{"max-target-bytes=1000000", "timeout=3m", "json-output"}, Inputs: inputs,
+		Methods: []string{"GET"}, Options: []string{"max-target-bytes=1000000", "timeout=3m", "json-output", "verified-inline-js-sourcemaps=100-files,4MiB"}, Inputs: inputs,
 	})
 	return fingerprint, count, err
 }

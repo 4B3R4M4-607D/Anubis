@@ -1,5 +1,23 @@
 # Current progress
 
+## 2026-11-01 — bounded source-map JavaScript analysis
+
+Verified source maps that contain inline `sourcesContent` now feed bounded JS
+entries to Semgrep after signature, same-directory soft-404 control and repeated
+response checks. Anubis never fetches paths named by a map. Extraction is capped at
+100 sources and 4 MiB per map, within the 16 MiB scan JS budget; source paths and
+code are omitted from result/tool-audit artifacts. Stage fingerprints include an
+opaque source identity and the adapter version was bumped to v2.
+
+VulnNodeApp's verified vendor map produced 11 Semgrep inputs and zero findings.
+`python3 scripts/train-sourcemap-semgrep.py` served a local vulnerable/patched pair:
+the `location.hash -> innerHTML` source-map case produced one `potential`, the
+`DOMPurify.sanitize` control produced none, and source-text artifact checks passed.
+Seven-lab curriculum `20261101T211106-curriculum` reached all seeds in 688 requests;
+all scans remain partial. Benchmark 67/67; `make check` (vet + race suite) and build
+passed. Juice Shop's 1.24 MB `main.js` still has no source map and remains an open
+Semgrep coverage gap. No external target or OAST provider was contacted.
+
 ## 2026-11-01 — Semgrep partial-coverage state and seven-app study
 
 Ran managed Semgrep against the seven local apps with fixture sessions where

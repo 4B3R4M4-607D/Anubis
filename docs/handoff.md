@@ -1,5 +1,16 @@
 # Developer handoff
 
+Latest uncommitted scanner work adds bounded Semgrep analysis of inline JavaScript
+from verified source maps. VulnNodeApp vendor-map negative and a vulnerable/patched
+loopback XSS source-map pair passed; the fixture produced one `potential` and no
+patched finding, with source-text leak checks passing. Seven-app curriculum
+`20261101T211106-curriculum` reached all 7 seeds (688 requests, all partial),
+benchmark 67/67, `make check`, and build passed. See [progress](progress.md),
+[checkpoints](checkpoints.md), [lab matrix](lab-coverage-matrix.md), and the
+source-map entry in [developer TODO](developer-todo.md). These changes are not yet
+committed. Juice Shop's 1.24 MB bundle is still a Semgrep coverage gap; no external
+target or OAST provider was contacted.
+
 Latest code commit `9b05d6a` classifies Semgrep coverage errors as stage `partial` rather than
 `failed`; partial outputs remain non-reusable. Verified on Juice Shop
 (`be98f7ffbed9ade2c8c8b91d`): 8/9 inputs analyzed, one >1 MB bundle skipped, one

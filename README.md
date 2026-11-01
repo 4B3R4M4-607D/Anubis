@@ -162,8 +162,10 @@ external redirects, and error-based SQL injection. A dotenv-formatted `.env`,
 `.env.local` or `.env.production` that is repeatedly retrieved is an observation
 until an operator confirms that it contains sensitive, live values. Disclosed
 bodies are never quoted into evidence because a leaked file may itself contain
-credentials; source maps report only a source count and the driver message of a SQL
-error is never reproduced.
+credentials; source-map observations report only a source count. When a verified
+map contains inline JavaScript, bounded `sourcesContent` entries are analyzed
+locally by Semgrep; source code is omitted from reports and tool-audit output. SQL
+driver messages are never reproduced.
 
 Error-based SQL injection is verified only when a single-quote suffix produces a
 concrete driver signature (MySQL/MariaDB, PostgreSQL, MSSQL, Oracle, SQLite,

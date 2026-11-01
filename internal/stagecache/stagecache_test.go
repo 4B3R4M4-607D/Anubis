@@ -96,6 +96,25 @@ func TestFingerprintTracksPolicyAndToolProvenance(t *testing.T) {
 	}
 }
 
+func TestFingerprintTracksMultipleEmbeddedInputsFromOneSourceMap(t *testing.T) {
+	in := fixtureInput()
+	in.Inputs = []Input{
+		{URL: "https://example.test/app.js.map", Identity: "anubis-source-0-aaaaaaaa", Body: []byte("source one")},
+		{URL: "https://example.test/app.js.map", Identity: "anubis-source-1-bbbbbbbb", Body: []byte("source two")},
+	}
+	base, count, err := Fingerprint(in)
+	if err != nil || count != 2 {
+		t.Fatalf("multiple embedded inputs rejected/collapsed: count=%d err=%v", count, err)
+	}
+	changed := in
+	changed.Inputs = append([]Input(nil), in.Inputs...)
+	changed.Inputs[0].Identity = "anubis-source-2-cccccccc"
+	got, _, err := Fingerprint(changed)
+	if err != nil || got == base {
+		t.Fatalf("source identity did not affect fingerprint: got=%q base=%q err=%v", got, base, err)
+	}
+}
+
 func TestValidateReuseChecksOutputDigest(t *testing.T) {
 	findings := []model.Finding{{ID: "f1", Tool: "semgrep/rule", URL: "https://example.test/app.js"}}
 	digest, err := OutputDigest(findings)

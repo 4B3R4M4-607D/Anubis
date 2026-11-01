@@ -1,5 +1,24 @@
 # Development checkpoints
 
+## 2026-11-01 — bounded source-map JavaScript analysis
+
+Semgrep now analyzes inline JavaScript from a source map only after map signature,
+same-directory soft-404 control and repeated response pass. It reads
+`sourcesContent` only, does not fetch listed source paths, and enforces 100 source
+entries / 4 MiB per map within the global 16 MiB JS budget. Input identity is opaque
+and included in stage-cache fingerprints; the adapter version is v2. Semgrep audit
+stores only a version/result/error count summary so snippets cannot leak through
+tool logs.
+
+Local VulnNodeApp vendor map: 11 inputs, zero findings. The reproducible fixture
+`python3 scripts/train-sourcemap-semgrep.py` produced one potential for vulnerable
+`location.hash -> innerHTML` source and zero for the `DOMPurify.sanitize` control;
+artifact source-text leak check passed. Seven-app curriculum
+`20261101T211106-curriculum`: 7/7 seeds, 688 requests, all partial. Benchmark 67/67;
+`make check` and build passed. Juice Shop's large bundle remains unhandled because
+it has no source map and Semgrep cannot fully parse it. No external target/provider
+was contacted.
+
 ## 2026-11-01 — report Semgrep coverage gaps as partial stages
 
 The seven-app SAST sweep found that Semgrep can return usable results alongside an

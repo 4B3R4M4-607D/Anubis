@@ -191,6 +191,93 @@ func TestDisclosureMalformedControls(t *testing.T) {
 	}
 }
 
+func TestSourceMapExtractsOnlyBoundedInlineJavaScript(t *testing.T) {
+	doc := map[string]any{
+		"version":        3,
+		"mappings":       "AAAA",
+		"sources":        []string{"webpack://private/src/app.js", "vendor.css", "missing.js", "typed.ts"},
+		"sourcesContent": []any{"location.hash; element.innerHTML = value", "body{}", nil, "const typed: string = 'x'"},
+	}
+	body, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources, limited := sourceMapJavaScriptSources(body)
+	if limited || len(sources) != 1 || sources[0].Index != 0 || sources[0].Content != "location.hash; element.innerHTML = value" {
+		t.Fatalf("unexpected embedded JS extraction: sources=%+v limited=%t", sources, limited)
+	}
+	key := sourceMapInputURL("http://lab.example/assets/app.js.map", sources[0].Index, sources[0].Path)
+	if strings.Contains(key, "private") || !strings.Contains(key, "#anubis-source-0-") {
+		t.Fatalf("source path leaked or source identity missing: %q", key)
+	}
+
+	large := map[string]any{"version": 3, "mappings": "AAAA", "sources": []string{}, "sourcesContent": []any{}}
+	for i := 0; i < sourceMapEmbeddedSourceLimit+1; i++ {
+		large["sources"] = append(large["sources"].([]string), fmt.Sprintf("src/%d.js", i))
+		large["sourcesContent"] = append(large["sourcesContent"].([]any), "x()")
+	}
+	largeBody, err := json.Marshal(large)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounded, limited := sourceMapJavaScriptSources(largeBody)
+	if !limited || len(bounded) != sourceMapEmbeddedSourceLimit {
+		t.Fatalf("source-count cap was not enforced: sources=%d limited=%t", len(bounded), limited)
+	}
+}
+
+func TestSourceMapSemgrepInputsRequireVerifiedMapAndNeverFetchMapPaths(t *testing.T) {
+	doc := map[string]any{
+		"version": 3, "mappings": "AAAA",
+		"sources":        []string{"webpack://app/src/main.js"},
+		"sourcesContent": []any{"location.hash; element.innerHTML = value"},
+	}
+	body, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requests := map[string]int{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests[r.URL.Path]++
+		if r.URL.Path == "/assets/app.js.map" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(body)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+	e, err := New(Options{Include: []string{server.URL}, AllowPrivate: true, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 1, MaxRequests: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jsURL := server.URL + "/assets/app.js"
+	e.JavaScript[jsURL] = []byte("console.log('bundle')")
+	e.jsBytes = len(e.JavaScript[jsURL])
+	e.sourceMaps(context.Background())
+	if requests["/assets/app.js.map"] != 2 {
+		t.Fatalf("verified map was not fetched twice: %v", requests)
+	}
+	if len(requests) != 2 {
+		t.Fatalf("expected one map, one control path, then repeat; got %v", requests)
+	}
+	if len(e.JavaScript) != 2 {
+		t.Fatalf("verified sourcesContent was not added to SAST inputs: %v", e.JavaScript)
+	}
+	for key, content := range e.JavaScript {
+		if strings.Contains(key, "#anubis-source-0-") {
+			if strings.Contains(key, "webpack") || strings.Contains(key, "src/main.js") {
+				t.Fatalf("source path leaked into SAST identity: %q", key)
+			}
+			if string(content) != "location.hash; element.innerHTML = value" {
+				t.Fatalf("wrong extracted JS content for %q", key)
+			}
+			return
+		}
+	}
+	t.Fatal("embedded source identity was not added")
+}
+
 func TestJSONScalarProbeAndResponseReflection(t *testing.T) {
 	body, ok := replaceJSONField(`{"query":"safe","limit":10,"nested":{"x":1},"items":[1]}`, "query", `anubis<b>probe</b>`)
 	if !ok || !jsonContainsString([]byte(`{"data":{"echo":"anubis<b>probe</b>"}}`), `anubis<b>probe</b>`) {
