@@ -6,6 +6,32 @@ func (e *Engine) SetToolPlan(names []string) {
 	e.http.mu.Lock()
 	defer e.http.mu.Unlock()
 	e.http.toolPlan = append([]string(nil), names...)
+	e.http.toolParallel = false
+	if len(names) == 0 {
+		e.result.ToolRequestLimit = 0
+	}
+}
+
+// SetConcurrentToolPlan divides remaining external-tool requests evenly up
+// front. Unused shares stay unused so a noisy parallel tool cannot starve its peers.
+func (e *Engine) SetConcurrentToolPlan(names []string) {
+	e.http.mu.Lock()
+	defer e.http.mu.Unlock()
+	e.http.toolPlan = append([]string(nil), names...)
+	e.http.toolParallel = true
+	e.http.toolLimits = map[string]int{}
+	remaining := max(0, e.http.toolMaxRequests-e.http.stages[stageTool])
+	for i, name := range names {
+		share := remaining / max(1, len(names)-i)
+		e.http.toolLimits[name] = share
+		remaining -= share
+	}
+	if e.result.ToolRequestLimits == nil {
+		e.result.ToolRequestLimits = map[string]int{}
+	}
+	for name, share := range e.http.toolLimits {
+		e.result.ToolRequestLimits[name] = share
+	}
 	if len(names) == 0 {
 		e.result.ToolRequestLimit = 0
 	}

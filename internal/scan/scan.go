@@ -334,11 +334,22 @@ func (e *Engine) addContext(contextID, status, severity, title, raw, param, evid
 }
 
 func (e *Engine) Run(ctx context.Context) model.Result {
+	automaticContent := []RequestSpec{}
+	requestSpecs := e.options.Requests
+	e.options.Requests = make([]RequestSpec, 0, len(requestSpecs))
+	for _, spec := range requestSpecs {
+		if spec.ContentDiscovery != nil && spec.ContentDiscovery.Automatic {
+			automaticContent = append(automaticContent, spec)
+		} else {
+			e.options.Requests = append(e.options.Requests, spec)
+		}
+	}
 	if e.options.ResumeIncomplete {
 		e.issue("coverage", "", "parent frontier was capped or contained redacted URLs; continuation is not full recovery")
 	}
 	e.runWorkflows(ctx)
 	e.runRequests(ctx)
+	e.options.Requests = requestSpecs
 	e.result.CrawlCursor = e.options.ResumeCursor
 	queue := []page{}
 	seen := map[string]bool{}
@@ -410,6 +421,17 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 		push(seed, "external-discovery", 0)
 	}
 	e.checkpoint(queue)
+	contentResults := make(chan model.Result, len(automaticContent))
+	scanID := e.result.ID
+	for i, spec := range automaticContent {
+		i, spec := i, spec
+		go func() {
+			child := &Engine{options: e.options, policy: e.policy, http: e.http, secrets: e.secrets,
+				result: model.Result{ID: scanID, Findings: []model.Finding{}, Issues: []model.Issue{}, Endpoints: []model.Endpoint{}, WordlistRuns: []model.WordlistRun{}}}
+			child.discoverContentPaths(ctx, fmt.Sprintf("content-discovery:%d", i+1), spec)
+			contentResults <- child.result
+		}()
+	}
 	tested := 0
 	// crawlBudget stops queueing new pages once only the verifier reserve remains.
 	crawlBudget := false
@@ -609,6 +631,12 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 			e.parameters(ctx, o.p.url, o.r)
 		}
 		e.checkpoint(queue)
+	}
+	for range automaticContent {
+		content := <-contentResults
+		e.result.Endpoints = append(e.result.Endpoints, content.Endpoints...)
+		e.result.WordlistRuns = append(e.result.WordlistRuns, content.WordlistRuns...)
+		e.result.Issues = append(e.result.Issues, content.Issues...)
 	}
 	e.captureFrontier(queue)
 	if len(queue) > 0 {

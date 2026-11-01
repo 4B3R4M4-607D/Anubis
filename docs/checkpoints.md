@@ -1,5 +1,30 @@
 # Development checkpoints
 
+## 2026-11-02 — bounded content discovery and parallel tool execution
+
+Implemented opt-in SecLists hidden-path checks (`--content-discovery`), capped to
+25 candidates across five concrete roots with two soft-404 controls and no recursive
+wordlist replay. It overlaps the built-in crawl on the guarded shared fetcher.
+Optional WPScan now runs concurrently with crawl using its default detection mode,
+single thread, bounded pacing and `vp,dbe,u,vt` enumeration. Post-crawl Nuclei,
+Dalfox and SQLmap have separate gateway listeners and fixed per-tool shares of the
+shared request budget.
+
+Implemented `--sqlmap-auto`: after crawl, select at most one deterministically
+ordered in-scope GET endpoint with a single non-sensitive query value. POST body
+selection stays manual. Local Juice Shop E2E scan `19915cf73ce3086c8c6a84e4`
+selected `/rest/products/search?q=test`; SQLmap reached its assigned 26-request
+cap and was cleanly cancelled; no SQLmap finding. The scan was partial and no
+external target was contacted. `make verify` passed, including vet/race, 69-case
+corpus, release, checkpoint/resume, DOM SAST and OAST fixtures.
+
+Added [deduplication review](deduplication.md), architecture comparison with
+Thorn's tech-aware Nuclei strategy, and developer TODO/handoff updates. Safe fetch
+deduplication remains exact; query-shape grouping is reporting-only. Anubis's broad
+default HTTP Nuclei run is less targeted than Thorn's technology-mapped scan; a
+reviewed mapping planner remains a follow-up. WPScan is missing on this host, so
+its live installation/API-key path was not exercised.
+
 ## 2026-11-02 — offline batch scope preflight
 
 `scope check` now accepts `--check-file` (one candidate URL per line) and

@@ -1,5 +1,40 @@
 # Developer handoff
 
+## Current checkpoint — 2026-11-02 (bounded discovery and parallel orchestration)
+
+Read this update before relying on the older readiness checkpoint below. Added
+opt-in SecLists hidden-path discovery (`--content-discovery`), bounded to 25 GET
+candidates across at most five explicit roots with two soft-404 controls. It shares
+the guarded fetcher and runs alongside the crawler. Optional WPScan also starts
+alongside crawling; after crawl Nuclei, Dalfox, and SQLmap run concurrently on
+independent gateway listeners with fixed request-budget shares.
+
+`--sqlmap-auto` is implemented and locally exercised against Juice Shop. It waits
+for crawl results, then selects at most one in-scope GET query key that is not
+repeated or obviously sensitive. It does not infer POST bodies. Scan
+`19915cf73ce3086c8c6a84e4` selected `q` from the `/rest/products/search` seed;
+SQLmap consumed its assigned 26-request cap and was cancelled normally, producing
+no SQLmap finding. The overall local scan was partial. No external target was
+contacted.
+
+WPScan defaults to its own detection mode plus `vp,dbe,u,vt`, one thread and
+bounded throttle. Custom options remain a documented manual-terminal route. This
+host's `doctor` currently reports WPScan missing, so its installation/API-key path
+was not end-to-end exercised in this checkpoint. The WPScan API key remains opt-in.
+
+Deduplication review is in [deduplication.md](deduplication.md). Exact fetch
+deduplication must preserve query values/order/repeated and empty keys; semantic
+grouping is reporting-only. No longest-query suppression. Thorn has tech-aware
+Nuclei tag selection; Anubis currently scans a broader default HTTP template set
+with safer exclusions/gateway bounds, but is less targeted. See
+[architecture](architecture.md) for details and follow-ups.
+
+Validation: focused packages passed; `make verify` passed including vet/race,
+69/69 labelled cases, release, checkpoint/resume, DOM SAST and OAST. Next priorities
+are the six remaining lab content-discovery measurements, then a reviewed
+technology-to-Nuclei-tag planner with an operator broad-scan override. Do not claim
+complete WSTG/OWASP Top 10 coverage from this work.
+
 ## Current checkpoint — 2026-11-02 (distribution + operating readiness)
 
 Scope correction and pilot gate: local private main InstaDeep snapshot contains

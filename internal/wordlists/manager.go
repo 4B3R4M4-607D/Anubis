@@ -311,8 +311,8 @@ func (m Manager) selectCandidates(id, contains string, limit int, normalize func
 	if err != nil {
 		return
 	}
-	if contains == "" || len(contains) > 128 || strings.ContainsAny(contains, "\r\n\x00") || limit < 1 || limit > 25 {
-		err = fmt.Errorf("candidate filter is required and limit must be 1..25")
+	if (contains == "" && id != "web-content-common") || len(contains) > 128 || strings.ContainsAny(contains, "\r\n\x00") || limit < 1 || limit > 25 {
+		err = fmt.Errorf("candidate filter is required except for bounded web-content-common discovery; limit must be 1..25")
 		return
 	}
 	if err = m.Verify(id); err != nil {

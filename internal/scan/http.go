@@ -70,6 +70,8 @@ type fetcher struct {
 	toolPlan                       []string
 	activeTool                     string
 	toolLimit, phaseRequests       int
+	toolParallel                   bool
+	toolLimits                     map[string]int
 	tools                          map[string]int
 	dynamicSecrets                 []string
 	cookies                        *SessionCookies
@@ -175,7 +177,7 @@ func (f *fetcher) do(ctx context.Context, raw, stage string) (response, error) {
 	return f.request(ctx, RequestSpec{URL: raw, Method: "GET"}, stage)
 }
 
-func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (response, error) {
+func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string, toolName ...string) (response, error) {
 	raw := spec.URL
 	if ok, reason := f.policy.Allows(raw); !ok {
 		return response{}, fmt.Errorf("scope blocked: %s", reason)
@@ -222,9 +224,17 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (
 			if stage != stageVerify {
 				limit -= f.reserved
 			}
-			if stage == stageTool && (f.stages[stageTool] >= f.toolMaxRequests || len(f.toolPlan) > 0 && f.phaseRequests >= f.toolLimit) {
-				f.mu.Unlock()
-				return response{}, errReservedBudget
+			if stage == stageTool {
+				denied := f.stages[stageTool] >= f.toolMaxRequests
+				if f.toolParallel {
+					denied = denied || len(toolName) == 0 || f.tools[toolName[0]] >= f.toolLimits[toolName[0]]
+				} else {
+					denied = denied || len(f.toolPlan) > 0 && f.phaseRequests >= f.toolLimit
+				}
+				if denied {
+					f.mu.Unlock()
+					return response{}, errReservedBudget
+				}
 			}
 			if f.requests >= limit {
 				exhausted := f.requests >= f.maxRequests
@@ -248,7 +258,11 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (
 			f.stages[stage]++
 			if stage == stageTool {
 				f.phaseRequests++
-				f.tools[f.activeTool]++
+				name := f.activeTool
+				if len(toolName) > 0 {
+					name = toolName[0]
+				}
+				f.tools[name]++
 			}
 			if attempt > 0 {
 				f.retries++

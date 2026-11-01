@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -30,9 +31,20 @@ import (
 	"anubis/internal/store"
 	"anubis/internal/toolchain"
 	"anubis/internal/webui"
+	"anubis/internal/wordlists"
 )
 
 var nucleiTemplateIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,127}$`)
+var sqlmapParameterPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,127}$`)
+
+type wpScanCompletion struct {
+	findings  []model.Finding
+	issues    []model.Issue
+	err       error
+	before    int
+	allowance int
+	duration  time.Duration
+}
 
 func scanCommand(ctx context.Context, args []string, paths config.Paths, db *store.Store, out, errOut io.Writer) error {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
@@ -54,6 +66,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	skipNuclei := fs.Bool("skip-nuclei", false, "skip template scanning; reserve budget for targeted verifiers")
 	wpScanEnabled := fs.Bool("wpscan", false, "run managed WPScan against explicit in-scope WordPress candidate origins")
 	wpscanAPIKey := fs.String("wpscan-apikey", "", "WPScan API token; runtime only (or use WPSCAN_API_TOKEN)")
+	autoContentDiscovery := fs.Bool("content-discovery", false, "probe up to 25 paths from the pinned SecLists common list on explicit targets")
 	var nucleiTemplateIDs values
 	fs.Var(&nucleiTemplateIDs, "nuclei-template-id", "limit managed Nuclei to this reviewed template ID; repeat up to 10")
 	skipKatana := fs.Bool("skip-katana", false, "skip external crawl; preserve budget for candidate verifiers")
@@ -61,6 +74,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	fs.Var(&dalfoxTargets, "dalfox-target", "explicit scoped GET URL with query parameters for Dalfox; repeat up to 10")
 	var sqlmapTargets values
 	fs.Var(&sqlmapTargets, "sqlmap-target", "explicit scoped GET URL for detection-only sqlmap; repeat up to 3")
+	sqlmapAuto := fs.Bool("sqlmap-auto", false, "after crawl, select one safe parameter from discovered GET URLs and run bounded sqlmap")
 	sqlmapParam := fs.String("sqlmap-parameter", "", "explicit query parameter for sqlmap")
 	workflowFile := fs.String("workflow-file", "", "private JSON array of ordered workflows with response assertions")
 	resumeID := fs.String("resume-from", "", "continue saved pending GET frontier as a new builtin-only run")
@@ -96,7 +110,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if *resumeSemgrep && *resumeID == "" {
 		return fmt.Errorf("--resume-semgrep requires --resume-from")
 	}
-	if *builtinOnly && (len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0) {
+	if *builtinOnly && (len(sqlmapTargets) > 0 || *sqlmapAuto || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0) {
 		return fmt.Errorf("external verifiers require tools; remove --builtin-only")
 	}
 	if *builtinOnly && *wpScanEnabled {
@@ -121,6 +135,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	if len(sqlmapTargets) > 3 || (len(sqlmapTargets) > 0 && *sqlmapParam == "") {
 		return fmt.Errorf("sqlmap requires a parameter and at most 3 targets")
+	}
+	if *sqlmapAuto && (len(sqlmapTargets) > 0 || *sqlmapParam != "") {
+		return fmt.Errorf("--sqlmap-auto cannot be combined with --sqlmap-target or --sqlmap-parameter")
 	}
 	if len(dalfoxTargets) > 10 || len(dalfoxTargets) > 0 && *skipDalfox {
 		return fmt.Errorf("Dalfox requires at most 10 explicit targets and cannot be combined with --skip-dalfox")
@@ -147,7 +164,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	includes = append(includes, fs.Args()...)
 	if *resumeID != "" {
-		if len(includes) > 0 || len(excludes) > 0 || *input != "" || *oos != "" || *requestFile != "" || *workflowFile != "" || len(postForms) > 0 || len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0 || *wpScanEnabled || *wpscanAPIKey != "" {
+		if len(includes) > 0 || len(excludes) > 0 || *input != "" || *oos != "" || *requestFile != "" || *workflowFile != "" || len(postForms) > 0 || len(sqlmapTargets) > 0 || *sqlmapAuto || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0 || *wpScanEnabled || *wpscanAPIKey != "" || *autoContentDiscovery {
 			return fmt.Errorf("resume restores original scope and cannot replay explicit requests, workflows or external verifiers")
 		}
 		var err error
@@ -209,6 +226,26 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		}
 		if len(specs) > 50 {
 			return fmt.Errorf("request file exceeds 50 requests")
+		}
+	}
+	if *autoContentDiscovery {
+		contentTargets := selectContentDiscoveryTargets(includes, 5)
+		if len(contentTargets) == 0 {
+			return fmt.Errorf("--content-discovery requires a concrete explicit HTTP(S) target; wildcard-only scope is not eligible")
+		}
+		remaining := 25
+		for i, target := range contentTargets {
+			limit := remaining / (len(contentTargets) - i)
+			if limit == 0 {
+				break
+			}
+			specs = append(specs, scan.RequestSpec{URL: target, Method: "GET", ContentDiscovery: &scan.ContentDiscoverySpec{Wordlist: "web-content-common", MaxCandidates: limit, Automatic: true}})
+			remaining -= limit
+		}
+		if !*noUpdate {
+			if err := (wordlists.Manager{Dir: paths.Wordlists}).Install(ctx, "web-content-common"); err != nil {
+				return fmt.Errorf("install SecLists web-content-common: %w", err)
+			}
 		}
 	}
 	var cookies *scan.SessionCookies
@@ -346,7 +383,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	issues := []model.Issue{}
 	versions := map[string]string{}
 	m := toolchain.Manager{Dir: paths.Tools}
-	requiredTools := requiredScanTools(*builtinOnly, *resumeSemgrep, *skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0, *wpScanEnabled, hasWildcardScope(e.Policy().Include))
+	runSQLMap := len(sqlmapTargets) > 0 || *sqlmapAuto
+	requiredTools := requiredScanTools(*builtinOnly, *resumeSemgrep, *skipKatana, *skipNuclei, *skipDalfox, runSQLMap, *wpScanEnabled, hasWildcardScope(e.Policy().Include))
 	registry := map[string]toolchain.Tool{}
 	for _, tool := range toolchain.Registry {
 		registry[tool.Name] = tool
@@ -404,7 +442,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	initialToolPlan := []string{}
 	if !*builtinOnly {
-		initialToolPlan = verifierToolPlan(*skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0, *wpScanEnabled)
+		initialToolPlan = verifierToolPlan(*skipKatana, *skipNuclei, *skipDalfox, runSQLMap, *wpScanEnabled)
 	}
 	e.SetToolPlan(initialToolPlan)
 	toolRuns := []model.ToolRun{}
@@ -467,10 +505,82 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			}
 		}
 	}
+	wpScanTargets := []string{}
+	if *wpScanEnabled {
+		wpScanTargets = selectWPScanTargets(includes, nil, e.Policy())
+		if len(wpScanTargets) == 0 {
+			issues = append(issues, model.Issue{Stage: "wpscan", Reason: "no exact in-scope host target available; WPScan skips wildcard-only scope"})
+		}
+	}
+	parallelPlan := []string{}
+	if !*builtinOnly {
+		if !*skipNuclei {
+			parallelPlan = append(parallelPlan, "nuclei")
+		}
+		if !*skipDalfox {
+			parallelPlan = append(parallelPlan, "dalfox")
+		}
+		if len(wpScanTargets) > 0 {
+			parallelPlan = append(parallelPlan, "wpscan")
+		}
+		if runSQLMap {
+			parallelPlan = append(parallelPlan, "sqlmap")
+		}
+	}
+	e.SetConcurrentToolPlan(parallelPlan)
+	var wpScanDone chan wpScanCompletion
+	if gateway != nil && len(wpScanTargets) > 0 && ctx.Err() == nil {
+		wpGateway, startErr := e.StartToolGateway(ctx, paths.Artifacts, "wpscan")
+		wpScanDone = make(chan wpScanCompletion, 1)
+		if startErr != nil {
+			wpScanDone <- wpScanCompletion{err: startErr, allowance: e.ToolRequestLimits()["wpscan"]}
+		} else {
+			wpNetwork := network
+			wpNetwork.Proxy, wpNetwork.CAFile = wpGateway.URL, wpGateway.CAFile
+			before := e.ToolStats()["wpscan"]
+			allowance := e.ToolRequestLimits()["wpscan"]
+			go func() {
+				started := time.Now()
+				defer wpGateway.Close()
+				toolCtx, finishTool := wpGateway.ToolContext(ctx)
+				defer finishTool()
+				findings := []model.Finding{}
+				var runErr error
+				for _, target := range wpScanTargets {
+					current, _, _, scanErr := wpNetwork.WPScan(toolCtx, target, *wpscanAPIKey)
+					findings = append(findings, current...)
+					if scanErr != nil {
+						runErr = scanErr
+						break
+					}
+				}
+				toolIssues := wpGateway.Issues()
+				wpScanDone <- wpScanCompletion{findings: findings, issues: toolIssues, err: runErr, before: before, allowance: allowance, duration: time.Since(started)}
+			}()
+		}
+	}
 	result := e.Run(ctx)
-	var sqlmapStarted time.Time
-	sqlmapBefore, sqlmapFindings := 0, 0
-	sqlmapStatus := "completed"
+	if *sqlmapAuto && ctx.Err() == nil {
+		if target, parameter, ok := selectSQLMapTarget(result.Endpoints, e.Policy()); ok {
+			sqlmapTargets = append(sqlmapTargets, target)
+			*sqlmapParam = parameter
+			fmt.Fprintf(out, "[sqlmap] selected one in-scope GET candidate: %s (parameter %s)\n", e.Scrub(redact.URL(target)), parameter)
+		} else {
+			fmt.Fprintln(out, "[sqlmap] skipped: crawl found no eligible in-scope GET query parameter")
+			issues = append(issues, model.Issue{Stage: "sqlmap", Reason: "automatic selection found no eligible in-scope GET query parameter"})
+		}
+	}
+	if wpScanDone != nil {
+		wp := <-wpScanDone
+		toolRuns = append(toolRuns, makeToolRun("wpscan", runStatus(wp.err, ctx, wp.issues...), versions, "", e.ToolStats()["wpscan"]-wp.before, wp.allowance, len(wp.findings), wp.duration))
+		result.Findings = append(result.Findings, wp.findings...)
+		issues = append(issues, wp.issues...)
+		if wp.err != nil {
+			message := e.Scrub(toolFailureMessage("wpscan", wp.err, wp.issues, e.ToolStats()["wpscan"], result.ToolRequestLimit, *toolMaxRequests))
+			fmt.Fprintln(errOut, message)
+			issues = append(issues, model.Issue{Stage: "wpscan", Reason: message})
+		}
+	}
 	if gateway != nil && ctx.Err() == nil {
 		targets := []string{}
 		seenTargets := map[string]bool{}
@@ -492,12 +602,6 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				seenDalfox[dalfoxKey(selected)] = true
 			}
 			for _, target := range e.DalfoxCandidates() {
-				if target.TokenSourceURL != "" {
-					if bindErr := gateway.RegisterTokenBinding(target.URL, target.TokenSourceURL, target.TokenField, target.Parameter); bindErr != nil {
-						issues = append(issues, model.Issue{Stage: "dalfox", URL: e.Scrub(redact.URL(target.URL)), Reason: e.Scrub(bindErr.Error())})
-						continue
-					}
-				}
 				selected := adapters.DalfoxTarget{URL: target.URL, Parameters: []string{target.Parameter}}
 				if !seenDalfox[dalfoxKey(selected)] {
 					dalfoxCandidates = append(dalfoxCandidates, selected)
@@ -516,41 +620,64 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			dalfoxCandidates = dalfoxCandidates[:10]
 			issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 10"})
 		}
-		wpScanTargets := []string{}
-		if *wpScanEnabled {
-			wpScanTargets = selectWPScanTargets(includes, result.Endpoints, e.Policy())
-			if len(wpScanTargets) == 0 {
-				issues = append(issues, model.Issue{Stage: "wpscan", Reason: "no exact in-scope host target available; WPScan skips wildcard-only scope"})
-			}
+		toolPlan := postCrawlToolPlan(len(targets), len(dalfoxCandidates), len(sqlmapTargets) > 0, *skipNuclei)
+		type concurrentToolResult struct {
+			name, status, templateHash string
+			findings                   []model.Finding
+			issues                     []model.Issue
+			err                        error
+			before, allowance          int
+			duration                   time.Duration
 		}
-		toolPlan := postCrawlToolPlan(len(targets), len(dalfoxCandidates), len(sqlmapTargets) > 0, *skipNuclei, len(wpScanTargets) > 0)
-		e.SetToolPlan(toolPlan)
+		results := make(chan concurrentToolResult, len(toolPlan))
+		dalfoxBindings := map[string]scan.DalfoxCandidate{}
+		for _, candidate := range e.DalfoxCandidates() {
+			dalfoxBindings[candidate.URL] = candidate
+		}
 		for _, tool := range toolPlan {
-			if tool == "nuclei" || tool == "dalfox" || tool == "wpscan" {
-				var findings []model.Finding
-				var runErr error
+			tool := tool
+			go func() {
 				started := time.Now()
 				before := e.ToolStats()[tool]
-				toolCtx, finishTool := gateway.ToolContext(ctx)
-				switch tool {
-				case "nuclei":
-					e.SetToolPhase("nuclei")
-					findings, runErr = network.Nuclei(toolCtx, targets, nucleiTemplateIDs)
-				case "dalfox":
-					e.SetToolPhase("dalfox")
-					findings, runErr = network.DalfoxSelected(toolCtx, dalfoxCandidates)
-				case "wpscan":
-					e.SetToolPhase("wpscan")
-					for _, target := range wpScanTargets {
-						var current []model.Finding
-						current, _, _, runErr = network.WPScan(toolCtx, target, *wpscanAPIKey)
-						findings = append(findings, current...)
-						if runErr != nil {
+				childGateway, gatewayErr := e.StartToolGateway(ctx, paths.Artifacts, tool)
+				if gatewayErr != nil {
+					results <- concurrentToolResult{name: tool, err: gatewayErr, before: before, allowance: e.ToolRequestLimits()[tool], duration: time.Since(started)}
+					return
+				}
+				defer childGateway.Close()
+				toolNetwork := network
+				toolNetwork.Proxy, toolNetwork.CAFile = childGateway.URL, childGateway.CAFile
+				var runErr error
+				var findings []model.Finding
+				for _, candidate := range dalfoxCandidates {
+					binding, exists := dalfoxBindings[candidate.URL]
+					if exists && binding.TokenSourceURL != "" {
+						if bindErr := childGateway.RegisterTokenBinding(candidate.URL, binding.TokenSourceURL, binding.TokenField, binding.Parameter); bindErr != nil {
+							runErr = bindErr
 							break
 						}
 					}
 				}
-				finishTool()
+				if runErr == nil {
+					toolCtx, finishTool := childGateway.ToolContext(ctx)
+					switch tool {
+					case "nuclei":
+						findings, runErr = toolNetwork.Nuclei(toolCtx, targets, nucleiTemplateIDs)
+					case "dalfox":
+						findings, runErr = toolNetwork.DalfoxSelected(toolCtx, dalfoxCandidates)
+					case "sqlmap":
+						for _, target := range sqlmapTargets {
+							var current []model.Finding
+							current, runErr = toolNetwork.SQLMap(toolCtx, target, *sqlmapParam)
+							findings = append(findings, current...)
+							if runErr != nil {
+								break
+							}
+						}
+					}
+					finishTool()
+				}
+				issuesForTool := childGateway.Issues()
 				templateHash := ""
 				if tool == "nuclei" {
 					templateHash = templateLock.SHA256
@@ -558,35 +685,24 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 						templateHash = adapters.NucleiFallbackTemplateSHA256()
 					}
 				}
-				toolRuns = append(toolRuns, makeToolRun(tool, runStatus(runErr, ctx, gateway.Issues()...), versions, templateHash, e.ToolStats()[tool]-before, e.ToolRequestLimits()[tool], len(findings), time.Since(started)))
-				result.Findings = append(result.Findings, findings...)
-				if runErr != nil {
-					message := e.Scrub(toolFailureMessage(tool, runErr, gateway.Issues(), e.ToolStats()[tool], result.ToolRequestLimit, *toolMaxRequests))
-					fmt.Fprintln(errOut, message)
-					issues = append(issues, model.Issue{Stage: tool, Reason: message})
-				}
-			}
+				results <- concurrentToolResult{name: tool, findings: findings, err: runErr, issues: issuesForTool, before: before, allowance: e.ToolRequestLimits()[tool], templateHash: templateHash, status: runStatus(runErr, ctx, issuesForTool...), duration: time.Since(started)}
+			}()
 		}
-		if len(sqlmapTargets) > 0 {
-			e.SetToolPhase("sqlmap")
-			sqlmapStarted = time.Now()
-			sqlmapBefore = e.ToolStats()["sqlmap"]
+		completed := map[string]concurrentToolResult{}
+		for range toolPlan {
+			r := <-results
+			completed[r.name] = r
 		}
-		for _, target := range sqlmapTargets {
-			toolCtx, finishTool := gateway.ToolContext(ctx)
-			findings, err := network.SQLMap(toolCtx, target, *sqlmapParam)
-			finishTool()
-			result.Findings = append(result.Findings, findings...)
-			sqlmapFindings += len(findings)
-			if err != nil {
-				sqlmapStatus = runStatus(err, ctx, gateway.Issues()...)
-				message := e.Scrub(toolFailureMessage("sqlmap", err, gateway.Issues(), e.ToolStats()["sqlmap"], result.ToolRequestLimit, *toolMaxRequests))
+		for _, tool := range toolPlan {
+			r := completed[tool]
+			toolRuns = append(toolRuns, makeToolRun(tool, r.status, versions, r.templateHash, e.ToolStats()[tool]-r.before, r.allowance, len(r.findings), r.duration))
+			result.Findings = append(result.Findings, r.findings...)
+			issues = append(issues, r.issues...)
+			if r.err != nil {
+				message := e.Scrub(toolFailureMessage(tool, r.err, r.issues, e.ToolStats()[tool], result.ToolRequestLimit, *toolMaxRequests))
 				fmt.Fprintln(errOut, message)
-				issues = append(issues, model.Issue{Stage: "sqlmap", Reason: message})
+				issues = append(issues, model.Issue{Stage: tool, Reason: message})
 			}
-		}
-		if len(sqlmapTargets) > 0 {
-			toolRuns = append(toolRuns, makeToolRun("sqlmap", sqlmapStatus, versions, "", e.ToolStats()["sqlmap"]-sqlmapBefore, e.ToolRequestLimits()["sqlmap"], sqlmapFindings, time.Since(sqlmapStarted)))
 		}
 		result.Issues = append(result.Issues, gateway.Issues()...)
 	}
@@ -944,11 +1060,8 @@ func makeToolRun(name, status string, versions map[string]string, templateSHA st
 		TemplateSHA256: templateSHA, Requests: requests, Allowance: allowance, Findings: findings, Duration: duration}
 }
 
-func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei, runWPScan bool) []string {
+func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei bool) []string {
 	plan := []string{}
-	if runWPScan {
-		plan = append(plan, "wpscan")
-	}
 	if targets > 0 && !skipNuclei {
 		plan = append(plan, "nuclei")
 	}
@@ -959,6 +1072,45 @@ func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei, run
 		plan = append(plan, "sqlmap")
 	}
 	return plan
+}
+
+func selectSQLMapTarget(endpoints []model.Endpoint, policy scope.Policy) (string, string, bool) {
+	ordered := append([]model.Endpoint(nil), endpoints...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i].URL != ordered[j].URL {
+			return ordered[i].URL < ordered[j].URL
+		}
+		return ordered[i].Method < ordered[j].Method
+	})
+	sensitive := regexp.MustCompile(`(?i)(pass(word|wd)?|token|secret|session|cookie|csrf|auth|api.?key|credential)`)
+	for _, endpoint := range ordered {
+		if endpoint.Method != "" && endpoint.Method != http.MethodGet {
+			continue
+		}
+		u, err := url.Parse(endpoint.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.Fragment != "" || u.RawQuery == "" {
+			continue
+		}
+		if allowed, _ := policy.Allows(endpoint.URL); !allowed {
+			continue
+		}
+		values, err := url.ParseQuery(u.RawQuery)
+		if err != nil {
+			continue
+		}
+		keys := make([]string, 0, len(values))
+		for key := range values {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if !sqlmapParameterPattern.MatchString(key) || sensitive.MatchString(key) || len(values[key]) != 1 {
+				continue
+			}
+			return endpoint.URL, key, true
+		}
+	}
+	return "", "", false
 }
 
 func toolFailureMessage(name string, err error, gatewayIssues []model.Issue, requests, effectiveLimit, configuredLimit int) string {

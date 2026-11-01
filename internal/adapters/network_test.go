@@ -45,22 +45,18 @@ func TestNucleiArgumentsCanRestrictPinnedTemplateIDs(t *testing.T) {
 	}
 }
 
-func TestWPScanArgumentsStayTargetProxiedAndAvoidBruteforce(t *testing.T) {
-	args := wpScanArguments("https://wp.example/blog/", "http://127.0.0.1:3456", "/tmp/out.json", 2, true)
+func TestWPScanArgumentsUseRequestedLowHangingProfileAndDefaultDetection(t *testing.T) {
+	args := wpScanArguments("https://wp.example/blog/", "http://127.0.0.1:3456", "/tmp/out.json", 2)
 	joined := strings.Join(args, " ")
-	for _, required := range []string{"--enumerate vp,vt", "--plugins-detection passive", "--wp-content-dir wp-content", "--max-threads 1", "--throttle 500", "--proxy-target-only", "--no-update", "--format json"} {
+	for _, required := range []string{"--enumerate vp,dbe,u,vt", "--wp-content-dir wp-content", "--max-threads 1", "--throttle 500", "--proxy-target-only", "--no-update", "--format json"} {
 		if !strings.Contains(joined, required) {
 			t.Fatalf("WPScan args missing %q: %s", required, joined)
 		}
 	}
-	for _, prohibited := range []string{"--passwords", "--username", "--enumerate u", "--random-user-agent"} {
+	for _, prohibited := range []string{"--passwords", "--username", "--random-user-agent", "--detection-mode", "--plugins-detection", "--plugins-version-detection"} {
 		if strings.Contains(joined, prohibited) {
 			t.Fatalf("WPScan args include unapproved action %q: %s", prohibited, joined)
 		}
-	}
-	withoutAPI := strings.Join(wpScanArguments("https://wp.example/", "http://127.0.0.1:3456", "/tmp/out.json", 2, false), " ")
-	if strings.Contains(withoutAPI, "--enumerate") {
-		t.Fatalf("vulnerable plugin/theme enumeration requires a WPScan API key: %s", withoutAPI)
 	}
 }
 

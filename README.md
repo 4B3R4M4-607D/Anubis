@@ -515,8 +515,11 @@ uses one thread with the shared request gateway/rate budget:
 ```
 
 You may omit `--wpscan-apikey` and set `WPSCAN_API_TOKEN` in the environment.
-Without an API token, WPScan performs passive WordPress/component identification;
-with a token, Anubis also enables WPScan's vulnerable plugin/theme checks. API
+Anubis selects WPScan's `vp,dbe,u,vt` enumeration preset and leaves WPScan's
+detection mode at its own default. Threads and request pacing remain bounded by
+Anubis. Without an API token, WPScan can still identify the requested low-hanging
+items, but vulnerability advisory data is unavailable; with a token, WPScan can
+look up vulnerability data for detected WordPress/plugin/theme versions. API
 results are advisory and stay `potential`; version/component observations stay
 `observation`. WPScan uses its [own license](https://github.com/wpscanteam/wpscan/blob/master/LICENSE),
 including a commercial-license requirement for commercial use; check its terms
@@ -526,10 +529,33 @@ versions to that service and consumes the account's API quota. The token is pass
 to the child process through its environment and scrubbed from Anubis outputs.
 
 This adapter currently does not forward Anubis `-H`, imported cookies, or a logged-in
-session to WPScan. It uses passive detection, does not enumerate users or brute
-force credentials, and does not attempt uploads or destructive checks. If WPScan
+session to WPScan. It does not brute force credentials and does not attempt uploads
+or destructive checks. If WPScan
 is unavailable or the host has no RubyGems, `tools install wpscan` reports that
 dependency; Anubis does not install system Ruby or request sudo.
+For a different WPScan enumeration list, detection mode, or other WPScan flags,
+run WPScan directly in a terminal; Anubis intentionally does not expose arbitrary
+argument passthrough.
+
+### Optional hidden-path discovery
+
+Katana and the built-in crawler follow discovered links; `--content-discovery`
+adds a bounded pass over the pinned SecLists `web-content-common` list and runs
+in parallel with the built-in crawl and optional WPScan stage.
+It checks at most 25 candidate paths total across up to five explicit target
+roots, using GET requests and two random-path controls to guard against soft-404
+responses. A list match is only an endpoint observation. Install the list once
+with `wordlists install web-content-common`, or let a normal scan install/update
+it when the flag is selected:
+
+```sh
+./bin/anubis --home ./anubis-data scan --target https://example.org/ \
+  --content-discovery --rate 2 --max-requests 120
+```
+
+The pass does not recursively brute-force discovered directories. It skips
+wildcard-only scope. `--no-update` prevents automatic SecLists installation, so
+the pinned list must already be present. See [directory discovery design](docs/architecture.md#bounded-hidden-path-discovery).
 
 Netscape cookie snapshots can be imported with `--cookies-file private/cookies.txt`
 or the input-only alias `--cookie-jar`. Cookies obey domain/path/Secure/expiry
@@ -607,9 +633,15 @@ The registry now also supports managed `sqlmap` and `interactsh-client` installs
 ./bin/anubis --home ./anubis-data scan --no-update --skip-katana --skip-dalfox --skip-nuclei \
   --sqlmap-target 'https://app.example.com/search?id=1' --sqlmap-parameter id \
   https://app.example.com/
+# Or select one safe GET parameter after crawl:
+./bin/anubis --home ./anubis-data scan --sqlmap-auto https://app.example.com/
 ```
 
-sqlmap runs level/risk 1, boolean/error techniques, one thread, no enumeration,
+`--sqlmap-auto` waits for crawler results, then chooses one deterministic,
+in-scope GET URL with a single non-sensitive query parameter. It does not infer
+POST bodies or select credentials/tokens. If no candidate is found, SQLmap is
+skipped and a coverage issue is recorded; for POST, select and authorize the
+request manually. sqlmap runs level/risk 1, boolean/error techniques, one thread, no enumeration,
 dump or takeover flags. It uses the shared HTTP gateway/session. Tool evidence
 remains potential and includes the emitted payload; independently reproduce it.
 `--skip-dalfox` and `--skip-nuclei` reserve tool budget when running a targeted
@@ -710,7 +742,8 @@ with unrelated executables on `PATH`. A successful version probe means
 
 Normal scans derive dependencies from the enabled stages: builtin-only needs no
 external binary; skipped tools are not installed, updated, or frozen; Subfinder is
-needed only for wildcard scope; sqlmap is needed only for explicit SQLmap targets.
+needed only for wildcard scope; sqlmap is needed only for `--sqlmap-target` or
+`--sqlmap-auto`.
 Semgrep is used for ordinary external-mode scans. Nuclei templates update only when
 Nuclei is enabled. `--no-update` disables downloads/updates and reports missing
 required tools. Release binaries need official published checksums; Semgrep uses a

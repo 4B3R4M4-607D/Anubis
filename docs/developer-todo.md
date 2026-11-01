@@ -17,15 +17,39 @@ ditahan: snapshot lokal 2025 berisi 9 baris scope, tetapi belum dibandingkan den
 policy live. Sesi terbaru dicatat di
 [hermes.md](hermes.md).
 
-## WPScan integration (2026-11-02)
+## Scanner orchestration follow-up (2026-11-02)
+
+- [x] Add opt-in SecLists `web-content-common` hidden-path discovery via
+  `--content-discovery`; candidate count is capped globally, soft-404 controls are
+  required, and it overlaps the main crawl through the same guarded fetcher.
+- [x] Run independent WPScan and crawl/path discovery concurrently. After crawl,
+  run Nuclei, Dalfox and eligible SQLmap work concurrently with separate gateway
+  listeners and fixed per-tool shares of the shared request ledger.
+- [x] Add `--sqlmap-auto`: after crawl, select at most one deterministic,
+  in-scope GET URL and a single non-sensitive query key; no POST body inference.
+- [x] Default WPScan to its own detection mode, one thread, bounded throttle and
+  `vp,dbe,u,vt`; custom flags remain a manual terminal workflow.
+- [x] Document deduplication risks: exact request identity for fetch suppression,
+  separate lossy analysis grouping, monotonic state and strict finite work caps.
+- [x] Complete `make verify`, including vet/race, 69-case corpus, release,
+  checkpoint/resume, DOM SAST and OAST fixtures. Local Juice Shop E2E exercised
+  `--sqlmap-auto`; evidence is in [progress](progress.md).
+- [x] Record current architecture and boundaries in [handoff](handoff.md) and
+  [checkpoints](checkpoints.md).
+- [ ] Next: measure content discovery on the other six lab apps, including soft-404
+  controls and request count; document both hits and misses in the coverage matrix.
+- [ ] Follow-up: implement tech fingerprint to Nuclei tag selection with a reviewed
+  mapping and a broad-scan override; preserve current bounded templates/gateway.
+
+### WPScan integration (2026-11-02)
 
 - [x] Tambahkan WPScan sebagai dependency opsional hanya saat `--wpscan` dipilih;
   installer gem user-local dan database updater tidak memakai sudo.
 - [x] Tambahkan `--wpscan-apikey` dan `WPSCAN_API_TOKEN`; token runtime saja,
   disunting dari hasil. Tanpa token, identifikasi pasif; dengan token, advisories
   plugin/theme diaktifkan.
-- [x] Batasi pemilihan ke lima origin konkret observed dan in-scope, satu thread,
-  passive mode, gateway target, timeout/retries serta shared request cap.
+- [x] Batasi pemilihan ke lima origin konkret dari scope eksplisit, satu thread,
+  WPScan's default detection mode, gateway target, timeout/retries serta shared cap.
 - [x] Parse JSON terstruktur jadi `observation` / `potential`; jangan promote
   WPScan advisory ke verified. Fixture lokal: WPScan 4.2.0, 5 target requests,
   4 observations, tanpa API token atau request ke target publik.

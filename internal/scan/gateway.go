@@ -36,6 +36,7 @@ type Gateway struct {
 	server      *http.Server
 	listener    net.Listener
 	dir         string
+	toolName    string
 	mu          sync.Mutex
 	issues      []model.Issue
 	connections map[net.Conn]bool
@@ -165,6 +166,19 @@ func (g *Gateway) cancelActiveTool() {
 }
 
 func (e *Engine) StartGateway(ctx context.Context, dir string) (*Gateway, error) {
+	return e.startGateway(ctx, dir, "")
+}
+
+// StartToolGateway creates an independent proxy lifecycle for one concurrently
+// running external tool while sharing the engine scope and request ledger.
+func (e *Engine) StartToolGateway(ctx context.Context, dir, toolName string) (*Gateway, error) {
+	if toolName == "" {
+		return nil, fmt.Errorf("tool gateway requires a name")
+	}
+	return e.startGateway(ctx, dir, toolName)
+}
+
+func (e *Engine) startGateway(ctx context.Context, dir, toolName string) (*Gateway, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -187,7 +201,7 @@ func (e *Engine) StartGateway(ctx context.Context, dir string) (*Gateway, error)
 	if err != nil {
 		return fail(err)
 	}
-	g := &Gateway{URL: "http://" + l.Addr().String(), CAFile: filepath.Join(tmp, "ca.pem"), engine: e, ca: ca, key: key, listener: l, dir: tmp, connections: map[net.Conn]bool{}}
+	g := &Gateway{URL: "http://" + l.Addr().String(), CAFile: filepath.Join(tmp, "ca.pem"), engine: e, ca: ca, key: key, listener: l, dir: tmp, toolName: toolName, connections: map[net.Conn]bool{}}
 	g.ctx, g.cancel = context.WithCancel(ctx)
 	if err = os.WriteFile(g.CAFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0600); err != nil {
 		os.RemoveAll(tmp)
@@ -282,9 +296,15 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			boundToken = true
 		}
 	}
-	res, err := g.engine.http.request(r.Context(), spec, stageTool)
-	if err != nil {
-		if errors.Is(err, errReservedBudget) || errors.Is(err, errBudgetExhausted) {
+	var res response
+	var requestErr error
+	if g.toolName == "" {
+		res, requestErr = g.engine.http.request(r.Context(), spec, stageTool)
+	} else {
+		res, requestErr = g.engine.http.request(r.Context(), spec, stageTool, g.toolName)
+	}
+	if requestErr != nil {
+		if errors.Is(requestErr, errReservedBudget) || errors.Is(requestErr, errBudgetExhausted) {
 			g.cancelActiveTool()
 		}
 		if boundToken {
@@ -293,7 +313,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Anubis gateway: per-request token refresh failed", http.StatusBadGateway)
 			return
 		}
-		g.issue(raw, err.Error())
+		g.issue(raw, requestErr.Error())
 		http.Error(w, "Anubis gateway: request denied or upstream failure", 502)
 		return
 	}

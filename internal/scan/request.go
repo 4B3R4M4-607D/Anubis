@@ -400,6 +400,7 @@ type ContentDiscoverySpec struct {
 	CandidateContains string `json:"candidate_contains"`
 	CandidateExact    string `json:"candidate_exact,omitempty"`
 	MaxCandidates     int    `json:"max_candidates"`
+	Automatic         bool   `json:"automatic,omitempty"`
 }
 
 // ParameterDiscoverySpec enables bounded, explicit GET parameter-name discovery.
@@ -475,8 +476,8 @@ func validateRequest(s RequestSpec) error {
 				}
 			}
 		}
-		if s.Method != "GET" || s.PathTraversal != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.Body != "" || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/") || p.Wordlist == "" || filterCount != 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
-			return fmt.Errorf("content discovery requires a queryless GET directory URL, pinned wordlist, one exact or substring filter and max_candidates 1..25")
+		if s.Method != "GET" || s.PathTraversal != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.Body != "" || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/") || p.Wordlist == "" || filterCount > 1 || filterCount == 0 && !p.Automatic || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
+			return fmt.Errorf("content discovery requires a queryless GET directory URL, pinned wordlist, exact/substring filter (unless automatic), and max_candidates 1..25")
 		}
 	}
 	if s.ParameterDiscovery != nil {

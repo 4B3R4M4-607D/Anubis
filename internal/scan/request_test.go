@@ -13,7 +13,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestGatewayExplicitPostPreservesBody(t *testing.T) {
@@ -661,6 +663,10 @@ func TestContentDiscoveryValidationRequiresBoundedQuerylessGETDirectory(t *testi
 	if err := validateRequest(exact); err != nil {
 		t.Fatalf("valid exact content discovery rejected: %v", err)
 	}
+	automatic := RequestSpec{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", MaxCandidates: 5, Automatic: true}}
+	if err := validateRequest(automatic); err != nil {
+		t.Fatalf("bounded automatic discovery rejected: %v", err)
+	}
 	cases := []RequestSpec{
 		{URL: "http://lab.example/?q=x", Method: "GET", ContentDiscovery: valid.ContentDiscovery},
 		{URL: "http://lab.example/", Method: "POST", ContentDiscovery: valid.ContentDiscovery},
@@ -673,6 +679,59 @@ func TestContentDiscoveryValidationRequiresBoundedQuerylessGETDirectory(t *testi
 		if err := validateRequest(spec); err == nil {
 			t.Fatalf("invalid content discovery accepted: %+v", spec)
 		}
+	}
+}
+
+func TestAutomaticContentDiscoveryOverlapsMainCrawl(t *testing.T) {
+	rootStarted := make(chan struct{})
+	candidateSeen := make(chan struct{})
+	var rootOnce, candidateOnce sync.Once
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/":
+			rootOnce.Do(func() { close(rootStarted) })
+			select {
+			case <-candidateSeen:
+				w.Header().Set("Content-Type", "text/html")
+				_, _ = w.Write([]byte(`<a href="/linked">linked</a>`))
+			case <-time.After(2 * time.Second):
+				http.Error(w, "timed out waiting for concurrent content probe", http.StatusGatewayTimeout)
+			}
+		case strings.Contains(r.URL.Path, ".anubis-missing-"):
+			<-rootStarted
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte("not found"))
+		case r.URL.Path == "/hidden":
+			select {
+			case <-rootStarted:
+				candidateOnce.Do(func() { close(candidateSeen) })
+			default:
+				t.Error("automatic directory candidate ran before crawl started")
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("hidden endpoint"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	e, err := New(Options{Include: []string{server.URL}, AllowPrivate: true, Threads: 4, Rate: 1000, MaxPages: 3, MaxDepth: 1, MaxRequests: 40,
+		WordlistSource: fixtureWordlist{candidates: []string{"hidden"}},
+		Requests:       []RequestSpec{{URL: server.URL + "/", Method: http.MethodGet, ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", MaxCandidates: 1, Automatic: true}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := e.Run(context.Background())
+	if len(result.WordlistRuns) != 1 || result.WordlistRuns[0].Tried != 1 || result.WordlistRuns[0].Matches != 1 {
+		t.Fatalf("automatic content scan accounting = %+v", result.WordlistRuns)
+	}
+	foundHidden := false
+	for _, endpoint := range result.Endpoints {
+		foundHidden = foundHidden || strings.Contains(endpoint.URL, "/hidden")
+	}
+	if !foundHidden {
+		t.Fatalf("hidden path was not merged into crawler results: %+v", result.Endpoints)
 	}
 }
 

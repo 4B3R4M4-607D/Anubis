@@ -67,7 +67,7 @@ func (o WPScanOptions) Run(ctx context.Context, target, apiToken string) ([]mode
 		return nil, lock.Version, 0, err
 	}
 	output := filepath.Join(dir, "report.json")
-	args := wpScanArguments(target, o.Proxy, output, o.Rate, apiToken != "")
+	args := wpScanArguments(target, o.Proxy, output, o.Rate)
 	env := []string{
 		"HOME=" + dir, "XDG_CONFIG_HOME=" + filepath.Join(dir, "config"),
 		"XDG_CACHE_HOME=" + wpScanCache, "XDG_DATA_HOME=" + filepath.Join(dir, "data"),
@@ -110,7 +110,7 @@ func (o WPScanOptions) Run(ctx context.Context, target, apiToken string) ([]mode
 	return findings, lock.Version, r.ExitCode, nil
 }
 
-func wpScanArguments(target, proxy, output string, rate int, withAPIKey bool) []string {
+func wpScanArguments(target, proxy, output string, rate int) []string {
 	throttle := 1000 / rate
 	if throttle < 1 {
 		throttle = 1
@@ -118,18 +118,14 @@ func wpScanArguments(target, proxy, output string, rate int, withAPIKey bool) []
 	args := []string{
 		"--url", target,
 		"--wp-content-dir", "wp-content",
-		"--detection-mode", "passive",
-		"--plugins-detection", "passive",
-		"--plugins-version-detection", "passive",
+		"--max-scan-duration", "120",
 		"--max-threads", "1", "--throttle", strconv.Itoa(throttle),
 		"--request-timeout", "10", "--connect-timeout", "5", "--max-retries", "0",
 		"--no-update", "--no-banner", "--format", "json", "--output", output,
 		"--cache-dir", filepath.Join(filepath.Dir(output), "cache"), "--cookie-jar", filepath.Join(filepath.Dir(output), "cookies.txt"),
 		"--proxy", proxy, "--proxy-target-only",
 	}
-	if withAPIKey {
-		args = append(args, "--enumerate", "vp,vt")
-	}
+	args = append(args, "--enumerate", "vp,dbe,u,vt")
 	return args
 }
 

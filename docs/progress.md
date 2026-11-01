@@ -1,5 +1,39 @@
 # Current progress
 
+## 2026-11-02 — bounded directory discovery, parallel stages, SQLmap auto
+
+Added explicit `--content-discovery`, backed by the pinned SecLists
+`web-content-common` list. It probes at most 25 candidates across five explicit
+roots, checks two soft-404 controls, never recurses into every discovered folder,
+and uses the shared scope/rate/request-budget fetcher concurrently with the built-in
+crawl. Parallel scheduling now overlaps this stage and optional WPScan with crawl;
+after crawl, Nuclei, Dalfox and eligible SQLmap run in parallel with independent
+gateway listeners and fixed per-tool request shares.
+
+Added `--sqlmap-auto`, which selects at most one deterministic in-scope GET URL
+with one non-sensitive query parameter after crawl. It skips credentials, repeated
+values, malformed queries, POSTs, and out-of-scope endpoints. POST SQLi still needs
+an operator-selected/authorized request. WPScan now uses its default detection
+mode, one thread and bounded pacing, with enumeration `vp,dbe,u,vt`; custom WPScan
+flags remain a manual CLI task. Review of Thorn found it has technology-aware
+Nuclei selection; Anubis still runs broad managed HTTP templates by default with
+intrusive/DoS/fuzz/bruteforce classes excluded, so it is broader but less targeted.
+The detailed comparison and scheduling graph are in [architecture](architecture.md).
+
+The deduplication design review is recorded in [deduplication.md](deduplication.md):
+exact fetch identities only for request suppression, a separate lossy analysis
+grouping, and monotonic finite queue limits. Do not implement longest-query-wins
+as a fetch suppression rule.
+
+Verification: focused packages passed; `make verify` passed build, vet/race suite,
+69/69 labelled cases, release/checkpoint/resume, DOM SAST and OAST fixtures. Local
+Juice Shop scan `19915cf73ce3086c8c6a84e4` exercised `--sqlmap-auto`; it selected
+`/rest/products/search?q=test` only after the crawl and SQLmap stopped at its
+assigned 26/26 request allowance. The scan was partial by design and no SQLmap
+finding was produced. No external target was contacted. Remaining limitations:
+SQLmap auto does not infer POST bodies; content discovery is opt-in and may have
+soft-404 gaps; WPScan API-key behavior was not exercised with a live key.
+
 ## 2026-11-02 — external scope preflight and stale handoff correction
 
 Added `scope check --check-file FILE --require-all` to validate a complete

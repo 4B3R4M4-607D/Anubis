@@ -94,8 +94,9 @@ template set may still consume its bounded phase and leave the scan partial; tha
 is a coverage gap, not a clean result.
 
 WPScan is an optional, operator-enabled WordPress stage. The CLI selects at most
-five observed, concrete origins from non-wildcard include rules; it does not
-infer a WordPress installation from a banner and launch scans automatically.
+five concrete origins from non-wildcard include rules; it does not infer a
+WordPress installation from a banner and launch scans automatically. It can start
+from the explicit in-scope root while crawling is still running.
 The official Ruby gem and database are kept under Anubis's user data home,
 installed without sudo, version-probed and package-hash checked. Ruby >= 3.3 and
 RubyGems remain host prerequisites. During scans WPScan receives private
@@ -107,8 +108,51 @@ checks. Tokens are runtime secrets and scrubbed from evidence. API lookup sends
 component/version data to WPScan outside the target gateway, so the operator
 must opt in. WPScan JSON becomes `observation` or `potential`, never a verified
 finding. Anubis does not forward `-H`, imported cookies or authenticated sessions
-to WPScan. User enumeration, credential guessing, uploads and destructive checks
-are disabled. WPScan has separate license terms; operators must review them.
+to WPScan. Its bounded profile enumerates vulnerable plugins, database-export
+exposures, usernames and vulnerable themes (`vp,dbe,u,vt`), while leaving WPScan's
+detection mode at its default. It does not brute force credentials, upload files
+or run destructive checks. For custom WPScan flags, the operator can run WPScan
+manually; Anubis intentionally has no arbitrary argument passthrough. WPScan has
+separate license terms; operators must review them.
+
+### Bounded hidden-path discovery
+
+Katana and the built-in crawler discover linked routes. The explicit
+`--content-discovery` profile adds SecLists `web-content-common` as a separate
+GET-only path candidate source. It selects at most 25 candidates in total across
+up to five concrete target roots, requires the pinned list and two stable
+not-found controls, and only emits endpoint observations. Its work runs in
+parallel with the main crawl through the same guarded fetcher, rate limiter and
+request budget. It does not recursively replay the list under each newly found
+directory, which avoids multiplicative growth. Wildcard-only scopes are skipped.
+`--no-update` requires the operator to install/verify the list first.
+
+## Parallel phase design
+
+Dependency graph: initial scope/seed validation precedes network work. Bounded
+path discovery and the built-in crawl overlap. WPScan begins concurrently with
+that work when enabled. After crawl completion, Nuclei, Dalfox, and SQLmap run
+concurrently when their inputs are available. `--sqlmap-auto` deterministically
+selects at most one in-scope GET URL with one non-sensitive query value after the
+crawl; POST bodies still require an operator-selected request/parameter. Parallel
+external tasks get separate gateway listeners and independent fixed shares of
+the shared rate/request ledger. Unused shares stay unused so one noisy tool cannot
+consume another tool's allowance. Results are merged in a stable tool-plan order.
+
+## Nuclei selection model
+
+Current Anubis behavior uses the full managed HTTP template snapshot by default,
+with OAST disabled and `dos`, `fuzz`, `bruteforce`, and `intrusive` tags excluded;
+operator-supplied exact template IDs can narrow that run. This is broader in
+template coverage than Thorn's reviewed implementation but less targeted: Thorn
+combines general vulnerability tags with tech-specific tag scans after httpx
+fingerprinting, while Anubis currently has no equivalent technology-to-tag
+planner. Thorn enables OAST and retries; Anubis disables OAST and retries and
+routes requests through its scoped budget gateway. So Anubis favors tighter
+containment and broader default HTTP corpus selection; Thorn's tech-aware mode
+spends requests more selectively and covers OAST/network templates that Anubis
+does not. A future `smart` Nuclei profile should add deterministic fingerprint
+signals and map them to reviewed tags, while retaining an explicit broad profile.
 
 Dalfox can verify Anubis reflection candidates or scan an operator-supplied,
 scoped GET URL through `--dalfox-target` (up to ten). For v3, it skips discovery
@@ -126,8 +170,8 @@ The CLI derives a per-scan dependency set before installation and snapshotting.
 `--builtin-only` needs no external binaries. A normal scan uses Semgrep, the
 parser-based DOM sink analyzer, and enabled Katana/Nuclei/Dalfox phases. WPScan is
 installed, updated and frozen only when `--wpscan` is selected. Subfinder
-is needed only for wildcard scope, and sqlmap only for explicit `--sqlmap-target`
-requests. Skipped tools are not installed, updated, or frozen. `--no-update`
+is needed only for wildcard scope, and sqlmap only for `--sqlmap-target` or
+`--sqlmap-auto`. Skipped tools are not installed, updated, or frozen. `--no-update`
 suppresses automatic installation/update and leaves missing
 tools visible as stage issues. `tools install all` remains an explicit operator
 choice; `oast listen` uses the separately managed Interactsh client. The DOM sink

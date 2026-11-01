@@ -124,6 +124,25 @@ func TestContentPathsNormalizeAndRejectTraversalOrURLSyntax(t *testing.T) {
 	}
 }
 
+func TestContentPathsAllowEmptyFilterOnlyForBoundedCommonList(t *testing.T) {
+	content := []byte("admin\napi/\n../escape\nlogout\n")
+	digest := sha256.Sum256(content)
+	entry := Entry{ID: "web-content-common", Commit: "deadbeef", Path: "Discovery/Web-Content/test.txt", SHA256: hex.EncodeToString(digest[:]), Bytes: int64(len(content)), Lines: 4}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(content) }))
+	defer server.Close()
+	m := Manager{Dir: filepath.Join(t.TempDir(), "wordlists"), Client: server.Client(), entries: []Entry{entry}, baseURL: server.URL}
+	if err := m.Install(context.Background(), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	selected, _, _, filtered, limited, _, err := m.ContentPaths(entry.ID, "", 2)
+	if err != nil || strings.Join(selected, ",") != "admin,api/" || filtered != 2 || limited != 0 {
+		t.Fatalf("bounded unfiltered content list selection: selected=%v filtered=%d limited=%d err=%v", selected, filtered, limited, err)
+	}
+	if _, _, _, _, _, _, err := m.Candidates("fixture-lfi", "", 2); err == nil {
+		t.Fatal("empty filter accepted for non-content discovery list")
+	}
+}
+
 func TestParameterNamesSupportExactSelectionAndRejectSensitiveNames(t *testing.T) {
 	content := []byte("q\nquery\npassword\nq\n")
 	digest := sha256.Sum256(content)

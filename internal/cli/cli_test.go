@@ -34,6 +34,17 @@ func TestToolFailureMessagePreservesNonBudgetError(t *testing.T) {
 	}
 }
 
+func TestContentDiscoveryTargetsAreConcreteAndBounded(t *testing.T) {
+	got := selectContentDiscoveryTargets([]string{"https://one.example/app", "*.example", "http://127.0.0.1:38103/VulnerableApp", "https://one.example/app"}, 5)
+	want := []string{"https://one.example/app/", "http://127.0.0.1:38103/VulnerableApp/"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("content targets = %v, want %v", got, want)
+	}
+	if got := selectContentDiscoveryTargets([]string{"*.example"}, 5); len(got) != 0 {
+		t.Fatalf("wildcard scope was selected for directory discovery: %v", got)
+	}
+}
+
 func TestToolFailureMessageNamesCustomLimit(t *testing.T) {
 	issues := []model.Issue{{Stage: "gateway", Reason: "request budget reserved for built-in verification"}}
 	got := toolFailureMessage("nuclei", context.Canceled, issues, 20, 20, 25)
@@ -286,17 +297,17 @@ func TestSemgrepStageStatusDistinguishesPartialCoverageFromFailure(t *testing.T)
 }
 
 func TestPostCrawlToolPlanOnlyAllocatesRunnablePhases(t *testing.T) {
-	if got := postCrawlToolPlan(0, 0, true, false, false); strings.Join(got, ",") != "sqlmap" {
+	if got := postCrawlToolPlan(0, 0, true, false); strings.Join(got, ",") != "sqlmap" {
 		t.Fatalf("unrunnable Nuclei/Dalfox phases retained: %v", got)
 	}
-	if got := postCrawlToolPlan(0, 2, true, false, false); strings.Join(got, ",") != "dalfox,sqlmap" {
+	if got := postCrawlToolPlan(0, 2, true, false); strings.Join(got, ",") != "dalfox,sqlmap" {
 		t.Fatalf("explicit Dalfox candidates should not reserve Nuclei: %v", got)
 	}
-	if got := postCrawlToolPlan(4, 1, false, true, false); strings.Join(got, ",") != "dalfox" {
+	if got := postCrawlToolPlan(4, 1, false, true); strings.Join(got, ",") != "dalfox" {
 		t.Fatalf("skipped Nuclei retained in downstream allocation: %v", got)
 	}
-	if got := postCrawlToolPlan(4, 0, false, false, true); strings.Join(got, ",") != "wpscan,nuclei" {
-		t.Fatalf("WPScan fast-target stage missing/ordered incorrectly: %v", got)
+	if got := postCrawlToolPlan(4, 0, false, false); strings.Join(got, ",") != "nuclei" {
+		t.Fatalf("post-crawl Nuclei stage missing/ordered incorrectly: %v", got)
 	}
 }
 
@@ -312,5 +323,40 @@ func TestSelectWPScanTargetsUsesExplicitInScopeRootsOnly(t *testing.T) {
 	}
 	if got := selectWPScanTargets([]string{"*.wild.example"}, endpoints, policy); len(got) != 0 {
 		t.Fatalf("wildcard-only scope should not auto-select WordPress roots: %v", got)
+	}
+}
+
+func TestSelectSQLMapTargetIsDeterministicAndAvoidsSensitiveParameters(t *testing.T) {
+	policy, err := scope.New([]string{"https://app.example.com/"}, []string{"https://app.example.com/private"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoints := []model.Endpoint{
+		{Method: "GET", URL: "https://app.example.com/z?id=2"},
+		{Method: "GET", URL: "https://app.example.com/a?token=secret&id=1"},
+		{Method: "POST", URL: "https://app.example.com/a?item=1"},
+		{Method: "GET", URL: "https://app.example.com/private?item=1"},
+	}
+	gotURL, gotParam, ok := selectSQLMapTarget(endpoints, policy)
+	if !ok || gotURL != "https://app.example.com/a?token=secret&id=1" || gotParam != "id" {
+		t.Fatalf("selection = (%q, %q, %v)", gotURL, gotParam, ok)
+	}
+}
+
+func TestSelectSQLMapTargetRejectsUnsafeOrMalformedQuery(t *testing.T) {
+	policy, err := scope.New([]string{"https://app.example.com/"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, endpoint := range []model.Endpoint{
+		{Method: "GET", URL: "https://app.example.com/a?password=x"},
+		{Method: "GET", URL: "https://app.example.com/a?id=1&id=2"},
+		{Method: "GET", URL: "https://user:pass@app.example.com/a?id=1"},
+		{Method: "POST", URL: "https://app.example.com/a?id=1"},
+		{Method: "GET", URL: "https://outside.example/a?id=1"},
+	} {
+		if gotURL, gotParam, ok := selectSQLMapTarget([]model.Endpoint{endpoint}, policy); ok {
+			t.Fatalf("unsafe candidate selected: %q %q", gotURL, gotParam)
+		}
 	}
 }
