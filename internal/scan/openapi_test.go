@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"anubis/internal/model"
 )
 
 func TestParseOpenAPICatalogIsBoundedAndSameOrigin(t *testing.T) {
@@ -101,6 +103,55 @@ func TestCrawlerIndexesOpenAPIWithoutSendingWrites(t *testing.T) {
 	if !getSurface || !postSurface || !templatedSurface {
 		t.Fatalf("API operations not inventoried safely: %+v", result.Surfaces)
 	}
+}
+
+func TestOptInAPICatalogDiscoveryProbesOnlyFixedGETPaths(t *testing.T) {
+	var requests []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.Method+" "+r.URL.Path)
+		if r.URL.Path == "/v3/api-docs" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"openapi":"3.0.0","servers":[{"url":"/api"}],"paths":{"/health":{"get":{}},"/change":{"post":{}}}}`)
+			return
+		}
+		if r.URL.Path == "/api/health" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"status":"ok"}`)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+	e, err := New(Options{Include: []string{server.URL}, APICatalog: true, Threads: 1, Rate: 1000, MaxPages: 10, MaxDepth: 3, MaxRequests: 20, AllowPrivate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := e.Run(context.Background())
+	for _, path := range []string{"/openapi.json", "/swagger.json", "/api-docs", "/v3/api-docs"} {
+		if !containsString(requests, "GET "+path) {
+			t.Fatalf("fixed API catalog probe %s missing: %v", path, requests)
+		}
+	}
+	if !containsString(requests, "GET /api/health") || containsString(requests, "POST /api/change") {
+		t.Fatalf("catalog should crawl concrete GET only: %v", requests)
+	}
+	if !containsEndpointSource(result.Endpoints, "openapi-catalog") {
+		t.Fatalf("recognized API catalog provenance missing: %+v", result.Endpoints)
+	}
+	for _, surface := range result.Surfaces {
+		if surface.Method == http.MethodPost && strings.Contains(surface.URL, "/api/change") && surface.Eligible {
+			t.Fatalf("write operation must remain indexed but ineligible: %+v", surface)
+		}
+	}
+}
+
+func containsEndpointSource(endpoints []model.Endpoint, source string) bool {
+	for _, endpoint := range endpoints {
+		if endpoint.Source == source {
+			return true
+		}
+	}
+	return false
 }
 
 func containsString(values []string, target string) bool {

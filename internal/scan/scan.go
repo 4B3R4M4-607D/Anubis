@@ -34,6 +34,7 @@ type Options struct {
 	WordlistsDir                                   string
 	WordlistSource                                 WordlistCandidateSource
 	Robots, Sitemap                                bool
+	APICatalog                                     bool
 	Cookies                                        *SessionCookies
 	Include, Exclude                               []string
 	Threads, Rate, MaxPages, MaxDepth, MaxRequests int
@@ -340,6 +341,9 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	if e.options.Robots || e.options.Sitemap {
 		e.discoverMetadata(ctx, push)
 	}
+	if e.options.APICatalog {
+		e.discoverAPICatalogs(ctx, push)
+	}
 	if e.options.ResumeFrom == "" {
 		for _, r := range e.policy.Include {
 			if r.Scheme != "" {
@@ -454,29 +458,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 			}
 			e.cookies(o.p.url, o.r)
 			if strings.Contains(ct, "json") {
-				operations, recognized, limited := parseOpenAPICatalog(o.p.url, o.r.Body)
-				if recognized {
-					if limited {
-						e.issue("coverage", o.p.url, "OpenAPI catalog operation limit reached")
-					}
-					for _, operation := range operations {
-						if operation.Method == http.MethodGet && !operation.Parameterized && o.p.depth < e.options.MaxDepth {
-							if allowed, _ := e.policy.Allows(operation.URL); allowed {
-								push(operation.URL, "openapi-get", o.p.depth+1)
-							} else {
-								e.surface(operation.Method, operation.URL, "openapi", nil, "outside configured scope", false)
-							}
-							continue
-						}
-						reason := "method indexed only; request bodies are never inferred or sent from the catalog"
-						if operation.Method == http.MethodGet && operation.Parameterized {
-							reason = "path parameters require an operator supplied value"
-						} else if operation.Method == http.MethodGet && o.p.depth >= e.options.MaxDepth {
-							reason = "crawl depth reached"
-						}
-						e.surface(operation.Method, operation.URL, "openapi", nil, reason, false)
-					}
-				}
+				recognized := e.indexOpenAPI(o.p.url, o.r.Body, o.p.depth, push)
 				if !recognized && o.p.depth < e.options.MaxDepth {
 					links, filtered, limited := discoverJSONLinks(o.p.url, o.r.Body)
 					if limited {

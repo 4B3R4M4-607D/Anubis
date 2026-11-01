@@ -1,6 +1,16 @@
 # Developer handoff
 
-## Current checkpoint — 2026-11-01
+## Current checkpoint — 2026-11-02
+
+Added opt-in `--api-catalog`: four conventional OpenAPI/Swagger paths per
+included origin, GET-only, scope-checked and under the shared request budget.
+Only recognized JSON catalogs are indexed; writes and parameterized operations
+remain ineligible. Synthetic tests, full race suite/build and seven-app loopback
+sweep passed. No lab app exposed a catalog; see matrix and summary
+`anubis-data/training/20261101T235947-api-catalog-seven`. This leaves a positive
+app-level catalog lesson as a gap. Local checkpoint will be recorded after commit.
+
+## Prior checkpoint — 2026-11-01
 
 Latest scanner change classifies request markers echoed in JSON/non-HTML responses
 as info observations; raw HTML reflection remains potential. Synthetic JSON echo and
@@ -8,8 +18,9 @@ patched no-echo controls pass, with `apiKey` canary redacted. Race suite/build a
 69-case benchmark pass; all seven Docker lab seeds reached after the change (all
 partial). Summary artifacts are in `anubis-data/training/api-json-echo-20261101.json`
 and `anubis-data/training/20261101T235158-curriculum`. This does not provide an
-app-level JSON API positive/patched pair; API schema-driven input discovery remains
-off. Latest local source checkpoint is pending for this change.
+app-level JSON API positive/patched pair; API input fuzzing and authenticated method
+discovery remain off. The OpenAPI catalog path-discovery sweep is documented above.
+Latest local source checkpoint is pending for these changes.
 
 Managed DOM sink SAST is implemented: ESLint 10.14.0 plus
 Mozilla `eslint-plugin-no-unsanitized` 4.1.5, pinned lock/config hashes, user-local

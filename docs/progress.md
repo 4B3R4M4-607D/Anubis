@@ -1,5 +1,22 @@
 # Current progress
 
+## 2026-11-02 — opt-in OpenAPI catalog path discovery
+
+Added `scan --api-catalog`, an opt-in probe for four fixed conventional JSON
+catalog paths per included origin (`openapi.json`, `swagger.json`, `api-docs`,
+`v3/api-docs`). The implementation uses the existing guarded GET fetcher, applies
+path scope before requests, respects the shared rate/request budgets, and indexes
+only recognized catalogs. Concrete safe GET operations enter the normal crawler;
+write methods and path-parameter operations remain ineligible. Added a local
+engine positive fixture for a discovered Swagger-style JSON catalog and write
+suppression. `go test ./internal/scan ./internal/cli`, `make check` (including race
+tests), and `make build` passed. The seven-app sweep used 1 rps and a 25-request
+cap per app; all seven runs stayed within cap and no app exposed a recognized
+catalog. This is a coverage/budget result, not a negative API-security result.
+Matrix: [lab coverage](lab-coverage-matrix.md). Training summary:
+`anubis-data/training/20261101T235947-api-catalog-seven/summary.json`. All targets
+were loopback labs; no external target was scanned.
+
 ## 2026-11-01 — classify JSON API echoes below vulnerability leads
 
 Explicit request-body probing previously marked an echoed JSON scalar `potential`,

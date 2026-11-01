@@ -458,7 +458,11 @@ path/operation limits. It follows only scoped concrete GET routes without path
 parameters. Other methods and parameterized routes are listed as surfaces; Anubis
 does not invent bodies or path values. No lab service exposed a recognized catalog
 in the current seven-app curriculum, so this feature currently has synthetic
-engine coverage only.
+engine coverage only. To probe four conventional same-origin document paths
+(`openapi.json`, `swagger.json`, `api-docs`, and `v3/api-docs`) when the crawler
+has not linked them, explicitly enable `--api-catalog`. This makes at most four
+extra scoped GET requests per included origin, within the shared request budget;
+it does not probe write operations.
 
 For non-catalog JSON responses, Anubis follows only nested `href`, `url`, `uri`,
 `endpoint`, and `link` fields that resolve to same-origin queryless HTTP(S) routes.

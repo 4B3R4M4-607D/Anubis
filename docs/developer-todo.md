@@ -1,6 +1,8 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Managed DOM SAST (ESLint 10.14.0 + Mozilla
+Terakhir diperbarui: 2026-11-02. Opt-in OpenAPI catalog probing kini tersedia:
+empat path umum per origin, GET saja, scoped dan budgeted; sweep tujuh app tidak
+menemukan katalog, sehingga positive app-level tetap belum ada. Managed DOM SAST (ESLint 10.14.0 + Mozilla
 no-unsanitized 4.1.5) sudah masuk scan sebagai stage terpisah dan hanya menghasilkan
 `potential`. Fixture pasangan lulus; sweep tujuh lab tercatat di matriks, dengan
 DVWA parser gap tetap `partial`. `make check`, build dan benchmark terbaru 69/69
@@ -324,7 +326,10 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   250 paths/1.000 methods, concrete scoped GET tanpa path parameter saja yang
   masuk crawler; metode lain dan path berparameter menjadi ineligible surfaces.
   Synthetic positive/negative engine tests lulus; tujuh lab tidak menyediakan
-  dokumen katalog yang dikenali, jadi app-level positive masih terbuka.
+  dokumen katalog yang dikenali, jadi app-level positive masih terbuka. Opt-in
+  `--api-catalog` mencari empat path katalog umum per origin dengan GET. Sweep
+  `20261101T235947-api-catalog-seven` berada di 6–25 request per app, semua partial,
+  tanpa catalog hit atau eligible write method; tetap coverage gap, bukan clean API.
 - [x] Ekstrak nested JSON `href/url/uri/endpoint/link` sebagai navigasi saja;
   query-bearing, cross-origin, protocol-relative, arbitrary text dan action path
   difilter. Cap 12 level/100 unique; coverage issue mencatat filter/limit. Synthetic

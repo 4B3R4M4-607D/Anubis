@@ -1,5 +1,26 @@
 # Lab coverage matrix (2026-11-01)
 
+## Opt-in OpenAPI path discovery on seven local apps (2026-11-02)
+
+`--api-catalog` probes four fixed conventional paths per included origin using
+scoped GET requests, then indexes only recognized OpenAPI 3 / Swagger 2 JSON. The
+seven-app sweep used builtin-only mode, 1 thread, 1 rps, and a 25-request cap per
+app. All seven scans completed as partial within 6–25 requests. No app exposed a
+recognized catalog, so this validates request-budget behavior and confirms the
+existing synthetic parser tests remain the only positive catalog evidence. No
+non-GET catalog operations were eligible or sent. Summary:
+`anubis-data/training/20261101T235947-api-catalog-seven/summary.json`.
+
+| App | Scan ID | Requests | Status | Recognized catalogs |
+|---|---|---:|---|---:|
+| Juice Shop | `02c8178fcc25462f33e73014` | 22 | partial | 0 |
+| DVWA | `b060c0c12b4dd363eb5b8977` | 15 | partial | 0 |
+| VulnerableApp | `8eebd3502897357d53ec2834` | 24 | partial | 0 |
+| WebGoat | `2c15b2d24354b1250300f67b` | 25 | partial | 0 |
+| WebWolf | `05bc79471e93cacc1a78f4f6` | 25 | partial | 0 |
+| bWAPP | `ec8c2bd1b586e0c653055254` | 6 | partial | 0 |
+| VulnNodeApp | `7d58521d72cec45f7dc88c1c` | 25 | partial | 0 |
+
 ## Explicit JSON API echo classification (synthetic controls)
 
 The request-body scanner now distinguishes an API echo from an HTML-reflection
@@ -14,8 +35,9 @@ for the expected input-echo observation, not for vulnerability detection. Summar
 The separately tested control where JSON request input is reflected in an HTML
 response still yields a `potential` HTML lead. SQLi probes and deterministic SQLi
 evidence on explicitly supplied JSON requests are unchanged. This adds confidence
-to classification, not automatic API schema discovery; no matching positive/patched
-JSON API pair has been identified in the seven Docker apps.
+to classification, not API security coverage. The opt-in `--api-catalog` probes
+conventional document paths, but no matching positive/patched JSON API pair has
+been identified in the seven Docker apps.
 
 ## Fresh home first scan (2026-11-01)
 
@@ -505,8 +527,9 @@ Scan IDs: Juice Shop `59c82ade0dabf93a0493c407`, DVWA
 
 1. **Method profile.** The engine schedules GET and only POST actions the operator
    authorises (`--post-form`, `--request-file`). Top-level scalar JSON and urlencoded
-   request bodies are supported when explicitly supplied; automatic API catalog
-   parsing, nested JSON traversal, multipart, and API method discovery remain gaps.
+   request bodies are supported when explicitly supplied; API schema parsing is
+   opt-in via `--api-catalog`, while API input generation, nested JSON traversal,
+   multipart, and authenticated method discovery remain gaps.
    VulnerableApp's explicit login transport was exercised, but most API lessons and
    Juice Shop write endpoints stay unassessed.
 2. **Page budget.** bWAPP has 100+ lessons behind one menu; 60 pages does not reach

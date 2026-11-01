@@ -39,6 +39,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	var includes, excludes values
 	robots := fs.Bool("robots", false, "discover scoped robots.txt paths")
 	sitemap := fs.Bool("sitemap", false, "discover scoped sitemap.xml entries")
+	apiCatalog := fs.Bool("api-catalog", false, "probe four common same-origin OpenAPI/Swagger paths using GET")
 	requestFile := fs.String("request-file", "", "private JSON array of explicitly authorized GET/POST requests")
 	var postForms values
 	fs.Var(&postForms, "post-form", "authorize one exact POST form action URL; repeatable; credential forms remain manual")
@@ -261,7 +262,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return db.SaveResult(saveCtx, r)
-	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, ToolMaxRequests: *toolMaxRequests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, APICatalog: *apiCatalog, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, ToolMaxRequests: *toolMaxRequests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err

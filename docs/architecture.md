@@ -346,7 +346,10 @@ credentials, or path parameter values from the catalog. Synthetic engine fixture
 cover positive GET discovery, write-method suppression, template inventory,
 cross-origin server rejection, and catalog limits. None of the current seven lab
 apps exposed a recognized OpenAPI document in the fixed curriculum, so app-level
-catalog behavior remains unobserved.
+catalog behavior remains unobserved. The opt-in `--api-catalog` probe requests four
+fixed conventional paths per included origin using GET only; all requests use the
+same scope, rate and global request-budget boundary. Only recognized JSON catalogs
+are indexed, and the scan records their `openapi-catalog` source provenance.
 
 Other JSON responses may contribute links only from nested `href`, `url`, `uri`,
 `endpoint`, and `link` string fields. Candidates must be HTTP(S), same-origin,

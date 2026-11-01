@@ -1,5 +1,14 @@
 # Development checkpoints
 
+## 2026-11-02 — opt-in OpenAPI catalog discovery
+
+Added four-path, GET-only `--api-catalog` discovery per included origin, with the
+existing scope and request-budget enforcement. Recognized catalogs reuse the
+bounded parser; non-GET and parameterized routes stay ineligible. Synthetic tests,
+full race suite/build, and a seven-app loopback sweep passed. No Docker app exposed
+a catalog; per-app totals were 6–25 requests, and all scans remained partial.
+Summary: `20261101T235947-api-catalog-seven`. See [lab matrix](lab-coverage-matrix.md).
+
 ## 2026-11-01 — classify JSON response echoes as observations
 
 Request-body reflection now considers the response media type: an echoed JSON or
