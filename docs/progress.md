@@ -1,5 +1,27 @@
 # Current progress
 
+## 2026-11-01 — rotating CSRF normalization in parameter-name discovery
+
+A new DVWA parameter-name lesson exposed a false negative: low found exact
+parameter `name`, while impossible stopped before sending the candidate because
+its CSRF token rotates on each GET and the baseline comparator treated that as
+response instability. Parameter-name comparisons now normalize only the named
+hidden token field for baseline, candidate repeats and verifier baseline. Added a
+regression test that ensures token rotation disappears while real response changes
+remain visible.
+
+The persistent harness `scripts/train-dvwa-parameter-discovery.py` passed the
+authenticated low/impossible pair using pinned SecLists `web-parameter-names`,
+exact `name`, one candidate, 1 thread and 1 rps. Low scan
+`5ef7e047402e252dfd55c5ae`: one stable parameter lead and one potential from the
+built-in XSS check. Impossible scan `12a43ddcc8cdb475866edb83`: one stable
+parameter lead and zero XSS potentials. Both remain partial; parameter discovery
+is not an XSS verdict. Tokens are absent from output and artifacts. Summary:
+`anubis-data/training/20261101T190218-dvwa-parameter-discovery/summary.json`.
+Full validation after the code change passed `make check`, build, benchmark 67/67,
+and seven-app curriculum `20261101T190056-curriculum`; all seven scans partial.
+No external target ran.
+
 ## 2026-11-01 — exact SecLists route selection and WebWolf authenticated discovery
 
 Web content discovery now accepts exactly one `candidate_exact` or

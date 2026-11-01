@@ -1,5 +1,13 @@
 # Lab coverage matrix (2026-11-01)
 
+DVWA authenticated XSS GET endpoint plus pinned SecLists parameter-name discovery:
+exact `name`, max one, fresh token from the endpoint on impossible. Low scan
+`5ef7e047402e252dfd55c5ae` recorded one stable parameter lead and one built-in
+potential; impossible scan `12a43ddcc8cdb475866edb83` recorded one stable lead and
+zero XSS potentials. Session/token absent from artifacts. This demonstrates
+parameter input discovery plus negative verifier behavior, not verified XSS.
+Detailed summary: `anubis-data/training/20261101T190218-dvwa-parameter-discovery/summary.json`.
+
 ## Latest focused follow-up
 
 Authenticated WebWolf `GET /WebWolf/` + pinned SecLists content list used

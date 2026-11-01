@@ -1,5 +1,15 @@
 # Developer handoff
 
+Latest follow-up: parameter-name discovery now normalizes only the operator-named
+rotating CSRF field when comparing responses. DVWA low/impossible pair reached
+exact `name`: low had one parameter lead and one built-in potential; impossible
+had one lead and zero XSS potentials. Scans
+`5ef7e047402e252dfd55c5ae` / `12a43ddcc8cdb475866edb83`; persistent summary
+`anubis-data/training/20261101T190218-dvwa-parameter-discovery/summary.json`.
+Both are partial and this is not verified XSS. Full checks and seven-app
+curriculum passed (`20261101T190056-curriculum`, all partial); no external target.
+Source checkpoint pending. Harness: `scripts/train-dvwa-parameter-discovery.py`.
+
 Latest continuation (2026-11-01): content discovery supports exact selection
 (`candidate_exact`) as well as substring selection. This lets an operator choose a
 specific reviewed SecLists entry without depending on the first substring match.

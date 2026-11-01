@@ -261,7 +261,9 @@ component is present. The baseline is repeated and each candidate is requested
 twice; the default value is a plain alphanumeric marker, or an operator may supply a
 safe value from letters, digits, dot, underscore and hyphen when a typed parameter
 needs a valid baseline (for example `id=1`). Unstable or truncated responses fail
-closed. A stable difference is recorded as a parameter observation and queued for
+closed. For a token-protected GET form, only the explicitly named hidden
+`token_field` is normalized when comparing the repeated baseline and candidate
+responses; changes elsewhere remain visible. A stable difference is recorded as a parameter observation and queued for
 the existing deterministic GET checks. It is not a vulnerability verdict. Each
 selected candidate costs two discovery requests, plus the normal verifier spend. SecLists
 `Discovery/Web-Content/burp-parameter-names.txt` is pinned at commit

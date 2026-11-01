@@ -1,5 +1,25 @@
 # Development checkpoints
 
+## 2026-11-01 — CSRF-aware SecLists parameter-name discovery pair
+
+Fixed parameter-name discovery baselines for tokenized GET forms. Fresh hidden
+token values are now normalized by the explicitly declared `token_field` when
+comparing baseline/control and candidate repeats; other response changes remain
+significant. Regression covers both dynamic token equality and a real body delta.
+The initial impossible-level run revealed the bug (`unstable-baseline-control`,
+candidate untried); after the fix, the persistent harness
+`scripts/train-dvwa-parameter-discovery.py` passed on both DVWA levels.
+
+Pinned SecLists exact `name`, max 1: low scan `5ef7e047402e252dfd55c5ae` yielded
+one parameter lead plus one built-in potential; impossible scan
+`12a43ddcc8cdb475866edb83` yielded one parameter lead and zero XSS potentials.
+Artifacts and summary remain under
+`anubis-data/training/20261101T190218-dvwa-parameter-discovery/`. Sessions/tokens
+were checked absent. Both scans are partial; this does not claim XSS verification.
+After the code change: `make check`, build, labelled benchmark 67/67, and all
+seven lab seeds passed (`20261101T190056-curriculum`; all partial). No external
+target ran. Source checkpoint pending.
+
 ## 2026-11-01 — exact SecLists route selector and authenticated WebWolf lesson
 
 Added `candidate_exact` as an alternative to `candidate_contains` for bounded

@@ -1,5 +1,18 @@
 # Hermes development log
 
+## Follow-up — CSRF-aware parameter-name discovery on DVWA (2026-11-01)
+
+The first paired lesson found `name` at low but the impossible control stopped
+before its candidate because each GET rotates `user_token`. Added token-field
+normalization to parameter-name baseline/control and candidate signatures, plus a
+regression preserving real response deltas. Persistent harness
+`scripts/train-dvwa-parameter-discovery.py` now passes both: low
+`5ef7e047402e252dfd55c5ae` (one parameter lead, one built-in potential), impossible
+`12a43ddcc8cdb475866edb83` (one lead, zero XSS potentials). Sessions/tokens are
+absent from artifacts. This is input discovery, not verified XSS. After code
+change `make check`, build, 67/67 benchmark and seven-app curriculum passed
+(`20261101T190056-curriculum`; all partial); no external target ran.
+
 ## Follow-up — exact SecLists content selection and WebWolf route observation (2026-11-01)
 
 Content discovery gained a `candidate_exact` selector alongside

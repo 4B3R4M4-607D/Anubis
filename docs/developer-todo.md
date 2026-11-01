@@ -1,11 +1,11 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terkini `c3c4081` menambahkan selector
-exact content discovery dan WebWolf training. `make check`, build, benchmark
-67/67, dan tujuh-lab curriculum lulus; summary
-`20261101T185533-curriculum`. WebWolf route discovery dengan cookie menemukan
-`/WebWolf/files` (HTTP 200) dengan satu SecLists candidate exact; tidak ada temuan
-kerentanan. Lanjutkan prioritas operasional berikutnya.
+Terakhir diperbarui: 2026-11-01. Checkpoint terbaru akan dicatat setelah perbaikan
+normalisasi token untuk parameter-name discovery di-commit. `make check`, build,
+benchmark 67/67 dan tujuh-lab curriculum lulus; summary
+`20261101T190056-curriculum`. Lesson DVWA low/impossible menemukan parameter
+`name` pada keduanya, dengan satu potential pada low dan nol pada impossible.
+Lihat `20261101T190218-dvwa-parameter-discovery/summary.json`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -133,6 +133,10 @@ make those checks part of Anubis.
   (`scripts/train-webwolf-jwt-post.py`, scan `a5b09d38e1fcc33f53441288`); ini akses/
   method coverage, bukan vulnerability verdict atau OAST integration. Tidak ada
   safe query endpoint yang ditemukan untuk parameter-name fuzzing.
+- [x] Lesson parameter-name pada endpoint GET DVWA dengan kontrol low/impossible:
+  exact `name`, satu kandidat pinned, token segar untuk impossible. Kedua level
+  menemukan input; low mengantre satu potential XSS dan impossible nol. Ini bukan
+  temuan XSS terverifikasi.
 - [ ] Lanjutkan parameter-name lessons hanya pada lab/endpoint yang memiliki query
   GET aman dengan known positive/patched controls; jangan mengirim fuzz ke callback
   receivers atau menyimpulkan tidak ada parameter dari root/prefix terbatas.

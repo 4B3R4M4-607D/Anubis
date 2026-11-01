@@ -571,6 +571,21 @@ func TestNormalizeHTMLTokenHandlesDVWASingleQuotedInput(t *testing.T) {
 	}
 }
 
+func TestParameterResponseSignatureNormalizesFreshCSRFToken(t *testing.T) {
+	makeResponse := func(token string) response {
+		return response{Status: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: []byte("<html><input type='hidden' name='user_token' value='" + token + "' /><p>Stable</p></html>")}
+	}
+	first := parameterResponseSignature(makeResponse("first-token"), "http://lab.example/x?Submit=Submit", "", "", "user_token")
+	second := parameterResponseSignature(makeResponse("second-token"), "http://lab.example/x?Submit=Submit", "", "", "user_token")
+	if first != second {
+		t.Fatalf("fresh CSRF tokens made the parameter baseline unstable: %q != %q", first, second)
+	}
+	changed := response{Status: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: []byte("<html><input type='hidden' name='user_token' value='third-token' /><p>Changed</p></html>")}
+	if first == parameterResponseSignature(changed, "http://lab.example/x?Submit=Submit", "", "", "user_token") {
+		t.Fatal("token normalization hid a real response change")
+	}
+}
+
 func TestContentResponseSignatureNormalizesDynamic404PathAndTimestamp(t *testing.T) {
 	firstURL := "http://lab.example/WebWolf/.anubis-missing-scan-a"
 	secondURL := "http://lab.example/WebWolf/.anubis-missing-scan-b"

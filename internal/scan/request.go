@@ -549,7 +549,7 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 		e.stopContentDiscovery(index, len(selected), requestErr)
 		return
 	}
-	if baseline.Truncated || control.Truncated || parameterResponseSignature(baseline, spec.URL, "", "") != parameterResponseSignature(control, spec.URL, "", "") {
+	if baseline.Truncated || control.Truncated || parameterResponseSignature(baseline, spec.URL, "", "", spec.TokenField) != parameterResponseSignature(control, spec.URL, "", "", spec.TokenField) {
 		e.result.WordlistRuns[index].StopReason = "unstable-baseline-control"
 		e.result.WordlistRuns[index].Untried = len(selected)
 		e.issue("coverage", spec.URL, "parameter discovery stopped because the baseline response was unstable or truncated")
@@ -600,12 +600,12 @@ func (e *Engine) discoverParameterNames(ctx context.Context, contextID string, s
 		if !normalizeMarker {
 			signatureMarker = ""
 		}
-		firstSig := parameterResponseSignature(first, probe.URL, name, signatureMarker)
-		secondSig := parameterResponseSignature(second, probe.URL, name, signatureMarker)
+		firstSig := parameterResponseSignature(first, probe.URL, name, signatureMarker, spec.TokenField)
+		secondSig := parameterResponseSignature(second, probe.URL, name, signatureMarker, spec.TokenField)
 		if first.Status == http.StatusNotFound || first.Status == http.StatusUnauthorized || first.Status == http.StatusForbidden || firstSig != secondSig {
 			continue
 		}
-		baseSig := parameterResponseSignature(control, spec.URL, "", "")
+		baseSig := parameterResponseSignature(control, spec.URL, "", "", spec.TokenField)
 		if firstSig == baseSig {
 			continue
 		}
@@ -959,7 +959,10 @@ func normalizeHTMLToken(body []byte, field string) []byte {
 	}
 }
 
-func parameterResponseSignature(r response, requestURL, name, marker string) string {
+func parameterResponseSignature(r response, requestURL, name, marker, tokenField string) string {
+	if tokenField != "" {
+		r.Body = normalizeHTMLToken(r.Body, tokenField)
+	}
 	signature := contentResponseSignature(r, requestURL)
 	for _, value := range []string{marker, url.QueryEscape(marker), name, url.QueryEscape(name)} {
 		if value != "" {
