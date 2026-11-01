@@ -58,6 +58,7 @@ type Result struct {
 	Evidence           []EvidenceRecord    `json:"evidence_records,omitempty"`
 	WordlistRuns       []WordlistRun       `json:"wordlist_runs,omitempty"`
 	ToolStages         []ToolStageArtifact `json:"tool_stages,omitempty"`
+	ToolRuns           []ToolRun           `json:"tool_runs,omitempty"`
 	Correlations       []Correlation       `json:"correlations,omitempty"`
 	ID                 string              `json:"id"`
 	Status             string              `json:"status"`
@@ -79,6 +80,20 @@ type Result struct {
 	Toolchain       map[string]string `json:"toolchain"`
 	RequestHeaders  []string          `json:"request_headers,omitempty"` // Names only.
 	HeaderOrigins   []string          `json:"header_origins,omitempty"`
+}
+
+// ToolRun ties one execution to its binary/template provenance and request use.
+// It contains no command arguments, payloads, credentials, or raw tool output.
+type ToolRun struct {
+	Name           string        `json:"name"`
+	Status         string        `json:"status"`
+	Version        string        `json:"version,omitempty"`
+	BinarySHA256   string        `json:"binary_sha256,omitempty"`
+	TemplateSHA256 string        `json:"template_sha256,omitempty"`
+	Requests       int           `json:"requests"`
+	Allowance      int           `json:"allowance,omitempty"`
+	Findings       int           `json:"findings"`
+	Duration       time.Duration `json:"duration_ns"`
 }
 
 // ToolStageArtifact records integrity metadata for one optional external-tool

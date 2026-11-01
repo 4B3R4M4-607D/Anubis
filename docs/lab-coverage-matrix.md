@@ -1,5 +1,15 @@
 # Lab coverage matrix (2026-11-01)
 
+External-tool run provenance integration: Nuclei v3.11.1 exact `git-config`
+template on `gitconfig-exposed` produced one potential (`8dc70de8528ccaf9d741a383`);
+`gitconfig-patched-404` produced zero Nuclei findings
+(`5778d0ee24b0c31d2f9b0a53`). Both used one proxied request and recorded identical
+binary SHA-256 `c4958814…` and template SHA-256 `ed8b2937…`, plus cap 8, duration,
+status and finding count. Separately, Dalfox v3.2.4 on local VulnNodeApp was stopped
+at its explicit two-request cap (`fe37e1dd436a2b34aefd2a9f`); the result records
+`cancelled`, binary hash, requests 2/2 and zero findings. These are controlled local
+integrations, not broad scanner accuracy claims.
+
 Latest seven-app regression after scan-scoped tool installation and custom tool
 budget: `20261101T202044-curriculum`. All seeds reached; 688 requests; all seven
 scans partial. Synthetic benchmark 67/67. The curriculum is builtin-only and checks

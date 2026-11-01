@@ -1,5 +1,26 @@
 # Development checkpoints
 
+## 2026-11-01 — per-tool execution provenance and Nuclei pair
+
+Added `tool_runs` to persisted results. Each Katana/Nuclei/Dalfox/sqlmap execution
+records completion/cancellation status, binary version and SHA-256, Nuclei template
+SHA-256 where relevant, proxied request count, allocated allowance, finding count,
+and duration. Reports expose these fields without command arguments, raw tool output,
+credentials or payloads. Budget-denied tools are classified as cancelled when the
+gateway reports a reserve/cap stop.
+
+End-to-end local Nuclei v3.11.1 `git-config` pair: `gitconfig-exposed` yielded one
+potential in scan `8dc70de8528ccaf9d741a383`; `gitconfig-patched-404` yielded zero in
+`5778d0ee24b0c31d2f9b0a53`. Each spent 1/8 requests and recorded the same binary and
+template digests. Dalfox v3.2.4 on local VulnNodeApp stopped at a two-request cap and
+persisted `cancelled`, 2/2 requests, the binary digest and zero findings
+(`fe37e1dd436a2b34aefd2a9f`).
+
+Validation: `make check` (vet + race), `make build`, benchmark 67/67, and curriculum
+`20261101T203244-curriculum` (7/7 seeds, 688 requests, all partial). The curriculum
+is builtin-only; external tools were validated in the separate loopback scans above.
+No external target. Commit to be recorded after commit.
+
 ## 2026-11-01 — report per-tool allowance and spend
 
 Extended result provenance with `tool_request_limits`, populated when each

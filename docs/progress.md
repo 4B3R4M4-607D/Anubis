@@ -1,5 +1,19 @@
 # Current progress
 
+## 2026-11-01 — persisted per-tool execution provenance
+
+Result JSON and reports now expose one execution record per network scanner stage:
+status, binary version/hash, Nuclei template hash, proxied requests, per-phase
+allowance, finding count, and duration. No raw command/output or payload is stored.
+Gateway cap/reserve stops map to `cancelled` instead of `failed`.
+
+Validated with local Nuclei positive/patched `git-config` fixtures: one potential on
+exposed, zero on patched 404, one request each, identical binary/template hashes.
+Dalfox was deliberately stopped at a two-request cap and persisted a cancelled run
+record. `make check`, build, benchmark 67/67 and seven-app curriculum
+`20261101T203244-curriculum` (7/7 seeds, 688 requests, all partial) passed. No
+external target ran.
+
 ## 2026-11-01 — per-tool allowance and spend reporting
 
 Each external tool phase now records its allocated request allowance. Reports show

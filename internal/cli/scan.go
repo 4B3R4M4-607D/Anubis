@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -358,6 +359,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		initialToolPlan = verifierToolPlan(*skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0)
 	}
 	e.SetToolPlan(initialToolPlan)
+	toolRuns := []model.ToolRun{}
 	var gateway *scan.Gateway
 	var network adapters.NetworkOptions
 	seeds := []string{}
@@ -400,9 +402,12 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			network = adapters.NetworkOptions{Manager: m, Proxy: gateway.URL, CAFile: gateway.CAFile, Scratch: filepath.Join(paths.Artifacts, e.ID()), Threads: *threads, Rate: *rate, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub}
 			if _, _, err = m.Snapshot("katana"); err == nil && !*skipKatana {
 				e.SetToolPhase("katana")
+				started := time.Now()
+				before := e.ToolStats()["katana"]
 				toolCtx, finishTool := gateway.ToolContext(ctx)
 				discovered, crawlErr := network.Katana(toolCtx, seeds)
 				finishTool()
+				toolRuns = append(toolRuns, makeToolRun("katana", runStatus(crawlErr, ctx, gateway.Issues()...), versions, "", e.ToolStats()["katana"]-before, e.ToolRequestLimits()["katana"], 0, time.Since(started)))
 				e.AddSeeds(discovered)
 				if crawlErr != nil {
 					message := e.Scrub(crawlErr.Error())
@@ -415,6 +420,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		}
 	}
 	result := e.Run(ctx)
+	var sqlmapStarted time.Time
+	sqlmapBefore, sqlmapFindings := 0, 0
+	sqlmapStatus := "completed"
 	if gateway != nil && ctx.Err() == nil {
 		targets := []string{}
 		seenTargets := map[string]bool{}
@@ -466,6 +474,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			if tool == "nuclei" || tool == "dalfox" {
 				var findings []model.Finding
 				var runErr error
+				started := time.Now()
+				before := e.ToolStats()[tool]
 				toolCtx, finishTool := gateway.ToolContext(ctx)
 				switch tool {
 				case "nuclei":
@@ -476,6 +486,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 					findings, runErr = network.DalfoxSelected(toolCtx, dalfoxCandidates)
 				}
 				finishTool()
+				templateHash := ""
+				if tool == "nuclei" {
+					templateHash = templateLock.SHA256
+				}
+				toolRuns = append(toolRuns, makeToolRun(tool, runStatus(runErr, ctx, gateway.Issues()...), versions, templateHash, e.ToolStats()[tool]-before, e.ToolRequestLimits()[tool], len(findings), time.Since(started)))
 				result.Findings = append(result.Findings, findings...)
 				if runErr != nil {
 					message := e.Scrub(toolFailureMessage(tool, runErr, gateway.Issues(), e.ToolStats()[tool], result.ToolRequestLimit, *toolMaxRequests))
@@ -486,20 +501,28 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		}
 		if len(sqlmapTargets) > 0 {
 			e.SetToolPhase("sqlmap")
+			sqlmapStarted = time.Now()
+			sqlmapBefore = e.ToolStats()["sqlmap"]
 		}
 		for _, target := range sqlmapTargets {
 			toolCtx, finishTool := gateway.ToolContext(ctx)
 			findings, err := network.SQLMap(toolCtx, target, *sqlmapParam)
 			finishTool()
 			result.Findings = append(result.Findings, findings...)
+			sqlmapFindings += len(findings)
 			if err != nil {
+				sqlmapStatus = runStatus(err, ctx, gateway.Issues()...)
 				message := e.Scrub(toolFailureMessage("sqlmap", err, gateway.Issues(), e.ToolStats()["sqlmap"], result.ToolRequestLimit, *toolMaxRequests))
 				fmt.Fprintln(errOut, message)
 				issues = append(issues, model.Issue{Stage: "sqlmap", Reason: message})
 			}
 		}
+		if len(sqlmapTargets) > 0 {
+			toolRuns = append(toolRuns, makeToolRun("sqlmap", sqlmapStatus, versions, "", e.ToolStats()["sqlmap"]-sqlmapBefore, e.ToolRequestLimits()["sqlmap"], sqlmapFindings, time.Since(sqlmapStarted)))
+		}
 		result.Issues = append(result.Issues, gateway.Issues()...)
 	}
+	result.ToolRuns = append(result.ToolRuns, toolRuns...)
 	var staticFindings []model.Finding
 	var staticErr error
 	if !*builtinOnly || *resumeSemgrep {
@@ -672,6 +695,30 @@ func hasWildcardScope(rules []scope.Rule) bool {
 		}
 	}
 	return false
+}
+
+func runStatus(err error, ctx context.Context, gatewayIssues ...model.Issue) string {
+	if err == nil {
+		return "completed"
+	}
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return "cancelled"
+	}
+	for _, issue := range gatewayIssues {
+		if strings.Contains(strings.ToLower(issue.Reason), "request budget reserved") {
+			return "cancelled"
+		}
+	}
+	return "failed"
+}
+
+func makeToolRun(name, status string, versions map[string]string, templateSHA string, requests, allowance, findings int, duration time.Duration) model.ToolRun {
+	version, binarySHA := "", ""
+	if value := versions[name]; value != "" {
+		version, binarySHA, _ = strings.Cut(value, " sha256:")
+	}
+	return model.ToolRun{Name: name, Status: status, Version: version, BinarySHA256: binarySHA,
+		TemplateSHA256: templateSHA, Requests: requests, Allowance: allowance, Findings: findings, Duration: duration}
 }
 
 func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei bool) []string {

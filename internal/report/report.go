@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"anubis/internal/model"
 )
@@ -64,6 +65,14 @@ func Summary(w io.Writer, r model.Result) {
 			parts = append(parts, fmt.Sprintf("%s=%d/%d", tool, used, r.ToolRequestLimits[tool]))
 		}
 		fmt.Fprintf(w, "External-tool allowance/used: %s\n", strings.Join(parts, " "))
+	}
+	for _, run := range r.ToolRuns {
+		fmt.Fprintf(w, "Tool run %s: %s version=%s requests=%d/%d findings=%d duration=%s binary_sha256=%s",
+			run.Name, run.Status, run.Version, run.Requests, run.Allowance, run.Findings, run.Duration.Round(time.Millisecond), run.BinarySHA256)
+		if run.TemplateSHA256 != "" {
+			fmt.Fprintf(w, " templates_sha256=%s", run.TemplateSHA256)
+		}
+		fmt.Fprintln(w)
 	}
 	if len(r.RequestsByStage) > 0 {
 		stages := make([]string, 0, len(r.RequestsByStage))

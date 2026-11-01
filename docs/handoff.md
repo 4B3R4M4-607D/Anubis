@@ -1,5 +1,13 @@
 # Developer handoff
 
+Latest addition records each external scanner execution under `tool_runs` with
+status, binary version/SHA-256, template SHA-256, requests/allowance, findings and
+duration. Local Nuclei `git-config` positive/patched fixture scans are
+`8dc70de8528ccaf9d741a383` / `5778d0ee24b0c31d2f9b0a53`; Dalfox cap cancellation is
+`fe37e1dd436a2b34aefd2a9f`. Full checks, 67-case benchmark, and seven-app
+`20261101T203244-curriculum` passed. No external target ran. The curriculum is
+builtin-only; see the separate tool scans for external adapter accounting.
+
 Checkpoint `6390db4`: reports now include both the global `tool_request_limit` and per-phase
 `tool_request_limits`, rendered as actual request spend over allocated allowance.
 This is exercised by unit/report tests; the seven-app builtin-only curriculum

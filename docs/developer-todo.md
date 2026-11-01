@@ -312,10 +312,12 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   pada kandidat built-in; target harus memiliki query dan lolos scope. bWAPP low
   menghasilkan Dalfox candidates. Historical high-level run tanpa temuan bukan
   kontrol negatif yang valid; endpoint tetap memantulkan marker mentah pada level high.
-- [~] Nuclei exact-template `git-config` diuji pada fixture loopback synthetic:
-  positive mengeluarkan satu potential, patched 404 tidak mengeluarkan Nuclei
-  finding, masing-masing satu tool request. Adapter/provenance teruji; app-level
-  template positif/patched pair dan akurasi lebih luas masih perlu.
+- [x] Nuclei exact-template `git-config` diuji end-to-end melalui CLI di fixture
+  loopback `gitconfig-exposed` / `gitconfig-patched-404`: positive mengeluarkan satu
+  Nuclei potential, patched 404 tidak mengeluarkan finding; masing-masing satu
+  request. Result mengikat versi/hash binary, hash template, requests/allowance,
+  durasi dan jumlah findings pada satu tool run. Ini fixture pair terkontrol, bukan
+  bukti akurasi luas pada production app.
 - [x] Semgrep managed adapter diuji pada fixture JS positif/patched: source
   `location.hash -> innerHTML` menghasilkan satu potential, `DOMPurify.sanitize`
   tidak. Timeout rule dinaikkan dari default 5 ke 10 detik; regression argument
@@ -346,12 +348,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   `20261101T202044-curriculum` 7/7 seed, 688 request; benchmark 67/67.
 - [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai
   potential.
-- [~] Catat tool/version/template snapshot, request spend dan limit. `toolchain`,
-  `requests_by_stage`, `requests_by_tool`, `tool_request_limit`, dan per-phase
-  `tool_request_limits` kini tercatat serta diringkas di report. Per-scan managed
-  tool selection menghilangkan tools yang tidak dipakai. Template digest sudah
-  dicatat dalam toolchain; hasil belum mengikat request spend ke snapshot hash di
-  level tiap tool.
+- [x] Catat tool/version/template snapshot, request spend dan limit. `toolchain`,
+  `requests_by_stage`, `requests_by_tool`, cap global/per-phase, serta `tool_runs`
+  kini mengikat status, versi/hash binary, hash template, request/allowance, durasi,
+  dan jumlah findings. Per-scan managed tool selection menghilangkan tools yang
+  tidak dipakai. CLI Nuclei positive/patched fixture pair diverged as expected.
 
 ## 4. OAST: buktikan collector sebelum verifier
 

@@ -38,3 +38,13 @@ func (e *Engine) ToolStats() map[string]int {
 	}
 	return result
 }
+
+func (e *Engine) ToolRequestLimits() map[string]int {
+	e.http.mu.Lock()
+	defer e.http.mu.Unlock()
+	result := make(map[string]int, len(e.result.ToolRequestLimits))
+	for name, limit := range e.result.ToolRequestLimits {
+		result[name] = limit
+	}
+	return result
+}

@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"anubis/internal/model"
 )
@@ -194,6 +196,33 @@ func TestRequiredScanTools(t *testing.T) {
 	got = requiredScanTools(false, false, false, false, false, false, false)
 	if strings.Join(got, ",") != "semgrep,katana,nuclei,dalfox" {
 		t.Fatalf("default scan tools = %v", got)
+	}
+}
+
+func TestToolRunCapturesOnlyApprovedProvenance(t *testing.T) {
+	run := makeToolRun("nuclei", "completed", map[string]string{"nuclei": "v3.11.1 sha256:abc123"}, "templates456", 7, 10, 2, time.Second)
+	if run.Version != "v3.11.1" || run.BinarySHA256 != "abc123" || run.TemplateSHA256 != "templates456" || run.Requests != 7 || run.Allowance != 10 || run.Findings != 2 {
+		t.Fatalf("unexpected tool run record: %+v", run)
+	}
+}
+
+func TestToolRunStatus(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	if got := runStatus(nil, context.Background()); got != "completed" {
+		t.Fatalf("success status = %q", got)
+	}
+	if got := runStatus(context.DeadlineExceeded, context.Background()); got != "cancelled" {
+		t.Fatalf("deadline status = %q", got)
+	}
+	if got := runStatus(errors.New("tool exited after request denial"), context.Background(), model.Issue{Reason: "request budget reserved for built-in verification"}); got != "cancelled" {
+		t.Fatalf("gateway budget status = %q", got)
+	}
+	cancel()
+	if got := runStatus(context.Canceled, ctx); got != "cancelled" {
+		t.Fatalf("cancel status = %q", got)
+	}
+	if got := runStatus(errors.New("bad output"), context.Background()); got != "failed" {
+		t.Fatalf("failure status = %q", got)
 	}
 }
 
