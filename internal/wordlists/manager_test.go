@@ -89,6 +89,22 @@ func TestCandidateSelectionIsFilteredDeduplicatedAndBounded(t *testing.T) {
 	}
 }
 
+func TestContentPathsExactSelectsExactEntry(t *testing.T) {
+	content := []byte("_files\nfiles\n")
+	digest := sha256.Sum256(content)
+	entry := Entry{ID: "fixture-content", Commit: "deadbeef", Path: "Discovery/Web-Content/test.txt", SHA256: hex.EncodeToString(digest[:]), Bytes: int64(len(content)), Lines: 2}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(content) }))
+	defer server.Close()
+	m := Manager{Dir: filepath.Join(t.TempDir(), "wordlists"), Client: server.Client(), entries: []Entry{entry}, baseURL: server.URL}
+	if err := m.Install(context.Background(), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	selected, input, deduplicated, filtered, limited, gotHash, err := m.ContentPathsExact(entry.ID, "files", 1)
+	if err != nil || len(selected) != 1 || selected[0] != "files" || input != 2 || deduplicated != 0 || filtered != 1 || limited != 0 || gotHash != entry.SHA256 {
+		t.Fatalf("unexpected exact path selection: selected=%q counts=%d/%d/%d/%d hash=%s err=%v", selected, input, deduplicated, filtered, limited, gotHash, err)
+	}
+}
+
 func TestContentPathsNormalizeAndRejectTraversalOrURLSyntax(t *testing.T) {
 	content := []byte("/admin.php\nadmin.php\n../admin.php\n%2e%2e/admin.php\nadmin/\n/admin/\n?x=1\nhttps://host/path\napi/v1/\nlogout.php\n")
 	expectedDigest := sha256.Sum256(content)

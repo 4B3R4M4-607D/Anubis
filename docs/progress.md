@@ -1,5 +1,25 @@
 # Current progress
 
+## 2026-11-01 — exact SecLists route selection and WebWolf authenticated discovery
+
+Web content discovery now accepts exactly one `candidate_exact` or
+`candidate_contains` selector. This resolves an ambiguity found during WebWolf
+training: substring `files` selected `_files` earlier in SecLists order, while the
+intended route entry was exactly `files`. Added exact selection through the
+verified wordlist manager, validation and regression coverage. No corpus or
+manifest contents changed. Non-matching candidates now leave a coverage diagnostic
+with status and content type, without recording response bodies or candidate
+payloads. Explicit request-file `Accept` overrides the default negotiation header.
+
+`scripts/train-webwolf-content-discovery.py` passed against the local authenticated
+WebWolf fixture. Scan `d0a0081fa844cd12e25bebb3`: one exact candidate, `/WebWolf/files`
+observed HTTP 200, 5 total requests, one thread, 1 request/second, and no cookie
+leak in CLI output or artifacts. This is route discovery, not a vulnerability
+finding. Full validation passed: `make check` (vet and race), build, 67/67 labelled
+benchmark, and all seven local apps reached their curriculum seeds; summary
+`20261101T185533-curriculum`. All seven scans remain partial. No external target
+was scanned.
+
 ## 2026-11-01 — H2 error signature and VulnerableApp positive/patched pair
 
 The first endpoint-specific VulnerableApp lesson correctly found `id` but did not

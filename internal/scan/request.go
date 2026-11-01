@@ -3,6 +3,7 @@ package scan
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -133,6 +134,7 @@ type PathTraversalSpec struct {
 type ContentDiscoverySpec struct {
 	Wordlist          string `json:"wordlist"`
 	CandidateContains string `json:"candidate_contains"`
+	CandidateExact    string `json:"candidate_exact,omitempty"`
 	MaxCandidates     int    `json:"max_candidates"`
 }
 
@@ -200,8 +202,17 @@ func validateRequest(s RequestSpec) error {
 	}
 	if s.ContentDiscovery != nil {
 		p := s.ContentDiscovery
-		if s.Method != "GET" || s.PathTraversal != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.Body != "" || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/") || p.Wordlist == "" || p.CandidateContains == "" || len(p.CandidateContains) > 128 || p.MaxCandidates < 1 || p.MaxCandidates > 25 || strings.ContainsAny(p.CandidateContains, "\r\n\x00") {
-			return fmt.Errorf("content discovery requires a queryless GET directory URL, a pinned wordlist, substring filter and max_candidates 1..25")
+		filterCount := 0
+		for _, filter := range []string{p.CandidateContains, p.CandidateExact} {
+			if filter != "" {
+				filterCount++
+				if len(filter) > 128 || strings.ContainsAny(filter, "\r\n\x00") {
+					return fmt.Errorf("content discovery filter is invalid")
+				}
+			}
+		}
+		if s.Method != "GET" || s.PathTraversal != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.Body != "" || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/") || p.Wordlist == "" || filterCount != 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
+			return fmt.Errorf("content discovery requires a queryless GET directory URL, pinned wordlist, one exact or substring filter and max_candidates 1..25")
 		}
 	}
 	if s.ParameterDiscovery != nil {
@@ -338,12 +349,30 @@ func (e *Engine) discoverContentPaths(ctx context.Context, contextID string, spe
 	if source == nil {
 		source = wordlists.Manager{Dir: e.options.WordlistsDir}
 	}
-	selected, input, deduplicated, filtered, limited, digest, err := source.ContentPaths(p.Wordlist, p.CandidateContains, p.MaxCandidates)
+	var selected []string
+	var input, deduplicated, filtered, limited int
+	var digest string
+	var err error
+	if p.CandidateExact != "" {
+		if exactSource, ok := source.(interface {
+			ContentPathsExact(string, string, int) ([]string, int, int, int, int, string, error)
+		}); ok {
+			selected, input, deduplicated, filtered, limited, digest, err = exactSource.ContentPathsExact(p.Wordlist, p.CandidateExact, p.MaxCandidates)
+		} else {
+			err = fmt.Errorf("wordlist source does not support exact path selection")
+		}
+	} else {
+		selected, input, deduplicated, filtered, limited, digest, err = source.ContentPaths(p.Wordlist, p.CandidateContains, p.MaxCandidates)
+	}
 	safe := make([]string, 0, len(selected))
 	seen := map[string]bool{}
 	for _, candidate := range selected {
 		normalized, ok := wordlists.NormalizeContentPath(candidate)
-		if !ok || !strings.Contains(normalized, p.CandidateContains) {
+		matches := strings.Contains(normalized, p.CandidateContains)
+		if p.CandidateExact != "" {
+			matches = normalized == p.CandidateExact
+		}
+		if !ok || !matches {
 			filtered++
 			continue
 		}
@@ -379,6 +408,7 @@ func (e *Engine) discoverContentPaths(ctx context.Context, contextID string, spe
 		contentPathURL(base, ".anubis-missing-"+e.ID()+"-b"),
 	}
 	controlSignatures := make([]string, 0, len(controlURLs))
+	controlResponses := make([]response, 0, len(controlURLs))
 	for _, raw := range controlURLs {
 		control, requestErr := e.http.request(ctx, RequestSpec{URL: raw, Method: http.MethodGet, Headers: spec.Headers}, stageCrawl)
 		if requestErr != nil {
@@ -393,11 +423,14 @@ func (e *Engine) discoverContentPaths(ctx context.Context, contextID string, spe
 			return
 		}
 		controlSignatures = append(controlSignatures, contentResponseSignature(control, raw))
+		controlResponses = append(controlResponses, control)
 	}
 	if controlSignatures[0] != controlSignatures[1] {
 		e.result.WordlistRuns[index].StopReason = "unstable-not-found-control"
 		e.result.WordlistRuns[index].Untried = len(selected)
-		e.issue("coverage", spec.URL, "content discovery stopped because not-found controls were unstable (possible soft-404 or dynamic response)")
+		firstHash := sha256.Sum256([]byte(controlSignatures[0]))
+		secondHash := sha256.Sum256([]byte(controlSignatures[1]))
+		e.issue("coverage", spec.URL, fmt.Sprintf("content discovery stopped because not-found controls were unstable (possible soft-404 or dynamic response; status=%d/%d content_type=%q/%q signature_sha256=%x/%x)", controlResponses[0].Status, controlResponses[1].Status, controlResponses[0].Header.Get("Content-Type"), controlResponses[1].Header.Get("Content-Type"), firstHash[:6], secondHash[:6]))
 		return
 	}
 	for _, candidate := range selected {
@@ -425,6 +458,7 @@ func (e *Engine) discoverContentPaths(ctx context.Context, contextID string, spe
 			return
 		}
 		if response.Status == http.StatusNotFound || contentResponseSignature(response, raw) == controlSignatures[0] {
+			e.issue("coverage", spec.URL, fmt.Sprintf("content discovery candidate had no route difference (status=%d content_type=%q)", response.Status, response.Header.Get("Content-Type")))
 			continue
 		}
 		e.result.WordlistRuns[index].Matches++

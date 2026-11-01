@@ -378,12 +378,17 @@ func TestContentDiscoveryValidationRequiresBoundedQuerylessGETDirectory(t *testi
 	if err := validateRequest(valid); err != nil {
 		t.Fatalf("valid content discovery rejected: %v", err)
 	}
+	exact := RequestSpec{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateExact: "files", MaxCandidates: 1}}
+	if err := validateRequest(exact); err != nil {
+		t.Fatalf("valid exact content discovery rejected: %v", err)
+	}
 	cases := []RequestSpec{
 		{URL: "http://lab.example/?q=x", Method: "GET", ContentDiscovery: valid.ContentDiscovery},
 		{URL: "http://lab.example/", Method: "POST", ContentDiscovery: valid.ContentDiscovery},
 		{URL: "http://lab.example", Method: "GET", ContentDiscovery: valid.ContentDiscovery},
 		{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "", MaxCandidates: 5}},
 		{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 26}},
+		{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "files", CandidateExact: "files", MaxCandidates: 1}},
 	}
 	for _, spec := range cases {
 		if err := validateRequest(spec); err == nil {
@@ -563,6 +568,16 @@ func TestNormalizeHTMLTokenHandlesDVWASingleQuotedInput(t *testing.T) {
 	two := []byte(`<html><input type='hidden' name='user_token' value='token-two' /><p>Hello</p></html>`)
 	if gotOne, gotTwo := string(normalizeHTMLToken(one, "user_token")), string(normalizeHTMLToken(two, "user_token")); gotOne != gotTwo {
 		t.Fatalf("fresh token value was not normalized without changing markup: %q != %q", gotOne, gotTwo)
+	}
+}
+
+func TestContentResponseSignatureNormalizesDynamic404PathAndTimestamp(t *testing.T) {
+	firstURL := "http://lab.example/WebWolf/.anubis-missing-scan-a"
+	secondURL := "http://lab.example/WebWolf/.anubis-missing-scan-b"
+	first := response{Status: http.StatusNotFound, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: []byte(`{"timestamp":"2026-11-01T11:48:58.451Z","status":404,"error":"Not Found","path":"/WebWolf/.anubis-missing-scan-a"}`)}
+	second := response{Status: http.StatusNotFound, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: []byte(`{"timestamp":"2026-11-01T11:48:58.456Z","status":404,"error":"Not Found","path":"/WebWolf/.anubis-missing-scan-b"}`)}
+	if a, b := contentResponseSignature(first, firstURL), contentResponseSignature(second, secondURL); a != b {
+		t.Fatalf("same-shaped dynamic 404 controls were not normalized:\n%s\n%s", a, b)
 	}
 }
 

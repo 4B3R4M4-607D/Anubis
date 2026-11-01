@@ -1,5 +1,15 @@
 # Developer handoff
 
+Latest continuation (2026-11-01): content discovery supports exact selection
+(`candidate_exact`) as well as substring selection. This lets an operator choose a
+specific reviewed SecLists entry without depending on the first substring match.
+Authenticated WebWolf local lesson observed `/WebWolf/files` HTTP 200 with one
+candidate (scan `d0a0081fa844cd12e25bebb3`); this is not a vulnerability claim.
+Validation passed: `make check`, build, 67/67 benchmark, and seven-app seed-reach
+curriculum (`20261101T185533-curriculum`; all scans partial). No external target
+ran. See newest section in [checkpoints](checkpoints.md) and
+[developer TODO](developer-todo.md).
+
 Mulai dari [TODO developer berikutnya](developer-todo.md): urutan takeover,
 baseline commands, prioritas implementasi, kriteria selesai dan checklist sebelum
 serah terima. Source checkpoint terbaru tercatat di [checkpoints](checkpoints.md).

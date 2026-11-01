@@ -15,6 +15,21 @@ type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+func TestRequestFileAcceptOverridesDefaultNegotiation(t *testing.T) {
+	p, _ := scope.New([]string{"http://lab.example"}, nil)
+	var got string
+	f := newFetcher(p, Options{Rate: 1000, MaxRequests: 2, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		got = r.Header.Get("Accept")
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("ok")), Request: r}, nil
+	})})
+	if _, err := f.request(context.Background(), RequestSpec{URL: "http://lab.example/", Method: http.MethodGet, Headers: http.Header{"Accept": []string{"application/json"}}}, stageCrawl); err != nil {
+		t.Fatal(err)
+	}
+	if got != "application/json" {
+		t.Fatalf("explicit Accept header was overwritten by default: %q", got)
+	}
+}
+
 func TestThrottleRetryAndBudget(t *testing.T) {
 	p, _ := scope.New([]string{"http://lab.example"}, nil)
 	calls := 0

@@ -201,6 +201,11 @@ func (m Manager) ContentPaths(id, contains string, limit int) (selected []string
 	return m.selectCandidates(id, contains, limit, NormalizeContentPath)
 }
 
+// ContentPathsExact selects one exact normalized path from a verified list.
+func (m Manager) ContentPathsExact(id, candidate string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
+	return m.selectCandidates(id, candidate, limit, NormalizeContentPath, true)
+}
+
 // ParameterNames selects syntactically valid low-impact GET parameter names.
 func (m Manager) ParameterNames(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
 	return m.selectCandidates(id, contains, limit, NormalizeParameterName)

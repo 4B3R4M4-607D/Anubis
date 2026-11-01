@@ -1,5 +1,23 @@
 # Development checkpoints
 
+## 2026-11-01 — exact SecLists route selector and authenticated WebWolf lesson
+
+Added `candidate_exact` as an alternative to `candidate_contains` for bounded
+SecLists web-content discovery. Exactly one selector is accepted. This was
+necessary because substring `files` selected `_files` before `files` in upstream
+ordering. Added verified-manager and request-validation tests; request diagnostics
+for non-matching routes expose only status/content type. The request-file explicit
+`Accept` header now overrides the fetcher's default.
+
+WebWolf local authenticated lesson found `/WebWolf/files` as HTTP 200 with one
+exact candidate. Scan `d0a0081fa844cd12e25bebb3`, 5 requests; cookie absent from
+output/artifacts. Training summary:
+`anubis-data/training/20261101T185449-webwolf-content-discovery/summary.json`.
+No vulnerability verdict. Validation: focused packages, `make check`, build,
+67/67 benchmark, and all seven local labs seed-reached; summary
+`20261101T185533-curriculum`. All scans partial. No external target. Source
+checkpoint pending.
+
 ## 2026-11-01 — H2 SQLi signature and VulnerableApp paired lesson
 
 Added a specific H2 SQL syntax-error signature for

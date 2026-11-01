@@ -243,8 +243,8 @@ contents are never copied into evidence. Findings remain **potential** for opera
 review. This example is for the local lab; operators must select an authorized
 endpoint, parameter, candidate filter, and non-sensitive canary marker.
 
-For GET-only content discovery, select a queryless directory URL and a small
-substring-filtered prefix of the pinned SecLists `common.txt` list:
+For GET-only content discovery, select a queryless directory URL and either an
+exact entry or a substring-filtered prefix of the pinned SecLists `common.txt` list:
 
 ```json
 [{
@@ -254,6 +254,9 @@ substring-filtered prefix of the pinned SecLists `common.txt` list:
     "candidate_contains":"ftp","max_candidates":5}
 }]
 ```
+
+Use `candidate_exact` when a lab or operator wants one specific path from the
+list; provide exactly one of `candidate_exact` or `candidate_contains`.
 
 Anubis first requests two unique not-found paths. If their normalized responses
 differ, discovery stops as ambiguous (for example, a dynamic soft-404). Candidate

@@ -1,5 +1,14 @@
 # Lab coverage matrix (2026-11-01)
 
+## Latest focused follow-up
+
+Authenticated WebWolf `GET /WebWolf/` + pinned SecLists content list used
+`candidate_exact: files`, one candidate, stable not-found controls, one route
+observation at `/WebWolf/files` (HTTP 200). Scan `d0a0081fa844cd12e25bebb3`, 5
+requests; session absent from CLI and artifacts. This is not a vulnerability
+finding. Full curriculum rerun `20261101T185533-curriculum` reached all seven
+seeds; all scans remained partial.
+
 This matrix records what was actually exercised per application, not what the
 applications are known to contain. A blank "observed" cell is a coverage gap, not
 a clean result. The seven-app baseline rows were produced by

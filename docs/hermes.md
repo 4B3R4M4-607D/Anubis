@@ -1,5 +1,18 @@
 # Hermes development log
 
+## Follow-up — exact SecLists content selection and WebWolf route observation (2026-11-01)
+
+Content discovery gained a `candidate_exact` selector alongside
+`candidate_contains`; validation requires exactly one. The change came from a
+real selection ambiguity: substring `files` selected `_files` before the intended
+`files` entry. An authenticated WebWolf lesson then found `/WebWolf/files` with
+HTTP 200 in one candidate and 5 total requests (`d0a0081fa844cd12e25bebb3`).
+Session did not appear in CLI output or artifacts. This is route observation only.
+Also made explicit request-file `Accept` take precedence over the engine default
+and added status/content-type-only diagnostics for candidates matching not-found
+controls. `make check`, build, labelled benchmark 67/67 and seven-app curriculum
+passed (`20261101T185533-curriculum`; all scans partial). No external target ran.
+
 ## Follow-up — authenticated WebWolf JWT POST transport lesson (2026-11-01)
 
 Added `scripts/train-webwolf-jwt-post.py`. Local fixture checks passed for harmless

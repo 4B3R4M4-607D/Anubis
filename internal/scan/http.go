@@ -251,6 +251,7 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (
 		if e != nil {
 			return response{}, e
 		}
+		req.Header.Set("Accept", "text/html,application/javascript,application/json;q=0.8,*/*;q=0.1")
 		for k, vs := range spec.Headers {
 			req.Header[k] = append([]string(nil), vs...)
 		}
@@ -260,7 +261,6 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string) (
 				req.AddCookie(c)
 			}
 		}
-		req.Header.Set("Accept", "text/html,application/javascript,application/json;q=0.8,*/*;q=0.1")
 		if f.headerOrigins[origin(raw)] {
 			for name, values := range f.headers {
 				req.Header[name] = append([]string(nil), values...)

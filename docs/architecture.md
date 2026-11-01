@@ -124,6 +124,23 @@ time delays, credential attempts, evasion, or other state-changing/high-impact
 entries are excluded from automatic profiles. A matching payload or response
 change never proves the vulnerability by itself.
 
+SecLists is therefore the versioned corpus provider; Anubis owns selection,
+request safety, scheduling, evidence and reporting. The manifest maps each
+reviewed upstream file to one capability (for example `Fuzzing/LFI` to path
+traversal, `Discovery/Web-Content` to route discovery, and
+`Fuzzing/special-chars.txt` to low-impact parameter fuzzing). The operator
+chooses the capability and target input; Anubis applies its selector and hard
+candidate cap. There is no generic “replay any SecLists file” option. This
+avoids duplicating upstream payloads and keeps corpus updates reviewable and
+reproducible.
+
+Brute-force terminology is split by purpose. Credential guessing (usernames,
+passwords, spraying, or login loops) is outside the scanner roadmap.
+Non-credential discovery and fuzz wordlists can be added per vulnerability
+class, including LFI, after impact review, pinning, candidate limits, and
+vulnerable/patched lab coverage. Authenticated scans use operator-supplied
+cookies or tokens; Anubis does not guess those credentials.
+
 Do not import SecLists wholesale or track its moving default branch. Each addition
 names one upstream file and immutable commit, verifies its digest, records its
 license/attribution, and selects candidates deterministically under a hard per-job
@@ -221,7 +238,7 @@ tool. A lead-only
 `verifier: none` mode remains available for controlled paired lab studies.
 
 Content discovery also requires an explicit request-file entry for a queryless GET
-directory, substring filter and candidate maximum. Two unique missing paths establish
+directory, exactly one exact-path or substring filter and a candidate maximum. Two unique missing paths establish
 a normalized soft-404 control; unstable controls fail closed. Plain path candidates
 are GETed once after traversal/encoding/URL syntax and common action-like route
 segments (logout, delete, update, checkout, etc.) are filtered. Responses that differ

@@ -1,9 +1,11 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terkini `9693699`; H2 SQLi signature,
-VulnerableApp positive/PreparedStatement pair, WebWolf authenticated JWT POST,
-receiver retest dan tujuh-lab curriculum sudah terdokumentasi. SecLists XSS-to-Dalfox
-serta token refresh tetap tervalidasi. Lanjutkan prioritas operasional berikutnya.
+Terakhir diperbarui: 2026-11-01. Checkpoint terkini akan dicatat setelah perubahan
+selector exact content discovery dan WebWolf training di-commit. `make check`,
+build, benchmark 67/67, dan tujuh-lab curriculum lulus; summary
+`20261101T185533-curriculum`. WebWolf route discovery dengan cookie menemukan
+`/WebWolf/files` (HTTP 200) dengan satu SecLists candidate exact; tidak ada temuan
+kerentanan. Lanjutkan prioritas operasional berikutnya.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -219,6 +221,9 @@ make those checks part of Anubis.
 - [x] Tidak ada manifest/list/job otomatis untuk username/password brute force,
   password spraying, web shell, evasion, destructive atau DoS. Candidate path
   discovery menolak traversal/encoding dan action-like path seperti logout/delete.
+- [x] Tegaskan SecLists sebagai upstream corpus per kelas bug dengan manifest
+  allowlist, dan bedakan fuzzing LFI dari credential brute force yang tidak
+  masuk roadmap. Lihat [arsitektur](architecture.md#wordlist-and-payload-provenance).
 
 Acceptance: dua run dengan manifest/hash yang sama menghasilkan kandidat dengan
 urutan sama; list corrupt/unpinned ditolak; budget berhenti sesuai limit; seluruh
