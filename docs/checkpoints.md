@@ -1,5 +1,15 @@
 # Development checkpoints
 
+## 2026-11-02 — DOM SAST classic-script parser fallback
+
+Added a second pinned ESLint config for classic scripts and a narrow retry when
+module parsing fails specifically on `with` in strict mode. All other parse and
+fallback failures remain explicit partial coverage. Updated tool identity and
+fingerprint inputs; tests include an exercised adapter retry and config hashes.
+`make check` (race) and build passed. Seven authenticated lab stages completed;
+sink potential counts were unchanged. See the [technical handoff](dom-sast.md) and
+private summary `anubis-data/training/20261102T001026-dom-sast-seven/summary.json`.
+
 ## 2026-11-02 — opt-in OpenAPI catalog discovery
 
 Added four-path, GET-only `--api-catalog` discovery per included origin, with the

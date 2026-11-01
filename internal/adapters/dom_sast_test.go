@@ -73,6 +73,43 @@ func TestDOMSASTParserFailureIsCoverageGapWithoutRawMessage(t *testing.T) {
 	assertDOMSASTArtifactsDoNotContain(t, scratch, source, leak)
 }
 
+func TestDOMSASTRetriesLegacyWithScriptInNonStrictMode(t *testing.T) {
+	program := `#!/bin/sh
+for f in "$1"/*.js; do name=${f##*/}; break; done
+if [ "${ANUBIS_DOM_SAST_SOURCE_TYPE:-module}" = script ]; then
+  printf '[{"filePath":"%s","errorCount":0,"warningCount":0,"fatalErrorCount":0,"messages":[]} ]\n' "$name"
+else
+  printf '[{"filePath":"%s","errorCount":1,"warningCount":0,"fatalErrorCount":1,"messages":[{"severity":2,"message":"Parsing error: \\u0027with\\u0027 in strict mode"}]}]\n' "$name"
+fi
+`
+	manager, scratch := fakeDOMSASTManager(t, "[]")
+	versionDir := filepath.Join(manager.Dir, "dom-sast", "fixture")
+	binary := filepath.Join(versionDir, "dom-sast")
+	if err := os.WriteFile(binary, []byte(program), 0700); err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256([]byte(program))
+	lock := toolchain.Lock{Name: "dom-sast", Version: "fixture", SHA256: hex.EncodeToString(digest[:])}
+	manifest, err := json.Marshal(lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(versionDir, "manifest.json"), manifest, 0600); err != nil {
+		t.Fatal(err)
+	}
+	findings, err := DOMSAST(t.Context(), manager, map[string][]byte{"https://lab.example/legacy.js": []byte("function check(form) { with (form) { return value; } }")}, scratch)
+	if err != nil || len(findings) != 0 {
+		t.Fatalf("legacy script retry should parse without findings: findings=%#v err=%v", findings, err)
+	}
+	entries, err := os.ReadDir(scratch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("expected module and script fallback execution audits, got %d", len(entries))
+	}
+}
+
 func fakeDOMSASTManager(t *testing.T, jsonFormat string) (toolchain.Manager, string) {
 	t.Helper()
 	root := t.TempDir()

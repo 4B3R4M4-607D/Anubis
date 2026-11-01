@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-11-02 — handle classic-script `with` in DOM SAST
+
+Reproduced the DVWA parser failure on `dvwa/js/dvwaPage.js`: ESLint's ES-module
+grammar rejects `with` in strict mode although classic scripts allow it. Added a
+separately integrity-pinned classic-script config; the adapter retries only the
+file(s) with that exact parser diagnostic, while other parser failures and failed
+fallbacks remain partial. Tool version identity and the stage config digest include
+both configs. Tests cover the fallback selection and config integrity. The managed
+tool installed successfully; the authenticated seven-app DOM SAST replay completed
+all seven stages and preserved previous sink lead counts (11, 0, 6, 0, 6, 1, 3).
+Every lead remains potential; all full scans remain partial for unrelated coverage
+gaps. Summary: `anubis-data/training/20261102T001026-dom-sast-seven/summary.json`.
+`make check` including race tests and `make build` passed. No external target.
+Technical details and contributor TODO: [DOM SAST parser modes](dom-sast.md).
+
 ## 2026-11-02 — opt-in OpenAPI catalog path discovery
 
 Added `scan --api-catalog`, an opt-in probe for four fixed conventional JSON

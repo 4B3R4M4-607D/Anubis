@@ -138,4 +138,16 @@ func TestDOMSASTEmbeddedNpmLockIsPinned(t *testing.T) {
 	if got := hex.EncodeToString(configDigest[:]); got != domSASTConfigSHA256 {
 		t.Fatalf("embedded config digest = %s", got)
 	}
+	scriptConfig, err := domSASTAssets.ReadFile("assets/dom-sast/eslint.script.config.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scriptDigest := sha256.Sum256(scriptConfig)
+	if got := hex.EncodeToString(scriptDigest[:]); got != domSASTScriptConfigSHA256 {
+		t.Fatalf("embedded script config digest = %s", got)
+	}
+	combined := sha256.Sum256(append(append(append([]byte(nil), config...), 0), scriptConfig...))
+	if got := hex.EncodeToString(combined[:]); got != domSASTCombinedConfigSHA256 {
+		t.Fatalf("embedded combined config digest = %s", got)
+	}
 }

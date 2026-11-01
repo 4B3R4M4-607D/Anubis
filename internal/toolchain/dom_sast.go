@@ -19,26 +19,28 @@ import (
 )
 
 const (
-	domSASTName                = "dom-sast"
-	domSASTPackageLockSHA256   = "782749b9cdce4fb60032b2cb6432699a54b9a5e546be0f26775c08ea276e9369"
-	domSASTConfigSHA256        = "4789103c17f27a36eda52f0873f5c88622c624093a047162e1eaf2502794db37"
-	domSASTESLintVersion       = "10.14.0"
-	domSASTPluginVersion       = "4.1.5"
-	domSASTInstallTimeout      = 10 * time.Minute
-	domSASTMaxInstallLogOutput = 1 << 20
+	domSASTName                 = "dom-sast"
+	domSASTPackageLockSHA256    = "782749b9cdce4fb60032b2cb6432699a54b9a5e546be0f26775c08ea276e9369"
+	domSASTConfigSHA256         = "4789103c17f27a36eda52f0873f5c88622c624093a047162e1eaf2502794db37"
+	domSASTScriptConfigSHA256   = "0682980f864d5670e19842e64dc19bd41e4dd70596bcc87c653e1693191e0389"
+	domSASTCombinedConfigSHA256 = "37e1f51268efc797d18ccd78549231fced4b2cf726b4d49ab8b741d2c72311f9"
+	domSASTESLintVersion        = "10.14.0"
+	domSASTPluginVersion        = "4.1.5"
+	domSASTInstallTimeout       = 10 * time.Minute
+	domSASTMaxInstallLogOutput  = 1 << 20
 )
 
-//go:embed assets/dom-sast/package.json assets/dom-sast/package-lock.json assets/dom-sast/eslint.config.mjs
+//go:embed assets/dom-sast/package.json assets/dom-sast/package-lock.json assets/dom-sast/eslint.config.mjs assets/dom-sast/eslint.script.config.mjs
 var domSASTAssets embed.FS
 
 var nodeVersionPattern = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)$`)
 
 func domSASTVersion() string {
-	return "eslint-" + domSASTESLintVersion + "-no-unsanitized-" + domSASTPluginVersion + "-" + domSASTPackageLockSHA256[:12] + "-" + domSASTConfigSHA256[:8] + "-layout2"
+	return "eslint-" + domSASTESLintVersion + "-no-unsanitized-" + domSASTPluginVersion + "-" + domSASTPackageLockSHA256[:12] + "-" + domSASTConfigSHA256[:8] + domSASTScriptConfigSHA256[:8] + "-layout3"
 }
 
 // DOMSASTConfigDigest exposes the immutable config digest for scan fingerprints.
-func DOMSASTConfigDigest() string { return domSASTConfigSHA256 }
+func DOMSASTConfigDigest() string { return domSASTCombinedConfigSHA256 }
 
 func (m Manager) installDOMSAST(ctx context.Context) (Lock, error) {
 	guard, err := acquire(m.Dir)
@@ -79,6 +81,18 @@ func (m Manager) installDOMSAST(ctx context.Context) (Lock, error) {
 	if hex.EncodeToString(configDigest[:]) != domSASTConfigSHA256 {
 		return Lock{}, fmt.Errorf("dom-sast embedded config checksum mismatch")
 	}
+	scriptConfig, err := domSASTAssets.ReadFile("assets/dom-sast/eslint.script.config.mjs")
+	if err != nil {
+		return Lock{}, err
+	}
+	scriptConfigDigest := sha256.Sum256(scriptConfig)
+	if hex.EncodeToString(scriptConfigDigest[:]) != domSASTScriptConfigSHA256 {
+		return Lock{}, fmt.Errorf("dom-sast embedded script config checksum mismatch")
+	}
+	combinedDigest := sha256.Sum256(append(append(append([]byte(nil), config...), 0), scriptConfig...))
+	if hex.EncodeToString(combinedDigest[:]) != domSASTCombinedConfigSHA256 {
+		return Lock{}, fmt.Errorf("dom-sast combined config checksum mismatch")
+	}
 
 	base := filepath.Join(m.Dir, domSASTName)
 	if err = os.MkdirAll(base, 0700); err != nil {
@@ -94,7 +108,7 @@ func (m Manager) installDOMSAST(ctx context.Context) (Lock, error) {
 			_ = os.RemoveAll(dir)
 		}
 	}()
-	for _, name := range []string{"package.json", "package-lock.json", "eslint.config.mjs"} {
+	for _, name := range []string{"package.json", "package-lock.json", "eslint.config.mjs", "eslint.script.config.mjs"} {
 		data, readErr := domSASTAssets.ReadFile("assets/dom-sast/" + name)
 		if readErr != nil {
 			return Lock{}, readErr
@@ -119,7 +133,7 @@ func (m Manager) installDOMSAST(ctx context.Context) (Lock, error) {
 	if err = os.Symlink(filepath.Base(hiddenModules), nodeModules); err != nil {
 		return Lock{}, fmt.Errorf("link DOM SAST dependency tree: %w", err)
 	}
-	launcher := []byte("#!/bin/sh\nexec " + redact.Shell(node) + " " + redact.Shell(filepath.Join(dir, "node_modules", "eslint", "bin", "eslint.js")) + " --config " + redact.Shell(filepath.Join(dir, "eslint.config.mjs")) + " --no-ignore --no-inline-config --format json \"$@\"\n")
+	launcher := []byte("#!/bin/sh\nconfig=" + redact.Shell(filepath.Join(dir, "eslint.config.mjs")) + "\nif [ \"${ANUBIS_DOM_SAST_SOURCE_TYPE:-module}\" = script ]; then config=" + redact.Shell(filepath.Join(dir, "eslint.script.config.mjs")) + "; fi\nexec " + redact.Shell(node) + " " + redact.Shell(filepath.Join(dir, "node_modules", "eslint", "bin", "eslint.js")) + " --config \"$config\" --no-ignore --no-inline-config --format json \"$@\"\n")
 	file := filepath.Join(dir, domSASTName)
 	if err = os.WriteFile(file, launcher, 0700); err != nil {
 		return Lock{}, err

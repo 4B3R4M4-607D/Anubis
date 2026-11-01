@@ -1,5 +1,30 @@
 # Lab coverage matrix (2026-11-01)
 
+## DOM SAST classic-script parser fallback (2026-11-02)
+
+The ESLint module-mode parser rejected DVWA's `dvwa/js/dvwaPage.js` because a
+classic `<script>` may use `with`. A narrow fallback now re-runs only assets with
+that specific strict-mode diagnostic using the separately pinned classic-script
+config. Other parser failures continue to mark the stage partial. Authenticated
+replay `python3 scripts/train-dom-sast-seven.py` completed DOM SAST on all seven
+apps; all full scans remained partial for other coverage constraints. Findings are
+still sink-pattern leads only and counts match the prior DOM SAST replay.
+Private summary: `anubis-data/training/20261102T001026-dom-sast-seven/summary.json`.
+
+| App | Scan ID | Requests | JS inputs | DOM SAST | Sink potentials |
+|---|---|---:|---:|---|---:|
+| Juice Shop | `77cf6c623cf4eac8b929f29a` | 24 | 7 | completed | 11 |
+| DVWA (fixture session) | `f3a45c23c6bbdcc039532770` | 24 | 1 | completed | 0 |
+| VulnerableApp | `8a42fafd91f2610a35a0e6e8` | 15 | 1 | completed | 6 |
+| WebGoat (fixture session) | `3c5460a304433beab2ece0ce` | 25 | 1 | completed | 0 |
+| WebWolf (fixture session) | `0dd5b2f052b25ded3da44704` | 21 | 29 | completed | 6 |
+| bWAPP (fixture session) | `f92d7a5423265c4346d172e4` | 38 | 1 | completed | 1 |
+| VulnNodeApp (fixture session) | `93d4562f539ef1186c70a217` | 53 | 1 | completed | 3 |
+
+This validates parser/runtime recovery for the known DVWA syntax and regression
+coverage for the seven applications. It is not source-to-sink validation, browser
+execution, or a clean assessment result.
+
 ## Opt-in OpenAPI path discovery on seven local apps (2026-11-02)
 
 `--api-catalog` probes four fixed conventional paths per included origin using

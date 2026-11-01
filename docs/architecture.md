@@ -122,6 +122,13 @@ The listener records bounded event summaries and exact-matches event full IDs to
 the locally generated payload file. It does not correlate a payload to a scan or
 request, inject probes, or produce vulnerability findings.
 
+The managed DOM SAST stage analyzes collected JavaScript in ES-module mode, then
+retries only files with the specific classic-script incompatibility diagnostic
+`'with' in strict mode` using a separately pinned classic-script configuration.
+Other parse errors remain explicit partial-coverage gaps. Both modes run the same
+sink rules and can emit only `potential` leads. See the
+[DOM SAST parser-mode handoff](dom-sast.md) for integrity, tests and limitations.
+
 ## Discovery and verdicts
 
 ### Wordlist and payload provenance

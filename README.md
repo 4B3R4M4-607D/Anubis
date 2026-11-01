@@ -616,6 +616,10 @@ parser-based DOM sink stage emits `potential` leads for unsafe DOM assignment/ca
 patterns; it does not prove source reachability or execute a browser. Parser errors
 and unscanned inputs remain coverage gaps, not negative results. Existing
 authenticated sessions are supported through the headers above.
+The DOM SAST parser first uses ES-module grammar, then retries only a file with the
+classic-script-specific `'with' in strict mode` error under a separate pinned script
+config. Other parser errors stay partial. See [DOM SAST parser modes](docs/dom-sast.md)
+for hashes, design, training results and contribution tasks.
 
 External HTTP scanners receive an ephemeral HTTP/HTTPS proxy that applies scope,
 GET-by-default routing with explicitly authorized POST form actions, side-effect

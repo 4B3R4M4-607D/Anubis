@@ -34,6 +34,7 @@ type domSASTMessage struct {
 	Severity int    `json:"severity"`
 	Line     int    `json:"line"`
 	Column   int    `json:"column"`
+	Message  string `json:"message"`
 }
 
 type domSASTFileResult struct {
@@ -102,6 +103,55 @@ func DOMSAST(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 	}
 	if len(results) == 0 {
 		return nil, fmt.Errorf("DOM SAST output has no file results")
+	}
+	legacyScripts := map[string]bool{}
+	for _, file := range results {
+		for _, message := range file.Messages {
+			if strings.Contains(message.Message, "'with' in strict mode") {
+				legacyScripts[filepath.Base(file.FilePath)] = true
+			}
+		}
+	}
+	if len(legacyScripts) > 0 {
+		scriptDir := filepath.Join(dir, "script-src")
+		if err = os.Mkdir(scriptDir, 0700); err != nil {
+			return nil, err
+		}
+		for name := range legacyScripts {
+			body, ok := eligible[urls[name]]
+			if !ok {
+				return nil, fmt.Errorf("DOM SAST script fallback lost input mapping")
+			}
+			if err = os.WriteFile(filepath.Join(scriptDir, name), body, 0600); err != nil {
+				return nil, err
+			}
+		}
+		scriptResult, scriptErr := runner.Run(ctx, runner.Request{Binary: binary, Args: []string{scriptDir}, Dir: dir, Env: []string{"HOME=" + dir, "ANUBIS_DOM_SAST_SOURCE_TYPE=script"}, Timeout: 3 * time.Minute, OutputLimit: 8 << 20})
+		auditScriptResult := scriptResult
+		auditScriptResult.Stdout = domSASTAuditSummary(scriptResult.Stdout)
+		if auditErr := audit(scratch, "dom-sast-script-fallback", lock.Version, binary, []string{"scan", "legacy-script-fallback", "json"}, auditScriptResult, scrub...); auditErr != nil {
+			return nil, auditErr
+		}
+		var fallback []domSASTFileResult
+		if scriptResult.Truncated || json.Unmarshal([]byte(scriptResult.Stdout), &fallback) != nil || len(fallback) != len(legacyScripts) {
+			return nil, &CoverageIncompleteError{Reason: "DOM SAST legacy-script fallback returned incomplete parser results"}
+		}
+		fallbackByName := make(map[string]domSASTFileResult, len(fallback))
+		for _, file := range fallback {
+			fallbackByName[filepath.Base(file.FilePath)] = file
+		}
+		for i := range results {
+			name := filepath.Base(results[i].FilePath)
+			if !legacyScripts[name] {
+				continue
+			}
+			if fallbackFile, ok := fallbackByName[name]; ok {
+				results[i] = fallbackFile
+			} else {
+				results[i].FatalErrorCount = 1
+			}
+		}
+		runErr = scriptErr
 	}
 	findings := []model.Finding{}
 	issues := []string{}

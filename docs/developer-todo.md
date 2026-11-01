@@ -1,11 +1,13 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-02. Opt-in OpenAPI catalog probing kini tersedia:
-empat path umum per origin, GET saja, scoped dan budgeted; sweep tujuh app tidak
-menemukan katalog, sehingga positive app-level tetap belum ada. Managed DOM SAST (ESLint 10.14.0 + Mozilla
+Terakhir diperbarui: 2026-11-02. Opt-in OpenAPI catalog probing tersedia (empat
+path umum per origin, GET saja, scoped dan budgeted); sweep tujuh app tidak
+menemukan katalog, jadi positive app-level masih terbuka. Parser DOM SAST kini
+punya fallback terpin untuk classic script `with`; sweep baru membuat DOM SAST
+complete pada semua tujuh app. Managed DOM SAST (ESLint 10.14.0 + Mozilla
 no-unsanitized 4.1.5) sudah masuk scan sebagai stage terpisah dan hanya menghasilkan
-`potential`. Fixture pasangan lulus; sweep tujuh lab tercatat di matriks, dengan
-DVWA parser gap tetap `partial`. `make check`, build dan benchmark terbaru 69/69
+`potential`. Fixture pasangan lulus; scan keseluruhan tetap `partial` karena gap
+discovery/budget lain. `make check`, build dan benchmark terbaru 69/69
 lulus; pasangan synthetic API JSON echo terukur 1/0/0/1 tanpa finding `potential`.
 DOM SAST `23d2e45`, triage `3d0100a`, toolchain probe fix `f6ee18e`. OAST
 provider/korelasi dan browser XSS masih terbuka. Dalfox doctor sekarang 10/10
@@ -14,7 +16,8 @@ template provenance checkpoint `f5903f0`. Lihat §6 untuk inventory tiap home.
 Resource baseline: `20261101T192111-curriculum`.
 Replay tool tujuh lab terbaru `20261101T232913-tools-seven` selesai: semua di bawah
 90 request, cookies tidak bocor, dan seluruh scan partial; DVWA DOM SAST tetap partial
-karena fatal parser error. Sesi terbaru dicatat di [hermes.md](hermes.md).
+karena fatal parser error. Ini hasil historis sebelum parser-mode fallback. Sesi
+terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
 
@@ -273,11 +276,12 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   update tool/template; cookie CLI/artifact leak checks lulus. Semua tujuh run berada
   di bawah cap dan tetap `partial`. VulnNodeApp mengulang known verified SQLi `id`;
   Dalfox hanya berjalan pada query targets dan terhenti sesuai sub-budget di DVWA/
-  bWAPP. Juice Shop Semgrep parser gap dan DVWA DOM parser gap tetap. Summary
+  bWAPP. Juice Shop Semgrep parser gap dan DVWA DOM parser gap waktu itu tetap. Summary
   `20261101T231854-tools-seven`, rincian di [matriks](lab-coverage-matrix.md).
   Nuclei fallback template SHA-256 kini tercatat pada ketujuh tool-run.
   Replay ulang `20261101T232913-tools-seven` mengonfirmasi cap dan leak checks; DOM
-  SAST DVWA tetap partial karena parser gagal. Scan IDs ada di bagian terbaru matriks.
+  SAST DVWA juga partial karena parser gagal; hasil itu historis dan sudah
+  diselesaikan untuk grammar `with` pada replay 2026-11-02. Scan IDs ada di matriks.
 - [x] WebGoat SQL Injection lesson 2 `/WebGoat/SqlInjection/attack2`: fixture
   login lalu explicit POST read-only `SELECT` menguji differential truthy/falsy.
   Anubis mencatat satu potential Boolean SQLi pada lesson rentan serta 0 SQLi pada
@@ -386,8 +390,9 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   hanya `potential`, tidak mengklaim taint atau eksekusi. No-JS menjadi `skipped`,
   parse/size failures menjadi `partial`; source dan pesan raw linter tidak masuk
   artifact. Fixture vulnerable/patched passed; tujuh lab dilatih dengan fixture
-  auth cookies serta CLI/artifact leak checks. DVWA `dvwaPage.js` tetap parser gap;
-  lihat matriks. Belum ada browser execution.
+  auth cookies serta CLI/artifact leak checks. Replay 2026-11-02 menambahkan narrow
+  classic-script retry untuk DVWA `dvwaPage.js`; semua tujuh DOM SAST stages kini
+  complete, lihat matriks dan [technical handoff](dom-sast.md). Belum ada browser execution.
 - [x] Triage manual line locations dari 27 sink leads pada tujuh lab terhadap JS
   loopback: 10 berada di path/file konvensional vendor; beberapa lokasi Juice Shop
   merupakan helper/template yang memakai sanitizer; enam VulnerableApp sink merujuk
@@ -456,6 +461,24 @@ provider publik atau target eksternal yang dipanggil.
   lewat boundary scope/session/budget; periksa source/config Dalfox.
 - [ ] Tambahkan positive execution control, escaped/negative control, cancellation
   dan containment test sebelum menaikkan verdict.
+
+## 5A. DOM SAST parser coverage
+
+- [x] Tambahkan config classic-script terpisah dengan lock/hash/version identity;
+  fallback hanya untuk diagnostic `'with' in strict mode`, rerun hanya file itu,
+  dan pertahankan partial pada error lain/fallback gagal.
+- [x] Adapter tests membuktikan fallback sukses menghasilkan hasil parser, audit
+  kedua invocation tetap sanitized, diagnostic/source tidak bocor, serta script dan
+  module config digests tervalidasi.
+- [x] Ulangi authenticated DOM SAST curriculum tujuh lab. Semua stage complete;
+  DVWA `dvwaPage.js` kini selesai, total sink lead sama dengan baseline dan tetap
+  `potential`. Summary `20261102T001026-dom-sast-seven`.
+- [ ] Tambah fixture scanner positive/negative dengan classic-script `with` dan
+  unsafe DOM sink untuk membuktikan aturan tetap bekerja setelah fallback; tambah
+  test fallback error/cancellation serta module-only syntax mixed dengan `with`.
+- [ ] Evaluasi parser support untuk modern minified bundle yang masih gagal di
+  Semgrep/ESLint tanpa memaksa `sourceType` guessing. Pertahankan coverage partial
+  untuk diagnosis yang belum tertangani; jangan mengubah sink leads menjadi verified XSS.
 
 ## 6. Portabilitas dan recovery lanjutan
 

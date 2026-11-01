@@ -2,6 +2,16 @@
 
 ## Current checkpoint — 2026-11-02
 
+DOM SAST parser follow-up: the known DVWA `dvwaPage.js` failure was caused by
+parsing classic script as a strict ES module (`with` statement). A separately
+hash-pinned classic-script config is now selected only after this specific ESLint
+diagnostic; only affected files are rerun. Other parse failures still make the
+stage partial. Adapter/toolchain tests, `make check`, and `make build` passed.
+Authenticated seven-app SAST replay completed all seven DOM stages with unchanged
+sink-lead counts; scan results remain partial for other bounded coverage. Summary:
+`anubis-data/training/20261102T001026-dom-sast-seven/summary.json`. Technical
+handoff: [dom-sast.md](dom-sast.md). This work is currently uncommitted.
+
 Added opt-in `--api-catalog`: four conventional OpenAPI/Swagger paths per
 included origin, GET-only, scope-checked and under the shared request budget.
 Only recognized JSON catalogs are indexed; writes and parameterized operations
@@ -20,7 +30,8 @@ partial). Summary artifacts are in `anubis-data/training/api-json-echo-20261101.
 and `anubis-data/training/20261101T235158-curriculum`. This does not provide an
 app-level JSON API positive/patched pair; API input fuzzing and authenticated method
 discovery remain off. The OpenAPI catalog path-discovery sweep is documented above.
-Latest local source checkpoint is pending for these changes.
+Latest OpenAPI checkpoint is `e525faa`; DOM SAST parser follow-up and handoff are
+in the current uncommitted changes.
 
 Managed DOM sink SAST is implemented: ESLint 10.14.0 plus
 Mozilla `eslint-plugin-no-unsanitized` 4.1.5, pinned lock/config hashes, user-local
@@ -29,7 +40,8 @@ parser/size gaps are `partial`, and missing JS is `skipped`. Fresh install into 
 temporary data home succeeded without sudo; `tools status` detected `v10.14.0`.
 `python3 scripts/train-dom-sast.py` passed the vulnerable/patched fixture. The
 authenticated seven-lab replay is recorded in `docs/lab-coverage-matrix.md` and
-`docs/progress.md`; DVWA retains a known parser gap. Full race checks, build and the
+`docs/progress.md`; its original DVWA parser gap is superseded by the classic-script
+fallback documented above. Full race checks, build and the
 67-case benchmark and fresh-install check passed. Code checkpoint `23d2e45`.
 Latest toolchain fix is `f6ee18e`; DOM signal triage docs are `3d0100a`. The working
 tree was clean after those commits; check again before continuing in case the
