@@ -1,8 +1,8 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terkini akan dicatat setelah perubahan
-selector exact content discovery dan WebWolf training di-commit. `make check`,
-build, benchmark 67/67, dan tujuh-lab curriculum lulus; summary
+Terakhir diperbarui: 2026-11-01. Checkpoint terkini `c3c4081` menambahkan selector
+exact content discovery dan WebWolf training. `make check`, build, benchmark
+67/67, dan tujuh-lab curriculum lulus; summary
 `20261101T185533-curriculum`. WebWolf route discovery dengan cookie menemukan
 `/WebWolf/files` (HTTP 200) dengan satu SecLists candidate exact; tidak ada temuan
 kerentanan. Lanjutkan prioritas operasional berikutnya.

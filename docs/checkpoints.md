@@ -16,7 +16,7 @@ output/artifacts. Training summary:
 No vulnerability verdict. Validation: focused packages, `make check`, build,
 67/67 benchmark, and all seven local labs seed-reached; summary
 `20261101T185533-curriculum`. All scans partial. No external target. Source
-checkpoint pending.
+checkpoint `c3c4081`.
 
 ## 2026-11-01 — H2 SQLi signature and VulnerableApp paired lesson
 

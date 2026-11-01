@@ -7,7 +7,7 @@ Authenticated WebWolf local lesson observed `/WebWolf/files` HTTP 200 with one
 candidate (scan `d0a0081fa844cd12e25bebb3`); this is not a vulnerability claim.
 Validation passed: `make check`, build, 67/67 benchmark, and seven-app seed-reach
 curriculum (`20261101T185533-curriculum`; all scans partial). No external target
-ran. See newest section in [checkpoints](checkpoints.md) and
+ran. Source checkpoint `c3c4081`. See newest section in [checkpoints](checkpoints.md) and
 [developer TODO](developer-todo.md).
 
 Mulai dari [TODO developer berikutnya](developer-todo.md): urutan takeover,
