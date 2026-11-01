@@ -1,9 +1,9 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terkini `c55824c` (feature) dan next
-local checkpoint pending: H2 SQLi signature + VulnerableApp paired lesson.
-SecLists XSS-to-Dalfox, token refresh dan tujuh-lab replay tetap tervalidasi.
-Lanjutkan prioritas operasional berikutnya setelah checkpoint commit.
+Terakhir diperbarui: 2026-11-01. Checkpoint terkini `f97947b`; H2 SQLi signature,
+VulnerableApp positive/PreparedStatement pair, WebWolf receiver retest dan tujuh-lab
+curriculum sudah terdokumentasi. SecLists XSS-to-Dalfox serta token refresh tetap
+tervalidasi. Lanjutkan prioritas operasional berikutnya.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).

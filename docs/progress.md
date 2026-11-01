@@ -28,7 +28,7 @@ curriculum reached all seeds, all scans partial, summary
 `c87bc5115a5b741304926b28`, VulnerableApp `f2fb6e28db8e791eccac2030`, WebGoat
 `f69f1e539282876cdfe9765d`, WebWolf `ab2be5d4d42f51b2b9853c63`, bWAPP
 `b196ef84d0019cf6de0cb2a0`, VulnNodeApp `b2ba8522ec8d6b217b21a7e5`. No external
-target ran.
+target ran. Source checkpoint `f97947b`.
 
 ## 2026-11-01 — pinned SecLists XSS lead to Dalfox
 

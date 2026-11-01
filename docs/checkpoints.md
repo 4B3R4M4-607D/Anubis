@@ -15,7 +15,8 @@ Also reran WebWolf's local receiver control: submitted loopback nonce appears in
 authenticated inbox and absent control does not (`20261101T184250-webwolf-callback`).
 This is not Anubis OAST or SSRF integration. `make check`, build, 67/67 labelled
 benchmark and seven-app curriculum passed; latest curriculum
-`20261101T184345-curriculum`, all scans partial. No external target ran.
+`20261101T184345-curriculum`, all scans partial. Source checkpoint `f97947b`. No
+external target ran.
 
 ## 2026-11-01 — pinned SecLists XSS corpus and Dalfox lead path
 
