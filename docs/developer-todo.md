@@ -1,11 +1,10 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `cacee25` menormalkan
-event OAST dengan batas ukuran, deduplikasi dan status eksplisit; belum ada korelasi
-scan/request atau callback provider yang dibuktikan. SecLists sudah menjadi upstream
-corpus terkurasi per kelas bug. `make check`, build, benchmark 67/67, dan curriculum
-tujuh app `20261101T203244-curriculum` lulus; semua scan partial. Resource baseline
-terpisah: `20261101T192111-curriculum`.
+Terakhir diperbarui: 2026-11-01. Checkpoint lokal `cacee25` menormalkan event OAST;
+belum ada korelasi scan/request atau callback provider yang dibuktikan. Replay terkini
+`20261101T204301-curriculum` mencapai 7/7 seed, 688 request, semua scan partial;
+benchmark 67/67. Source-map check Juice Shop tidak menutup known Semgrep bundle gap.
+Resource baseline terpisah: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -398,7 +397,11 @@ provider publik atau target eksternal yang dipanggil.
   error tool dan secara eksplisit melaporkan `main.js` 1.24 MB sebagai tidak
   dianalisis. Corpus valid 67/67; tujuh-app builtin-only curriculum mencapai 7/7
   seed (`20261101T193134-curriculum`). Ukuran/resource coverage Semgrep lintas
-  aplikasi belum diukur dan large-bundle SAST tetap gap.
+  aplikasi belum diukur dan large-bundle SAST tetap gap. Replay terbaru
+  `20261101T204301-curriculum` tetap lolos seluruh seed; spot check memastikan
+  `/main.js.map` adalah SPA soft-404 dan bundle tidak menyebut `sourceMappingURL`.
+  Ini menolak source map sebagai solusi untuk bundle Juice Shop, bukan menyelesaikan
+  gap parser.
 - [x] Tes isolasi cache, redacted frontier, origin/port fairness dan quota tool tetap
   lolos (`python3 scripts/test-checkpoint-resume.py`, suite race).
 - [x] Desain fingerprint stage-artifact untuk resume tool stage. Kontrak schema,

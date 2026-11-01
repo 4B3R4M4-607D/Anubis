@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## 2026-11-01 — seven-app replay after OAST listener work
+
+Replayed `python3 scripts/train-seven.py` on all seven active local services using
+the current binary. All seeds were reached (688 requests); all scans remain partial.
+Juice Shop recorded 1 verified, DVWA 2 verified + 1 potential, bWAPP 4 potential,
+and VulnNodeApp 2 verified + 2 potential. The VulnNodeApp SecLists LFI canary
+reproduced after 4/12 selected candidates. Runtime totals: 71.405 summed wall
+seconds, 4.80 sampled CPU seconds and 41.14 MiB peak RSS. Synthetic benchmark 67/67.
+
+Also checked Juice Shop's 1,242,633-byte `main.js`: no `sourceMappingURL` was
+present and `/main.js.map` returned the SPA shell. Source maps cannot recover source
+for this fixture; its Semgrep parse/size gap remains open. These checks are lab-only;
+no external target or OAST provider was contacted. The curriculum is builtin-only,
+so it does not validate the OAST listener or Semgrep bundle handling.
+
 ## 2026-11-01 — SecLists plan index and OAST event summary
 
 Added a concise SecLists decision to the main implementation plan: use pinned,

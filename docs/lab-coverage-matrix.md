@@ -15,6 +15,17 @@ budget: `20261101T202044-curriculum`. All seeds reached; 688 requests; all seven
 scans partial. Synthetic benchmark 67/67. The curriculum is builtin-only and checks
 regressions in its existing detectors/wordlists, not external scanner tool caps.
 
+Latest run on current binary after the OAST event-summary change:
+`20261101T204301-curriculum`. All seven seeds reached; 688 requests, 71.405 summed
+scanner wall seconds, 4.80 sampled CPU seconds, 41.14 MiB maximum process RSS; every
+scan remained partial. Juice Shop recorded 1 verified, DVWA 2 verified + 1 potential,
+bWAPP 4 potential, and VulnNodeApp 2 verified + 2 potential. The VulnNodeApp pinned
+LFI lesson reproduced its harmless marker (4/12 candidates tried). Benchmark
+remains 67/67. This builtin-only curriculum does not exercise the OAST listener or
+Semgrep. Source map spot checks on Juice Shop's 1,242,633-byte `main.js` found no
+`sourceMappingURL`; `/main.js.map` returned the app shell, so that route does not
+provide an unminified-source fallback for the known Semgrep parser limitation.
+
 ## Fixed seven-app resource baseline
 
 Run: `anubis-data/training/20261101T192111-curriculum/summary.json`. Scanner

@@ -1,5 +1,12 @@
 # Developer handoff
 
+Latest lab replay: `20261101T204301-curriculum` reached all seven service seeds
+(688 requests), with all scan statuses partial; benchmark 67/67. Resource/evidence
+details and scan IDs are in [lab coverage](lab-coverage-matrix.md). Juice Shop's
+large `main.js` has no source-map reference and `/main.js.map` is an SPA soft-404, so
+the known Semgrep bundle limitation remains unresolved. Do not promote curriculum
+counts into real-world accuracy claims.
+
 Latest working update: the main plan now indexes the existing [SecLists
 architecture](architecture.md#wordlist-and-payload-provenance): only pinned,
 reviewed, bounded per-class corpora are used; credential brute force and password

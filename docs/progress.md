@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-11-01 — seven-lab curriculum replay and bundle-source-map check
+
+Replayed `python3 scripts/train-seven.py` against the current binary and all seven
+services. All seeds were reached in 688 requests; all scans remain `partial`. The
+run recorded Juice Shop 1 verified, DVWA 2 verified + 1 potential, bWAPP 4 potential,
+and VulnNodeApp 2 verified + 2 potential. VulnNodeApp's pinned LFI canary matched
+after 4/12 selected candidates. Aggregate scanner time was 71.405 wall seconds and
+4.80 sampled CPU seconds; maximum RSS was 41.14 MiB. Synthetic benchmark passed
+67/67, which is limited to its labelled corpus.
+
+Checked Juice Shop's 1,242,633-byte `/main.js`: it has no `sourceMappingURL`; the
+obvious `/main.js.map` path returns the SPA shell. This rules out a source-map
+fallback for this specific fixture, not for other apps. The known Semgrep size/parser
+gap remains open. No external target or OAST provider was contacted.
+
 ## 2026-11-01 — SecLists plan index and bounded OAST event normalization
 
 The main plan now links the established SecLists design in one place: pinned,
