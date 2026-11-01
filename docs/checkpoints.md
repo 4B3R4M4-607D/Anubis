@@ -1,5 +1,23 @@
 # Development checkpoints
 
+## Token-aware parameter fuzzing + DVWA low/impossible XSS signal pair — 2026-11-01
+
+Added fresh CSRF refresh to parameter-value fuzzing. Each baseline, control,
+candidate and repeat fetches its own token. Token signature normalization changes
+only the matching input's original value attribute; it preserves raw response HTML.
+A self-closing/single-quoted DVWA token test caught and fixed a normalization bug.
+The escaped patched fixture produces no lead, raw reflection produces one. A
+lead-only `verifier: none` option was added; Dalfox is rejected in token-refresh
+mode until an external-request nonce hook can be designed safely.
+
+Authenticated local DVWA low scan `cbe8099b572180dc930b4ea9` gave one stable lead;
+impossible scan `92f6eeaf66dd3c6d095f8da2` got one fresh token per request and gave
+zero leads. Both had zero potential/verified XSS. Harness:
+`scripts/train-parameter-dvwa-xss.py`. `make check`, build, 67-case corpus and the
+seven-lab curriculum passed (`20261101T150947-curriculum`, all seeds reached,
+partial). No external target. Next: another app-level paired XSS case and a
+nonce-aware Dalfox/gateway design.
+
 ## Parameter fuzz leads through scoped Dalfox — 2026-11-01
 
 Added opt-in `parameter_fuzzing.verifier=dalfox`. Only stable HTML leads are queued;

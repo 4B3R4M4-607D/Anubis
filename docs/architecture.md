@@ -170,7 +170,17 @@ Tool output remains `potential`; this path does not run a browser and does not
 promote a reflected string to verified XSS. Selected-parameter mode refuses older
 Dalfox versions rather than silently widening its parameter set. The local bWAPP
 lesson plus constant and HTML-escaped patched fixtures are covered by the training
-harness and engine tests. A patched application endpoint pair remains a training gap.
+harness and engine tests. An authenticated DVWA low/impossible pair is now in the
+training matrix; the paired lead-only lesson validates the response-difference
+logic, not automatic XSS verification.
+
+Token-protected GET parameter fuzzing reuses the request-level
+`token_source_url`/`token_field` preflight for every request, including repeat
+confirmation. Response comparison normalizes only the selected hidden input's
+token attribute without reparsing/serializing the rest of the HTML; a regression
+test uses a single-quoted, self-closing DVWA-style input. Dalfox is rejected for
+this combination because its current proxy path cannot refresh the token per
+request. A lead-only `verifier: none` mode supports controlled paired lab studies.
 
 Content discovery also requires an explicit request-file entry for a queryless GET
 directory, substring filter and candidate maximum. Two unique missing paths establish

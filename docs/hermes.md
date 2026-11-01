@@ -1,5 +1,34 @@
 # Hermes development log
 
+## Follow-up — token-aware parameter fuzzing and DVWA XSS pair (2026-11-01)
+
+Allowed `parameter_fuzzing` to combine with request-file `token_source_url` /
+`token_field`. The fuzzer refreshes CSRF before the explicit request baseline,
+repeated baseline control, candidate and stable-difference confirmation. Dynamic
+token values in matching hidden input attributes are normalized by replacing only
+that raw input tag's value attribute; the rest of the HTML is preserved byte for
+byte. A DVWA-style self-closing, single-quoted input regression caught an initial
+normalizer omission and was fixed. The HTML-escaped patched-response control now
+produces no lead while raw reflection does. `verifier: none` allows explicit
+lead-only calibration; Dalfox plus per-request token refresh is rejected because
+the current tool gateway cannot refresh nonce for each external-tool request.
+
+Added `scripts/train-parameter-dvwa-xss.py`. It logs into the loopback DVWA fixture,
+uses one thread/1 rps and one `<` candidate, manually checks raw vs escaped output,
+and checks PHP session values do not leak. Authenticated DVWA low scan
+`cbe8099b572180dc930b4ea9`: selected/tried 1, stable lead 1. DVWA impossible scan
+`92f6eeaf66dd3c6d095f8da2`: fresh token before each request, selected/tried 1,
+stable leads 0. Neither produced a verified/potential XSS finding; these are
+fuzzer signal controls, not an XSS verifier claim. bWAPP high remains unsuitable
+as a patched control.
+
+Validation: token-aware positive/escaped-negative tests, DVWA pair, `make check`
+(vet + race), build, corpus 67/67, and all seven lab seeds passed. Latest curriculum
+summary `anubis-data/training/20261101T150947-curriculum/summary.json`; scans remain
+partial. No external target was tested. Remaining: add another app-level XSS pair
+and design a nonce-aware Dalfox/gateway interface before attempting Dalfox on
+token-protected routes.
+
 ## Follow-up — route parameter-value XSS leads through Dalfox (2026-11-01)
 
 Added optional `parameter_fuzzing.verifier: dalfox`. Only a stable response

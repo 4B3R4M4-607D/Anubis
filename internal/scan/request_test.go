@@ -397,11 +397,76 @@ func TestParameterFuzzingRequiresExplicitBoundedGETParameter(t *testing.T) {
 		{URL: "http://lab.example/search?q=one&q=two", Method: http.MethodGet, ParameterFuzzing: valid.ParameterFuzzing},
 		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateContains: "'", CandidateExact: "'", MaxCandidates: 1}},
 		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", MaxCandidates: 26}},
+		{URL: valid.URL, Method: http.MethodGet, TokenSourceURL: "http://lab.example/token", TokenField: "csrf", ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", Verifier: "dalfox", MaxCandidates: 1}},
 	}
 	for _, spec := range cases {
 		if err := validateRequest(spec); err == nil {
 			t.Fatalf("unsafe parameter fuzz spec accepted: %+v", spec.ParameterFuzzing)
 		}
+	}
+}
+
+func TestTokenAwareParameterFuzzingPositiveAndEscapedNegative(t *testing.T) {
+	for _, escaped := range []bool{false, true} {
+		t.Run(fmt.Sprintf("escaped_%v", escaped), func(t *testing.T) {
+			tokenNumber := 0
+			currentToken := ""
+			e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
+				WordlistSource: fixtureWordlist{candidates: []string{"<"}},
+				Requests: []RequestSpec{{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet,
+					TokenSourceURL: "http://lab.example/token", TokenField: "csrf",
+					ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateExact: "<", Verifier: "none", MaxCandidates: 1}}},
+				Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+					body := "ok"
+					if r.URL.Path == "/token" {
+						tokenNumber++
+						currentToken = fmt.Sprintf("csrf-secret-%d", tokenNumber)
+						body = `<input name="csrf" value="` + currentToken + `">`
+					} else if r.URL.Path == "/search" {
+						if currentToken == "" || r.URL.Query().Get("csrf") != currentToken {
+							return &http.Response{StatusCode: http.StatusForbidden, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader("stale token"))}, nil
+						}
+						value := r.URL.Query().Get("q")
+						if escaped {
+							value = html.EscapeString(value)
+						}
+						body = `<html><input name="csrf" value="` + currentToken + `"><p>` + value + `</p></html>`
+					}
+					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+				})})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := e.Run(context.Background())
+			minimumTokens := 3 // seed request, explicit baseline and repeated control
+			if !escaped {
+				minimumTokens = 4 // raw reflection lead gets a repeated confirmation
+			}
+			if tokenNumber < minimumTokens {
+				t.Fatalf("fresh nonce was not fetched for each required request (min %d): %d issues=%+v", minimumTokens, tokenNumber, r.Issues)
+			}
+			if len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Tried != 1 {
+				t.Fatalf("token-aware candidate accounting wrong: %+v", r.WordlistRuns)
+			}
+			if escaped && r.WordlistRuns[0].Matches != 0 {
+				t.Fatalf("escaped patched response yielded a lead: %+v", r.WordlistRuns[0])
+			}
+			if !escaped && r.WordlistRuns[0].Matches != 1 {
+				t.Fatalf("raw reflection positive did not yield a lead: %+v", r.WordlistRuns[0])
+			}
+			encoded, _ := json.Marshal(r)
+			if strings.Contains(string(encoded), "csrf-secret-") || strings.Contains(e.Scrub(currentToken), "csrf-secret-") {
+				t.Fatal("rotating CSRF token leaked through result or scrubber")
+			}
+		})
+	}
+}
+
+func TestNormalizeHTMLTokenHandlesDVWASingleQuotedInput(t *testing.T) {
+	one := []byte(`<html><input type='hidden' name='user_token' value='token-one' /><p>Hello</p></html>`)
+	two := []byte(`<html><input type='hidden' name='user_token' value='token-two' /><p>Hello</p></html>`)
+	if gotOne, gotTwo := string(normalizeHTMLToken(one, "user_token")), string(normalizeHTMLToken(two, "user_token")); gotOne != gotTwo {
+		t.Fatalf("fresh token value was not normalized without changing markup: %q != %q", gotOne, gotTwo)
 	}
 }
 

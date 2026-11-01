@@ -49,8 +49,8 @@ confirmed the known issue. Full race suite and seven-app curriculum passed at
 [lab matrix](lab-coverage-matrix.md). To replay, run
 `anubis wordlists install parameter-special-chars`, then
 `python3 scripts/train-seven.py`. The new mode is limited to one named scalar GET
-parameter and up to 25 candidates. Broader patched XSS parameter-fuzz coverage
-and app-level paired XSS coverage remain open. Do not treat no-lead as a clean scan.
+parameter and up to 25 candidates. Additional paired XSS coverage remains open.
+Do not treat no-lead as a clean scan.
 
 Dalfox verifier integration is now implemented with
 `parameter_fuzzing.verifier=dalfox`: only a stable HTML lead is queued, and Dalfox
@@ -59,11 +59,21 @@ v3 receives only the selected parameter. Authenticated bWAPP harness
 worker/1 rps; scan `e7724c9b20403a54a35e92b7` produced one potential on `firstname`
 after five gateway requests and passed cookie-leak checks. Engine tests cover both
 constant and HTML-escaped patched responses; the escaped case caught/fixed raw `<`
-normalization that altered HTML tag syntax. An app-level patched endpoint pair is
-still required. Latest seven-lab run is
+normalization that altered HTML tag syntax. A DVWA low/impossible fuzzer pair has
+now passed; see the latest follow-up below. The seven-lab run is
 `anubis-data/training/20261101T150021-curriculum/summary.json`. Full race checks
 and the 67-case corpus passed. This does not authorize an external target; keep
 following the TODO and explicit scope gate.
+
+Latest follow-up adds token refresh to parameter fuzzing. Replay the authenticated
+DVWA raw/escaped pair with `python3 scripts/train-parameter-dvwa-xss.py`: low scan
+`cbe8099b572180dc930b4ea9` produced one stable lead, impossible scan
+`92f6eeaf66dd3c6d095f8da2` produced none with a fresh token for each request. This
+is fuzzer signal calibration; neither scan asserts XSS. Dalfox is rejected with
+token refresh until the gateway can renew nonce on every tool request. Latest
+seven-app curriculum: `anubis-data/training/20261101T150947-curriculum/summary.json`;
+all seeds reached and all scans partial. See [Hermes](hermes.md) and the
+[coverage matrix](lab-coverage-matrix.md).
 
 Read this first, then [progress](progress.md), the latest session log
 [hermes](hermes.md), [plan](anubis-plan.md), [architecture](architecture.md), and

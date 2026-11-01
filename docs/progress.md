@@ -1,5 +1,25 @@
 # Current progress
 
+## 2026-11-01 — token-aware parameter fuzzing and DVWA pair
+
+Parameter-value fuzzing now accepts per-request CSRF refresh via
+`token_source_url`/`token_field`; every baseline/control/candidate/repeat request
+gets a fresh token. Response normalization replaces only that hidden input's value
+inside its original raw tag, preserving malformed/raw reflected markup so the
+normalizer cannot sanitize away the signal. Synthetic raw-positive and escaped
+negative controls pass, including DVWA-style single-quoted self-closing token input.
+`verifier: none` supports lead-only calibration. Dalfox+fresh-token is explicitly
+rejected because the external tool path cannot refresh the nonce for every request.
+
+Real local DVWA pair passed with one candidate at 1 rps: low scan
+`cbe8099b572180dc930b4ea9` had 1 stable lead; impossible scan
+`92f6eeaf66dd3c6d095f8da2` fetched a new token for each request and had 0 leads.
+Neither claimed verified/potential XSS. New harness:
+`python3 scripts/train-parameter-dvwa-xss.py`. Race suite, build, 67-case corpus,
+and seven-app curriculum passed; latest summary
+`20261101T150947-curriculum`. Remaining: another app-level XSS pair and nonce-aware
+Dalfox/gateway support. No external scan was run.
+
 ## 2026-11-01 — scoped Dalfox verification for fuzz leads
 
 Extended explicit SecLists parameter-value fuzzing with

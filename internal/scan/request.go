@@ -1,11 +1,13 @@
 package scan
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -16,6 +18,7 @@ import (
 	"anubis/internal/model"
 	"anubis/internal/redact"
 	"anubis/internal/wordlists"
+	xhtml "golang.org/x/net/html"
 )
 
 func replaceJSONField(body, key, value string) (string, bool) {
@@ -153,6 +156,7 @@ type ParameterFuzzingSpec struct {
 
 var contentDiscoveryTimestamp = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b`)
 var parameterFuzzNamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,127}$`)
+var tokenInputValuePattern = regexp.MustCompile(`(?i)(\svalue\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+)`)
 
 func validateRequest(s RequestSpec) error {
 	if s.TokenSourceURL != "" {
@@ -219,6 +223,9 @@ func validateRequest(s RequestSpec) error {
 	}
 	if s.ParameterFuzzing != nil {
 		p := s.ParameterFuzzing
+		if p.Verifier == "dalfox" && s.TokenSourceURL != "" {
+			return fmt.Errorf("Dalfox parameter fuzzing cannot refresh a per-request form token; use verifier none or builtin-sqli for tokenized routes")
+		}
 		filters := 0
 		for _, filter := range []string{p.CandidateContains, p.CandidateExact} {
 			if filter != "" {
@@ -228,7 +235,7 @@ func validateRequest(s RequestSpec) error {
 				}
 			}
 		}
-		if s.Method != http.MethodGet || s.Body != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.TokenSourceURL != "" || !parameterFuzzNamePattern.MatchString(p.Parameter) || sensitiveInput(p.Parameter) || p.Wordlist != "parameter-special-chars" || p.Verifier != "" && p.Verifier != "dalfox" && p.Verifier != "builtin-sqli" || filters > 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
+		if s.Method != http.MethodGet || s.Body != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil || !parameterFuzzNamePattern.MatchString(p.Parameter) || sensitiveInput(p.Parameter) || p.Wordlist != "parameter-special-chars" || p.Verifier != "" && p.Verifier != "dalfox" && p.Verifier != "builtin-sqli" && p.Verifier != "none" || filters > 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
 			return fmt.Errorf("parameter fuzzing requires an explicit GET query parameter, pinned parameter-special-chars list and max_candidates 1..25")
 		}
 		values, parseErr := url.ParseQuery(u.RawQuery)
@@ -624,8 +631,8 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 		e.stopContentDiscovery(index, len(selected), requestErr)
 		return
 	}
-	baseSig := parameterValueResponseSignature(baseline, spec.URL, p.Parameter, baseValue)
-	controlSig := parameterValueResponseSignature(baseControl, spec.URL, p.Parameter, baseValue)
+	baseSig := parameterValueResponseSignature(baseline, spec.URL, p.Parameter, baseValue, spec.TokenField)
+	controlSig := parameterValueResponseSignature(baseControl, spec.URL, p.Parameter, baseValue, spec.TokenField)
 	if baseline.Truncated || baseControl.Truncated || baseSig != controlSig {
 		e.result.WordlistRuns[index].StopReason = "unstable-baseline-control"
 		e.result.WordlistRuns[index].Untried = len(selected)
@@ -670,7 +677,7 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 		if first.Status == http.StatusNotFound || first.Status == http.StatusUnauthorized || first.Status == http.StatusForbidden || first.Status >= 500 {
 			continue
 		}
-		firstSig := parameterValueResponseSignature(first, probe.URL, p.Parameter, candidate)
+		firstSig := parameterValueResponseSignature(first, probe.URL, p.Parameter, candidate, spec.TokenField)
 		if firstSig == baseSig {
 			continue
 		}
@@ -686,7 +693,7 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 			e.issue("coverage", spec.URL, "parameter fuzz confirmation response was truncated")
 			return
 		}
-		secondSig := parameterValueResponseSignature(second, probe.URL, p.Parameter, candidate)
+		secondSig := parameterValueResponseSignature(second, probe.URL, p.Parameter, candidate, spec.TokenField)
 		if secondSig != firstSig || second.Status != first.Status {
 			continue
 		}
@@ -712,7 +719,7 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 		// verifier uses its own controlled probes; an explicit Dalfox selection
 		// avoids running an unrelated SQLi verifier for an XSS-focused lesson.
 		if !verificationQueued && (p.Verifier == "" || p.Verifier == "builtin-sqli") {
-			e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: http.MethodGet, URL: spec.URL, Values: baseValues, Key: p.Parameter, Baseline: baseline, BaselineKnown: true})
+			e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: http.MethodGet, URL: spec.URL, TokenSource: spec.TokenSourceURL, TokenField: spec.TokenField, Values: baseValues, Key: p.Parameter, Baseline: baseline, BaselineKnown: true})
 			verificationQueued = true
 		}
 	}
@@ -720,7 +727,16 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 	finalRun.Untried = len(selected) - finalRun.Tried
 	if finalRun.Matches > 0 {
 		finalRun.StopReason = "candidate-values-differ-from-baseline"
-		e.issue("discovery", spec.URL, fmt.Sprintf("%d parameter-value candidates caused stable response differences; the selected parameter was sent to the built-in SQLi verifier", finalRun.Matches))
+		reason := fmt.Sprintf("%d parameter-value candidates caused stable response differences", finalRun.Matches)
+		switch p.Verifier {
+		case "none":
+			reason += "; no deterministic verifier was selected"
+		case "dalfox":
+			reason += "; HTML leads were queued for Dalfox if the selected route remains eligible"
+		default:
+			reason += "; the selected parameter was sent to the built-in SQLi verifier"
+		}
+		e.issue("discovery", spec.URL, reason)
 	} else if finalRun.Limited > 0 {
 		finalRun.StopReason = "candidate-limit-reached-no-parameter-difference"
 	} else {
@@ -728,7 +744,10 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 	}
 }
 
-func parameterValueResponseSignature(r response, requestURL, parameter, value string) string {
+func parameterValueResponseSignature(r response, requestURL, parameter, value, tokenField string) string {
+	if tokenField != "" {
+		r.Body = normalizeHTMLToken(r.Body, tokenField)
+	}
 	signature := contentResponseSignature(r, requestURL)
 	variants := []string{url.QueryEscape(value), html.EscapeString(value)}
 	// Raw markup delimiters are structural; replacing every `<` in an HTML
@@ -744,6 +763,35 @@ func parameterValueResponseSignature(r response, requestURL, parameter, value st
 		}
 	}
 	return strings.ReplaceAll(signature, parameter, "<ANUBIS_PARAMETER>")
+}
+
+func normalizeHTMLToken(body []byte, field string) []byte {
+	z := xhtml.NewTokenizer(bytes.NewReader(body))
+	var normalized bytes.Buffer
+	for {
+		tokenType := z.Next()
+		if tokenType == xhtml.ErrorToken {
+			if z.Err() == io.EOF {
+				return normalized.Bytes()
+			}
+			return body
+		}
+		raw := append([]byte(nil), z.Raw()...)
+		if tokenType == xhtml.StartTagToken || tokenType == xhtml.SelfClosingTagToken {
+			name, hasAttr := z.TagName()
+			if string(name) == "input" {
+				for hasAttr {
+					key, value, more := z.TagAttr()
+					if string(key) == "name" && html.UnescapeString(string(value)) == field {
+						raw = tokenInputValuePattern.ReplaceAll(raw, []byte(`${1}"ANUBISTOKEN"`))
+						break
+					}
+					hasAttr = more
+				}
+			}
+		}
+		normalized.Write(raw)
+	}
 }
 
 func parameterResponseSignature(r response, requestURL, name, marker string) string {

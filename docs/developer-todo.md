@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint sebelum sesi ini `da3b256`;
+Terakhir diperbarui: 2026-11-01. Base checkpoint sebelum sesi ini `38a6824`;
 parameter discovery dan bounded SecLists parameter-value fuzzing telah diuji. Lanjutkan TODO endpoint-specific.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
@@ -146,9 +146,16 @@ make those checks part of Anubis.
   ada lead. Escaped fixture menemukan signature false lead raw `<` dan memverifikasi
   perbaikannya.
   Harness: `python3 scripts/train-parameter-dalfox.py`.
-- [ ] Perluas paired lesson XSS ke endpoint rentan/patched lain. bWAPP high bukan
-  kontrol patched valid karena endpoint masih memantulkan markup mentah; pakai
-  synthetic escaped fixture atau aplikasi/konfigurasi yang benar-benar meng-encode.
+- [x] Paired lead-only XSS reflection lesson pada DVWA authenticated low/impossible:
+  low memantulkan `<` dan menghasilkan satu stable lead; impossible memakai token
+  segar per request, meng-encode output, dan menghasilkan nol lead. Scan
+  `cbe8099b572180dc930b4ea9` / `92f6eeaf66dd3c6d095f8da2`; harness
+  `python3 scripts/train-parameter-dvwa-xss.py`. Ini mengukur fuzzer/reflection
+  signal, bukan automatic XSS verdict; Dalfox tidak mendukung token refresh dan
+  tidak dijalankan pada route ini. bWAPP high tetap bukan patched control.
+- [ ] Tambah pasangan app-level pada endpoint lain dan rancang token-aware Dalfox
+  yang tetap melewatkan tiap request melalui gateway sebelum mengaktifkannya di
+  route nonce-protected.
 - [ ] Evaluasi daftar SecLists khusus XSS/SQLi sebagai sumber kandidat saja;
   teruskan kandidat ke Dalfox/sqlmap atau verifier deterministik terkait, jangan
   anggap kecocokan payload sebagai finding.

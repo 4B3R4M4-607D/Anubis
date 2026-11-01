@@ -306,6 +306,13 @@ credential brute force, state-changing POST fuzzing, and automatic browser
 execution are not part of this mode. Install the pinned corpus first with
 `anubis wordlists install parameter-special-chars`.
 
+Token-protected GET forms can combine parameter fuzzing with the request-level
+`token_source_url` and `token_field`: Anubis obtains a fresh token before each
+baseline/control/candidate request and normalizes that hidden token field when it
+compares HTML responses. Set `verifier` to `none` for a lead-only lesson or use the
+default/built-in SQLi verifier. Dalfox currently cannot refresh a per-request form
+token, so this combination is rejected instead of running with a stale token.
+
 To send stable HTML response leads to managed Dalfox instead of the built-in SQLi
 check, set `"verifier":"dalfox"` in `parameter_fuzzing`. Anubis restricts this
 Dalfox run to that exact selected parameter, passes HTTP through its scoped gateway,
@@ -314,6 +321,9 @@ disabled. The authenticated local bWAPP positive plus constant and HTML-escaped
 patched HTML fixtures are covered by the engine test and
 `python3 scripts/train-parameter-dalfox.py`; the harness checks
 the cookie is absent from CLI output and scan artifacts.
+The authenticated DVWA low/impossible fresh-token signal pair can be replayed with
+`python3 scripts/train-parameter-dvwa-xss.py`; it reports stable leads only and
+does not claim an XSS verdict.
 
 For a numeric parameter whose arbitrary marker makes the baseline invalid, an
 operator can supply a harmless expected value such as `candidate_value: "1"`.

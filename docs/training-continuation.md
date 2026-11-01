@@ -1,5 +1,25 @@
 # Training continuation — 2026-10-31
 
+## Authenticated DVWA parameter-fuzz pair (2026-11-01)
+
+The `parameter_fuzzing` request mode now accepts the same fresh-token
+`token_source_url`/`token_field` contract as explicit requests. Every baseline,
+control, candidate and repeat gets a new token. Signature normalization replaces
+only the matching hidden input's value while preserving the rest of the response
+markup. A fixture for a single-quoted, self-closing DVWA input protects this path.
+Dalfox is not invoked in nonce mode; its current external request path cannot
+refresh that token. `verifier: none` is available for these measured signal studies.
+
+Run `python3 scripts/train-parameter-dvwa-xss.py` to replay the authenticated
+DVWA low/impossible pair. The manual control first confirms raw low reflection and
+HTML-escaped impossible output. At 1 rps with one `<` candidate, low scan
+`cbe8099b572180dc930b4ea9` produced 1 stable response lead; impossible scan
+`92f6eeaf66dd3c6d095f8da2` refreshed its nonce for every request and produced 0.
+These are fuzzer false-positive controls, not verified XSS findings. Session values
+were absent from CLI/artifacts. Latest seven-app curriculum summary:
+`anubis-data/training/20261101T150947-curriculum/summary.json`; all seeds reached,
+all scans partial. No external target was scanned.
+
 ## Follow-up: dotenv impact boundary (2026-11-01)
 
 The scanner no longer calls a dotenv-formatted response `verified/high` on syntax
