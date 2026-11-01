@@ -1,5 +1,23 @@
 # Development checkpoints
 
+## 2026-11-01 — per-scan managed tool dependencies
+
+Changed scan startup to derive dependencies from enabled stages instead of walking
+the full tool registry. Builtin-only runs need no external binaries; normal runs
+select Semgrep and enabled network scanners, Subfinder only for wildcard scope, and
+sqlmap only for explicit SQLmap targets. Skipped scanners are not installed,
+updated, or frozen. Nuclei templates are inspected/updated only if Nuclei is enabled.
+`FreezeSelected` keeps irrelevant installed tools out of the immutable scan view.
+
+Validation: CLI tool-plan tests and selected-snapshot test pass under `make check`;
+`make build` passes. Seven-app curriculum `20261101T200259-curriculum` reaches all
+seven seeds, 688 requests, all results partial. A normal local VulnNodeApp scan with
+only Semgrep enabled (`3672b379aa1dd639d2424500`) records just Semgrep in its toolchain
+and snapshot. A fresh data-home scan with `--no-update` leaves tool and snapshot
+directories empty and writes a `toolchain` issue naming the missing required tool and
+install command. Benchmark 67/67. No external target. Source commit:
+`CHECKPOINT_HASH` (local, not pushed).
+
 ## 2026-11-01 — SecLists decision and anonymous Semgrep resume
 
 Made the SecLists architecture decision explicit: use pinned upstream corpora for

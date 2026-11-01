@@ -1,9 +1,9 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `7e84d8a` mengimplementasikan
-`--resume-semgrep`; parent/child VulnNodeApp berhasil memakai stage yang cocok.
-`make check`, build, benchmark 67/67, dan curriculum tujuh app
-`20261101T195509-curriculum` lulus; semua scan partial. Resource baseline terpisah:
+Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `CHECKPOINT_HASH` membatasi
+tool lifecycle sesuai dependency scan; `--resume-semgrep` sudah lolos parent/child
+VulnNodeApp. `make check`, build, benchmark 67/67, dan curriculum tujuh app
+`20261101T200259-curriculum` lulus; semua scan partial. Resource baseline terpisah:
 `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
@@ -405,6 +405,13 @@ provider publik atau target eksternal yang dipanggil.
   changes, unsafe URLs dan auth/stateful contexts ditolak di unit tests. Lihat
   [tool-stage-resume.md](tool-stage-resume.md). Large/partial Semgrep stages tidak
   reusable.
+- [x] Per-scan dependency plan: builtin-only freezes zero external tools; normal
+  scans select Semgrep plus enabled Katana/Nuclei/Dalfox, Subfinder for wildcard
+  scope, and sqlmap for explicit SQLmap targets. `FreezeSelected` limits snapshots;
+  skipped tools and Nuclei templates are not updated. Tests/race pass, seven-app
+  curriculum `20261101T200259-curriculum` reaches 7/7 seeds (688 requests, all
+  partial). A normal local scan with only Semgrep enabled recorded only Semgrep in
+  `toolchain` and its scan snapshot (`3672b379aa1dd639d2424500`).
 
 ## 7. Sebelum menyerahkan kembali
 

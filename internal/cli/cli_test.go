@@ -171,6 +171,23 @@ func TestVerifierToolPlanHonorsNucleiSkip(t *testing.T) {
 	}
 }
 
+func TestRequiredScanTools(t *testing.T) {
+	if got := requiredScanTools(true, false, false, false, false, false, true); len(got) != 0 {
+		t.Fatalf("builtin scan required tools = %v", got)
+	}
+	if got := requiredScanTools(true, true, false, false, false, false, false); strings.Join(got, ",") != "semgrep" {
+		t.Fatalf("Semgrep resume tools = %v", got)
+	}
+	got := requiredScanTools(false, false, true, true, true, true, true)
+	if strings.Join(got, ",") != "semgrep,subfinder,sqlmap" {
+		t.Fatalf("selected scan tools = %v", got)
+	}
+	got = requiredScanTools(false, false, false, false, false, false, false)
+	if strings.Join(got, ",") != "semgrep,katana,nuclei,dalfox" {
+		t.Fatalf("default scan tools = %v", got)
+	}
+}
+
 func TestPostCrawlToolPlanOnlyAllocatesRunnablePhases(t *testing.T) {
 	if got := postCrawlToolPlan(0, 0, true, false); strings.Join(got, ",") != "sqlmap" {
 		t.Fatalf("unrunnable Nuclei/Dalfox phases retained: %v", got)

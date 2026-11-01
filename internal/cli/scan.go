@@ -21,6 +21,7 @@ import (
 	"anubis/internal/redact"
 	"anubis/internal/report"
 	"anubis/internal/scan"
+	"anubis/internal/scope"
 	"anubis/internal/stagecache"
 	"anubis/internal/store"
 	"anubis/internal/toolchain"
@@ -292,10 +293,16 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	issues := []model.Issue{}
 	versions := map[string]string{}
 	m := toolchain.Manager{Dir: paths.Tools}
-	for _, t := range toolchain.Registry {
+	requiredTools := requiredScanTools(*builtinOnly, *resumeSemgrep, *skipKatana, *skipNuclei, *skipDalfox, len(sqlmapTargets) > 0, hasWildcardScope(e.Policy().Include))
+	registry := map[string]toolchain.Tool{}
+	for _, tool := range toolchain.Registry {
+		registry[tool.Name] = tool
+	}
+	for _, name := range requiredTools {
 		if ctx.Err() != nil {
 			break
 		}
+		t := registry[name]
 		if !*noUpdate && !*builtinOnly {
 			updateCtx, cancelUpdate := context.WithTimeout(ctx, 90*time.Second)
 			_, updateErr := m.Install(updateCtx, t.Name)
@@ -306,8 +313,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				issues = append(issues, model.Issue{Stage: "toolchain", Reason: t.Name + ": " + message})
 			}
 		}
-		if lock, _, snapshotErr := m.Snapshot(t.Name); snapshotErr == nil {
-			versions[t.Name] = lock.Version + " sha256:" + lock.SHA256
+		if lock, _, snapshotErr := m.Snapshot(name); snapshotErr == nil {
+			versions[name] = lock.Version + " sha256:" + lock.SHA256
+		} else {
+			message := fmt.Sprintf("required tool unavailable (%s); install it with `anubis tools install %s` or rerun without --no-update", name, name)
+			issues = append(issues, model.Issue{Stage: "toolchain", Reason: e.Scrub(message + ": " + snapshotErr.Error())})
 		}
 	}
 	if !*noUpdate && !*builtinOnly && !*skipNuclei {
@@ -322,11 +332,15 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			}
 		}
 	}
-	templateLock, templateDir, templateErr := m.TemplateSnapshot()
-	if templateErr != nil {
-		templateDir = ""
+	templateLock, templateDir := toolchain.TemplateLock{}, ""
+	if !*builtinOnly && !*skipNuclei {
+		var templateErr error
+		templateLock, templateDir, templateErr = m.TemplateSnapshot()
+		if templateErr != nil {
+			templateDir = ""
+		}
 	}
-	frozen, frozenVersions, freezeErr := m.Freeze(filepath.Join(paths.Artifacts, e.ID(), "toolchain"))
+	frozen, frozenVersions, freezeErr := m.FreezeSelected(filepath.Join(paths.Artifacts, e.ID(), "toolchain"), requiredTools)
 	if freezeErr != nil {
 		return freezeErr
 	}
@@ -615,6 +629,41 @@ func verifierToolPlan(skipKatana, skipNuclei, skipDalfox, runSQLMap bool) []stri
 		plan = append(plan, "sqlmap")
 	}
 	return plan
+}
+
+func requiredScanTools(builtinOnly, resumeSemgrep, skipKatana, skipNuclei, skipDalfox, runSQLMap, wildcard bool) []string {
+	if builtinOnly {
+		if resumeSemgrep {
+			return []string{"semgrep"}
+		}
+		return []string{}
+	}
+	required := []string{"semgrep"}
+	if wildcard {
+		required = append(required, "subfinder")
+	}
+	if !skipKatana {
+		required = append(required, "katana")
+	}
+	if !skipNuclei {
+		required = append(required, "nuclei")
+	}
+	if !skipDalfox {
+		required = append(required, "dalfox")
+	}
+	if runSQLMap {
+		required = append(required, "sqlmap")
+	}
+	return required
+}
+
+func hasWildcardScope(rules []scope.Rule) bool {
+	for _, rule := range rules {
+		if rule.Wildcard {
+			return true
+		}
+	}
+	return false
 }
 
 func postCrawlToolPlan(targets, dalfoxCandidates int, runSQLMap, skipNuclei bool) []string {

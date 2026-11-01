@@ -86,6 +86,16 @@ arguments; the adapter selects by managed version and accepts their structured
 JSONL findings only as `potential`, with a curl PoC derived from the emitted
 same-origin URL. The browser is not launched by Anubis.
 
+### Tool lifecycle by scan plan
+
+The CLI derives a per-scan dependency set before installation and snapshotting.
+`--builtin-only` needs no external binaries. A normal scan uses Semgrep, enabled
+Katana/Nuclei/Dalfox phases, Subfinder only for wildcard scope, and sqlmap only for
+explicit `--sqlmap-target` requests. Skipped tools are not installed, updated, or
+frozen. `--no-update` suppresses automatic installation/update and leaves missing
+tools visible as stage issues. `tools install all` remains an explicit operator
+choice; `oast listen` uses the separately managed Interactsh client.
+
 ## Discovery and verdicts
 
 ### Wordlist and payload provenance

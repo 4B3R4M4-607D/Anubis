@@ -1,5 +1,12 @@
 # Developer handoff
 
+Current local checkpoint `CHECKPOINT_HASH`: scan startup derives the toolchain set
+from active phases, freezes only those binaries, and skips Nuclei template operations
+when Nuclei is disabled. `--no-update` in a fresh data home makes no downloads and
+reports the missing selected tool with an install hint. Seven-app curriculum
+`20261101T200259-curriculum` reached all seeds (688 requests; all partial). Build,
+race suite, and benchmark 67/67 pass. No external target ran.
+
 Latest addition: SecLists is explicitly the pinned source for reviewed payload and
 fuzzing corpora; Anubis owns list selection, filtering, request caps and evidence.
 Credential brute-force lists remain out of scope. Anonymous Semgrep-stage resume is

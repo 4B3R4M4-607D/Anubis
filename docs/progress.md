@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-11-01 — scan-scoped tool installation and snapshots
+
+Scan startup now installs/updates only dependencies of enabled phases and freezes
+only those binaries. Builtin-only skips external toolchain preparation; wildcard
+scope adds Subfinder, enabled Katana/Nuclei/Dalfox add their binaries, and explicit
+sqlmap targets add sqlmap. Skipped tools no longer trigger their binary/template
+updates. This also removes an unnecessary Nuclei template update when Nuclei is
+disabled.
+
+`make check` and build passed. The seven-app run
+`20261101T200259-curriculum` reached all seeds in 688 requests; all statuses remain
+partial. A normal VulnNodeApp scan with Katana/Nuclei/Dalfox skipped records only
+Semgrep in the toolchain and snapshot (`3672b379aa1dd639d2424500`). This is local
+evidence; no external target ran. The scanner is still experimental alpha.
+
 ## 2026-11-01 — SecLists architecture and Semgrep stage reuse
 
 SecLists remains the pinned upstream corpus for reviewed fuzz/discovery inputs; the

@@ -551,13 +551,16 @@ with unrelated executables on `PATH`. A successful version probe means
 ./bin/anubis --home ./anubis-data templates import --path /path/to/trusted/nuclei-templates
 ```
 
-Normal scans check/install/update tools and templates before scanning;
-`--no-update` disables downloads/updates. `--builtin-only` also avoids external
-tool execution and updates. Release binaries need official published checksums;
-Semgrep uses a private Python venv and wheel-only installation from PyPI. Download
-checksum integrity is not a substitute for independent publisher-signature trust.
-Failed updates retain the previous active version. Each scan freezes executable
-versions and pins a content-addressed template snapshot.
+Normal scans derive dependencies from the enabled stages: builtin-only needs no
+external binary; skipped tools are not installed, updated, or frozen; Subfinder is
+needed only for wildcard scope; sqlmap is needed only for explicit SQLmap targets.
+Semgrep is used for ordinary external-mode scans. Nuclei templates update only when
+Nuclei is enabled. `--no-update` disables downloads/updates and reports missing
+required tools. Release binaries need official published checksums; Semgrep uses a
+private Python venv and wheel-only installation from PyPI. Download checksum
+integrity is not a substitute for independent publisher-signature trust. Failed
+updates retain the previous active version. Each scan freezes only the selected
+tool versions and, when used, pins a content-addressed template snapshot.
 
 Subfinder, Katana, Nuclei, Dalfox and Semgrep adapters are present. HTTP probing and
 DNS dialing currently use the built-in guarded transport rather than dnsx/httpx

@@ -80,6 +80,32 @@ func TestOfficialInstallChecksumSnapshotAndRollback(t *testing.T) {
 	}
 }
 
+func TestFreezeSelectedIncludesOnlyRequestedTools(t *testing.T) {
+	m := Manager{Dir: t.TempDir()}
+	if _, err := m.Import(context.Background(), "nuclei", "/bin/echo"); err != nil {
+		t.Fatal(err)
+	}
+	emptyDir := filepath.Join(t.TempDir(), "empty")
+	_, versions, err := m.FreezeSelected(emptyDir, []string{})
+	if err != nil || len(versions) != 0 {
+		t.Fatalf("empty selection versions=%v err=%v", versions, err)
+	}
+	if _, err := os.Stat(filepath.Join(emptyDir, "nuclei")); !os.IsNotExist(err) {
+		t.Fatalf("unselected tool exists in empty snapshot: %v", err)
+	}
+	selectedDir := filepath.Join(t.TempDir(), "selected")
+	frozen, versions, err := m.FreezeSelected(selectedDir, []string{"nuclei"})
+	if err != nil || len(versions) != 1 {
+		t.Fatalf("selected versions=%v err=%v", versions, err)
+	}
+	if _, _, err := frozen.Snapshot("nuclei"); err != nil {
+		t.Fatalf("selected snapshot unavailable: %v", err)
+	}
+	if _, _, err := frozen.Snapshot("dalfox"); err == nil {
+		t.Fatal("unselected tool unexpectedly available")
+	}
+}
+
 func TestOfficialInstallPerArchiveChecksumSidecar(t *testing.T) {
 	if os.Getenv("ANUBIS_MANAGER_FIXTURE") == "1" {
 		return
