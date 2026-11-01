@@ -30,6 +30,11 @@ optional during scans. You can omit `tools install all` and allow enabled tools 
 be managed during a normal scan instead. Install `web-content-common` only if you
 plan to use `--content-discovery`.
 
+By default, enabled external tools have no separate request quota. They share the
+scan-wide request budget and rate limiter. `--tool-max-requests N` is an optional
+combined cap if the operator wants one; the global scan limit and verifier reserve
+still apply.
+
 ## Check scope first
 
 Scope checks are offline and do not send requests. Add every program exclusion:
@@ -49,7 +54,7 @@ anubis --home "$ANUBIS_HOME" scan \
   --exclude https://app.example.com/admin \
   --content-discovery \
   --threads 2 --rate 2 --max-pages 50 --depth 2 \
-  --max-requests 250 --tool-max-requests 75 --duration 20m
+  --max-requests 250 --duration 20m
 ```
 
 Content discovery is opt-in. It tries a bounded set of hidden paths from the
@@ -70,7 +75,7 @@ anubis --home "$ANUBIS_HOME" scan \
   --target '*.example.com' \
   --exclude 'admin.example.com' \
   --threads 2 --rate 2 --max-pages 100 --depth 2 \
-  --max-requests 400 --tool-max-requests 120 --duration 30m
+  --max-requests 400 --duration 30m
 ```
 
 Wildcard scope invokes subdomain discovery. Wildcard-only targets are skipped by
@@ -112,7 +117,7 @@ anubis --home "$ANUBIS_HOME" scan \
   --targets-file private/targets.txt \
   --oos-file private/excluded.txt \
   --threads 2 --rate 2 --max-pages 100 --depth 2 \
-  --max-requests 400 --tool-max-requests 120 --duration 30m
+  --max-requests 400 --duration 30m
 ```
 
 For wildcard rules Anubis runs subdomain discovery. A normal single-host rule is

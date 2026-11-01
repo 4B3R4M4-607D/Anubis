@@ -1,5 +1,22 @@
 # Current progress
 
+## 2026-11-02 — remove default external-tool quotas
+
+Removed fixed per-tool and per-phase request shares. Katana, Nuclei, Dalfox,
+WPScan and SQLmap now draw from one shared request pool; no tool is stopped merely
+because its assigned share expired while another tool's share went unused.
+`--tool-max-requests` is now an optional combined cap and has no effect when
+omitted. The scan-wide `--max-requests`, shared rate limiter, scope gateway and
+reserved built-in-verification tail remain enforced. Reports now show actual
+requests by tool and only display a tool cap when one was explicitly configured.
+
+Added regression coverage for skewed sequential/concurrent tool use and the
+uncapped-by-tool default, plus updated operator, architecture, resume and report
+docs. Focused `go test ./internal/scan ./internal/cli ./internal/report` and full
+`make verify` passed, including vet/race, the 69-case corpus, release, resume,
+DOM SAST and OAST gates. No external target was contacted. Existing older scan
+results continue to show their historical per-tool allowances.
+
 ## 2026-11-02 — bounded directory discovery, parallel stages, SQLmap auto
 
 Added explicit `--content-discovery`, backed by the pinned SecLists

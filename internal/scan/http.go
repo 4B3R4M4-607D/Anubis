@@ -67,11 +67,7 @@ type fetcher struct {
 	toolMaxRequests                int
 	reserved                       int
 	stages                         map[string]int
-	toolPlan                       []string
 	activeTool                     string
-	toolLimit, phaseRequests       int
-	toolParallel                   bool
-	toolLimits                     map[string]int
 	tools                          map[string]int
 	dynamicSecrets                 []string
 	cookies                        *SessionCookies
@@ -139,10 +135,9 @@ func newFetcher(p scope.Policy, opts Options) *fetcher {
 	}
 	reserved := reservedBudget(opts.MaxRequests)
 	toolLimit := opts.ToolMaxRequests
-	if toolLimit <= 0 {
-		toolLimit = max(1, opts.MaxRequests/3)
+	if toolLimit > 0 {
+		toolLimit = min(toolLimit, max(0, opts.MaxRequests-reserved))
 	}
-	toolLimit = min(toolLimit, max(0, opts.MaxRequests-reserved))
 	return &fetcher{cacheEnabled: opts.DiscoveryCache, cache: map[string]cacheEntry{}, slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reserved, toolMaxRequests: toolLimit, stages: map[string]int{}, tools: map[string]int{}, cookies: opts.Cookies, headers: opts.Headers, headerOrigins: origins}
 }
 
@@ -225,13 +220,7 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string, t
 				limit -= f.reserved
 			}
 			if stage == stageTool {
-				denied := f.stages[stageTool] >= f.toolMaxRequests
-				if f.toolParallel {
-					denied = denied || len(toolName) == 0 || f.tools[toolName[0]] >= f.toolLimits[toolName[0]]
-				} else {
-					denied = denied || len(f.toolPlan) > 0 && f.phaseRequests >= f.toolLimit
-				}
-				if denied {
+				if f.toolMaxRequests > 0 && f.stages[stageTool] >= f.toolMaxRequests {
 					f.mu.Unlock()
 					return response{}, errReservedBudget
 				}
@@ -257,7 +246,6 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string, t
 			f.requests++
 			f.stages[stage]++
 			if stage == stageTool {
-				f.phaseRequests++
 				name := f.activeTool
 				if len(toolName) > 0 {
 					name = toolName[0]

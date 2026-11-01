@@ -19,12 +19,17 @@ policy live. Sesi terbaru dicatat di
 
 ## Scanner orchestration follow-up (2026-11-02)
 
+The latest budget correction removes default per-tool/per-phase request shares.
+All enabled external tools draw from one shared pool; `--tool-max-requests` is
+opt-in. The global scan request limit, scope gateway, rate limiter and verifier
+reserve remain. Focused packages and `make verify` passed before handoff.
+
 - [x] Add opt-in SecLists `web-content-common` hidden-path discovery via
   `--content-discovery`; candidate count is capped globally, soft-404 controls are
   required, and it overlaps the main crawl through the same guarded fetcher.
 - [x] Run independent WPScan and crawl/path discovery concurrently. After crawl,
   run Nuclei, Dalfox and eligible SQLmap work concurrently with separate gateway
-  listeners and fixed per-tool shares of the shared request ledger.
+  listeners and a shared request ledger without fixed per-tool quotas.
 - [x] Add `--sqlmap-auto`: after crawl, select at most one deterministic,
   in-scope GET URL and a single non-sensitive query key; no POST body inference.
 - [x] Default WPScan to its own detection mode, one thread, bounded throttle and

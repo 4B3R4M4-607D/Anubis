@@ -54,9 +54,10 @@ The budget has classes. `crawl` (page fetch and discovered seeds) and `tool`
 (gateway traffic from Katana/Nuclei/Dalfox) may not spend the reserved verifier
 tail, which is `max/4` clamped to 4..50 requests once the budget reaches 16;
 `verify` (built-in checks, disclosure probes, source maps) may spend the whole
-budget. Tool traffic also has a one-third total cap, split fairly across the
-remaining Katana, Nuclei, Dalfox and explicit sqlmap phases; skipped tools are
-removed from that plan and unused allowance flows forward. When crawl reaches
+budget. By default, tool traffic has no separate cap or per-tool quota: it shares
+the scan-wide request budget with crawl and respects the reserved verifier tail.
+`--tool-max-requests` adds a combined external-tool cap only when explicitly set.
+When crawl reaches
 the reserve it stops queueing pages, records one `budget` gap and lets
 verification of already-fetched pages run. Per-scan `requests_by_stage` makes
 the split auditable; `verify=0` means deterministic checks never ran.
@@ -75,12 +76,11 @@ Each external scanner subprocess runs under a gateway-linked context. When the
 gateway denies a request because that phase/request budget is spent, it cancels
 the active subprocess so the tool cannot keep generating requests that will only
 be rejected. Tool traffic counters include sent requests; gateway issues account
-for the budget stop. External tools default to a global cap of one third of
-`--max-requests`; `--tool-max-requests` sets an absolute operator-selected cap. The
-effective cap is clamped to preserve the global request budget and built-in verifier
-reserve, recorded in results, and split fairly across sequential phases. An
-interrupted tool reports its consumed requests, effective cap and gateway reason.
-The summary includes actual requests and assigned allowance per tool phase.
+for the budget stop. `--tool-max-requests` sets an optional combined cap for all
+external tools; when omitted, only the scan-wide request budget and verifier
+reserve apply. Any explicit cap is clamped to preserve those global limits. An
+interrupted tool reports its consumed requests and gateway reason. Reports show
+actual request counts by tool without assigning each tool a quota.
 
 Nuclei uses only HTTP templates from Anubis's hash-locked managed snapshot,
 disables OAST and excludes the `dos`, `fuzz`, `bruteforce` and `intrusive` tags.
@@ -89,9 +89,8 @@ with `--nuclei-template-id`; paths and wildcards are not accepted. This allows a
 small deterministic lab check without spending request budget on the full set.
 The gateway additionally allows GET or an exact operator-authorized POST action;
 unsupported methods and out-of-scope paths are blocked and recorded. `--skip-nuclei`
-removes Nuclei from both execution and fair tool-budget allocation. A large
-template set may still consume its bounded phase and leave the scan partial; that
-is a coverage gap, not a clean result.
+removes Nuclei from execution. A large template set can consume the remaining shared
+scan budget and leave the scan partial; that is a coverage gap, not a clean result.
 
 WPScan is an optional, operator-enabled WordPress stage. The CLI selects at most
 five concrete origins from non-wildcard include rules; it does not infer a
@@ -135,9 +134,9 @@ that work when enabled. After crawl completion, Nuclei, Dalfox, and SQLmap run
 concurrently when their inputs are available. `--sqlmap-auto` deterministically
 selects at most one in-scope GET URL with one non-sensitive query value after the
 crawl; POST bodies still require an operator-selected request/parameter. Parallel
-external tasks get separate gateway listeners and independent fixed shares of
-the shared rate/request ledger. Unused shares stay unused so one noisy tool cannot
-consume another tool's allowance. Results are merged in a stable tool-plan order.
+external tasks get separate gateway listeners and draw from the same global
+request/rate ledger. No fixed per-tool shares are assigned. Results are merged in
+a stable tool-plan order.
 
 ## Nuclei selection model
 

@@ -23,16 +23,18 @@ func TestSummaryShowsWordlistAccountingWithoutPayloadValues(t *testing.T) {
 	}
 }
 
-func TestSummaryShowsPerToolAllowanceAndUse(t *testing.T) {
+func TestSummaryShowsOneSharedToolCapAndUsage(t *testing.T) {
 	var out bytes.Buffer
 	Summary(&out, model.Result{ID: "scan", Status: "partial", ToolRequestLimit: 60,
-		ToolRequestLimits: map[string]int{"nuclei": 30, "dalfox": 30},
-		RequestsByTool:    map[string]int{"nuclei": 28, "dalfox": 5}})
+		RequestsByTool: map[string]int{"nuclei": 55, "katana": 55}})
 	got := out.String()
-	for _, want := range []string{"External-tool request cap: 60", "External-tool allowance/used:", "dalfox=5/30", "nuclei=28/30"} {
+	for _, want := range []string{"External-tool request cap: 60", "External-tool requests by tool (one shared cap):", "katana=55", "nuclei=55"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("summary missing %q: %s", want, got)
 		}
+	}
+	if strings.Contains(got, "allowance/used") || strings.Contains(got, "katana=55/") || strings.Contains(got, "nuclei=55/") {
+		t.Fatalf("summary still reports per-tool quotas: %s", got)
 	}
 }
 

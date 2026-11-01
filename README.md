@@ -405,7 +405,7 @@ compares HTML responses. Set `verifier` to `none` for a lead-only lesson or use 
 default/built-in SQLi verifier. Dalfox is also supported: Anubis registers the exact
 target route and selected parameter with its gateway, which refreshes the token
 through Anubis's scoped fetcher before each matching Dalfox request. Token-source
-fetches consume the same global and Dalfox tool budgets. A refresh failure stops
+fetches consume the same global request pool. A refresh failure stops
 the active Dalfox process. Requests to the bound route without the selected
 parameter exactly once are denied before upstream. Credentials and token values
 remain runtime-only.
@@ -477,15 +477,14 @@ and external tools do not inherit this request-file-specific nonce policy.
 `--skip-katana` skips external crawling for targeted verification runs. Dalfox
 now receives built-in reflection candidates rather than every query URL. Nuclei
 uses the managed, hash-locked HTTP template snapshot; `--skip-nuclei` skips that
-template stage when the operator wants to reserve the shared budget for another
-verifier. Tool traffic has a quota inside the total request budget to leave room
-for crawling and built-in checks. The gateway blocks unsupported methods and
-out-of-scope requests, but a scan can still be partial when a large template set
-uses its bounded tool quota.
-By default, external-tool traffic is capped at one third of `--max-requests`;
-when that allowance is spent the tool is stopped and stderr reports the count,
-allowance, and preserved-budget reason. Increase `--max-requests` when a lab or
-authorized scan needs more verifier requests; the ratio is not configurable yet.
+template stage so its requests remain available to the other enabled stages.
+External tools share the total request budget, while Anubis preserves room for
+built-in checks. The gateway blocks unsupported methods and out-of-scope requests,
+but a scan can still be partial when its scan-wide budget runs out.
+By default, there is no separate external-tool cap: tools draw from the shared
+scan-wide request budget, while Anubis preserves its built-in verifier reserve.
+Set `--tool-max-requests N` only when you want an additional cap for all external
+tools combined. An explicit cap is clamped to the global request/verifier limits.
 
 For repeatable, narrow template checks, `--nuclei-template-id ID` can be repeated
 up to ten times. IDs use a restricted identifier syntax; Anubis does not accept
@@ -645,16 +644,17 @@ skipped and a coverage issue is recorded; for POST, select and authorize the
 request manually. sqlmap runs level/risk 1, boolean/error techniques, one thread, no enumeration,
 dump or takeover flags. It uses the shared HTTP gateway/session. Tool evidence
 remains potential and includes the emitted payload; independently reproduce it.
-`--skip-dalfox` and `--skip-nuclei` reserve tool budget when running a targeted
-SQLi experiment.
+`--skip-dalfox` and `--skip-nuclei` leave the shared request pool for other enabled
+stages when running a targeted SQLi experiment.
 Sqlmap and Semgrep use private Python venvs; Python/venv must be available.
 
-External tools share one total request cap. The default is one third of
-`--max-requests`; set `--tool-max-requests N` for an absolute per-scan cap. The
-effective value is clamped to preserve the global request budget and built-in
-verifier reserve, and appears in the result summary. Each external `tool_runs`
-record ties the executed binary/template digest to its status, request allowance
-and spend, runtime, and finding count.
+External tools share the scan-wide request budget and rate limiter. No per-tool
+request quotas are imposed, and unused work by one tool is immediately available
+to other enabled tools. Set `--tool-max-requests N` only to add an operator-chosen
+cap across all external tools. The built-in verifier reserve and global request
+limit still apply. Reports show the shared cap (if set) and actual request counts
+by tool; each `tool_runs` record records the executed binary/template digest,
+status, spend, runtime, and finding count.
 
 Dalfox is installed and version-checked through the managed toolchain. Its adapter
 uses version-specific CLI flags and parses the tool's JSONL metadata/finding records;

@@ -21,7 +21,7 @@ import (
 func TestToolFailureMessageExplainsGatewayBudgetCancellation(t *testing.T) {
 	issues := []model.Issue{{Stage: "gateway", Reason: "request budget reserved for built-in verification"}}
 	got := toolFailureMessage("dalfox", context.Canceled, issues, 30, 30, 0)
-	want := "dalfox stopped after 30 proxied requests (effective external-tool cap: 30; policy: default one-third of --max-requests): request budget reserved for built-in verification"
+	want := "dalfox stopped after 30 proxied requests (no dedicated tool cap; shared --max-requests budget/verifier reserve): request budget reserved for built-in verification"
 	if got != want {
 		t.Fatalf("tool budget cancellation message = %q, want %q", got, want)
 	}
@@ -47,8 +47,8 @@ func TestContentDiscoveryTargetsAreConcreteAndBounded(t *testing.T) {
 
 func TestToolFailureMessageNamesCustomLimit(t *testing.T) {
 	issues := []model.Issue{{Stage: "gateway", Reason: "request budget reserved for built-in verification"}}
-	got := toolFailureMessage("nuclei", context.Canceled, issues, 20, 20, 25)
-	want := "nuclei stopped after 20 proxied requests (effective external-tool cap: 20; policy: --tool-max-requests): request budget reserved for built-in verification"
+	got := toolFailureMessage("nuclei", context.Canceled, issues, 20, 20, 20)
+	want := "nuclei stopped after 20 proxied requests (effective --tool-max-requests cap: 20): request budget reserved for built-in verification"
 	if got != want {
 		t.Fatalf("custom tool budget message = %q, want %q", got, want)
 	}

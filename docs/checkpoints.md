@@ -1,5 +1,17 @@
 # Development checkpoints
 
+## 2026-11-02 — shared external-tool request pool
+
+Removed the default one-third external-tool cap and all fixed sequential/parallel
+per-tool shares. When the operator omits `--tool-max-requests`, enabled tools share
+the scan-wide request pool. An explicit `--tool-max-requests` remains an optional
+combined cap. The scan-wide request maximum, shared RPS limiter, scope gateway and
+reserved built-in-verification requests still apply. Terminal reports now state
+when no dedicated tool cap was configured and list actual per-tool request counts.
+Focused scan/CLI/report tests and `make verify` pass, including vet/race, 69-case
+corpus, release, checkpoint/resume, DOM SAST and OAST gates. No external target was
+contacted.
+
 ## 2026-11-02 — bounded content discovery and parallel tool execution
 
 Implemented opt-in SecLists hidden-path checks (`--content-discovery`), capped to

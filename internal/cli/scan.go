@@ -99,7 +99,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	pages := fs.Int("max-pages", 100, "maximum pages to crawl")
 	depth := fs.Int("depth", 3, "crawl depth")
 	requests := fs.Int("max-requests", 500, "total HTTP request budget including retry and verification")
-	toolMaxRequests := fs.Int("tool-max-requests", 0, "total external-tool HTTP request cap (0 uses one-third of --max-requests; built-in verifier reserve remains enforced)")
+	toolMaxRequests := fs.Int("tool-max-requests", 0, "optional combined HTTP request cap for external tools (0 means no separate cap; global scan/verifier budgets still apply)")
 	duration := fs.Duration("duration", 30*time.Minute, "maximum scan duration")
 	private := fs.Bool("allow-private", false, "allow explicitly scoped private/loopback targets for labs")
 	noUpdate := fs.Bool("no-update", false, "skip toolchain update checks")
@@ -1121,11 +1121,10 @@ func toolFailureMessage(name string, err error, gatewayIssues []model.Issue, req
 	if strings.Contains(strings.ToLower(raw), "cancel") {
 		for _, issue := range gatewayIssues {
 			if strings.Contains(issue.Reason, "request budget reserved") {
-				policy := "default one-third of --max-requests"
-				if configuredLimit > 0 {
-					policy = "--tool-max-requests"
+				if configuredLimit > 0 && effectiveLimit == configuredLimit && requests >= effectiveLimit {
+					return fmt.Sprintf("%s stopped after %d proxied requests (effective --tool-max-requests cap: %d): %s", name, requests, effectiveLimit, issue.Reason)
 				}
-				return fmt.Sprintf("%s stopped after %d proxied requests (effective external-tool cap: %d; policy: %s): %s", name, requests, effectiveLimit, policy, issue.Reason)
+				return fmt.Sprintf("%s stopped after %d proxied requests (no dedicated tool cap; shared --max-requests budget/verifier reserve): %s", name, requests, issue.Reason)
 			}
 		}
 	}

@@ -52,23 +52,28 @@ func Summary(w io.Writer, r model.Result) {
 	fmt.Fprintf(w, "\nScan %s [%s]\nDuration: %s | Requests: %d | Retries: %d | Endpoints fetched: %d\n", r.ID, r.Status, r.Duration.Round(1000000), r.Requests, r.Retries, len(r.Endpoints))
 	if r.ToolRequestLimit > 0 {
 		fmt.Fprintf(w, "External-tool request cap: %d (within global request and verifier-reserve limits)\n", r.ToolRequestLimit)
+	} else if len(r.RequestsByTool) > 0 {
+		fmt.Fprintln(w, "External-tool request cap: none configured (tools share the scan-wide request budget and verifier reserve)")
 	}
-	if len(r.ToolRequestLimits) > 0 {
-		tools := make([]string, 0, len(r.ToolRequestLimits))
-		for tool := range r.ToolRequestLimits {
+	if len(r.RequestsByTool) > 0 {
+		tools := make([]string, 0, len(r.RequestsByTool))
+		for tool := range r.RequestsByTool {
 			tools = append(tools, tool)
 		}
 		sort.Strings(tools)
 		parts := make([]string, 0, len(tools))
 		for _, tool := range tools {
-			used := r.RequestsByTool[tool]
-			parts = append(parts, fmt.Sprintf("%s=%d/%d", tool, used, r.ToolRequestLimits[tool]))
+			parts = append(parts, fmt.Sprintf("%s=%d", tool, r.RequestsByTool[tool]))
 		}
-		fmt.Fprintf(w, "External-tool allowance/used: %s\n", strings.Join(parts, " "))
+		fmt.Fprintf(w, "External-tool requests by tool (one shared cap): %s\n", strings.Join(parts, " "))
 	}
 	for _, run := range r.ToolRuns {
-		fmt.Fprintf(w, "Tool run %s: %s version=%s requests=%d/%d findings=%d duration=%s binary_sha256=%s",
-			run.Name, run.Status, run.Version, run.Requests, run.Allowance, run.Findings, run.Duration.Round(time.Millisecond), run.BinarySHA256)
+		requestUse := fmt.Sprintf("requests=%d", run.Requests)
+		if run.Allowance > 0 {
+			requestUse = fmt.Sprintf("requests=%d/%d", run.Requests, run.Allowance)
+		}
+		fmt.Fprintf(w, "Tool run %s: %s version=%s %s findings=%d duration=%s binary_sha256=%s",
+			run.Name, run.Status, run.Version, requestUse, run.Findings, run.Duration.Round(time.Millisecond), run.BinarySHA256)
 		if run.TemplateSHA256 != "" {
 			fmt.Fprintf(w, " templates_sha256=%s", run.TemplateSHA256)
 		}

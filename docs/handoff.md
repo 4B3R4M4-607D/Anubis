@@ -1,5 +1,15 @@
 # Developer handoff
 
+## Current budget correction — 2026-11-02
+
+Default per-tool and per-phase request quotas have been removed. External tools
+share one request pool; `--tool-max-requests` is optional and applies only when the
+operator sets it. The scan-wide max-request limit, scope/rate gateway, and reserved
+built-in-verification tail remain. The older handoff section below records the
+previous fixed-share behavior and is historical. Focused packages and `make verify`
+passed, including the race suite and all readiness fixtures. No external target
+was contacted.
+
 ## Current checkpoint — 2026-11-02 (bounded discovery and parallel orchestration)
 
 Read this update before relying on the older readiness checkpoint below. Added

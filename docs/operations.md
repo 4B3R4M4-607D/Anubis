@@ -72,9 +72,10 @@ anubis scan --target https://app.example.com \
 - `crawl`, `verify` and `tool` are separate budget classes; crawl cannot consume
   the verifier tail. `verify=0` in the summary means the built-in checks never
   ran, so silence proves nothing.
-- One third of `--max-requests` is the default external-tool cap. Lower it with
-  `--tool-max-requests`, or reserve budget with `--skip-katana/--skip-nuclei/
-  --skip-dalfox`.
+- There is no separate external-tool cap by default; tool requests share the
+  scan-wide budget and verifier reserve. Set `--tool-max-requests` only if you
+  want an additional operator-chosen cap. `--skip-katana/--skip-nuclei/
+  --skip-dalfox` remove those stages and leave requests for enabled stages.
 - 429/503 responses are retried with a bounded backoff that honours
   `Retry-After` (max 60 s, max 3 attempts, GET only).
 - Responses are capped at 2 MiB and recorded as truncated; larger pages lose
