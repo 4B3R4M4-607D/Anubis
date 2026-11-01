@@ -522,10 +522,10 @@ func TestJSONRequestSpecProbesNestedScalarsButSkipsSensitiveLeaves(t *testing.T)
 	}
 }
 
-func TestJSONRequestSpecErrorSQLiUsesJSONControlsAndPoC(t *testing.T) {
+func TestJSONRequestSpecErrorSQLiWorksWithUnlimitedRequestBudget(t *testing.T) {
 	calls := 0
 	endpoint := "http://lab.example/api/search"
-	e, err := New(Options{Include: []string{"http://lab.example"}, Requests: []RequestSpec{{URL: endpoint, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/json"}}, Body: `{"username":"alice","limit":5}`}}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 20, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+	e, err := New(Options{Include: []string{"http://lab.example"}, Requests: []RequestSpec{{URL: endpoint, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/json"}}, Body: `{"username":"alice","limit":5}`}}, Threads: 1, Rate: 1000, MaxPages: 1, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		calls++
 		if r.Method != "POST" || r.Header.Get("Content-Type") != "application/json" {
 			t.Fatalf("JSON SQLi replay changed method or content type: %s %q", r.Method, r.Header.Get("Content-Type"))

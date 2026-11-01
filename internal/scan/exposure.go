@@ -34,6 +34,7 @@ type fileProbe struct {
 }
 
 var envKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var gitRepositoryVersion = regexp.MustCompile(`^repositoryformatversion\s*=\s*[01]$`)
 
 // Git reflog lines are "<old> <new> <ident> <epoch> <tz>\t<message>". Requiring the
 // two object ids pins a real reflog and rejects prose or a random hex string.
@@ -101,7 +102,7 @@ func gitConfigSignature(body []byte) bool {
 		if strings.HasPrefix(line, "[") {
 			section = line
 		}
-		if section == "[core]" && regexp.MustCompile(`^repositoryformatversion\s*=\s*[01]$`).MatchString(line) {
+		if section == "[core]" && gitRepositoryVersion.MatchString(line) {
 			return true
 		}
 	}

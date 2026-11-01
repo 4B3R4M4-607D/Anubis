@@ -149,13 +149,13 @@ func Cases() []Case {
 		// Static JavaScript secrets stay observations: presence does not prove the
 		// credential is valid, and the value must never reach evidence.
 		{ID: "js-secret-aws-key", Category: "js-secret", Description: "AWS access key id shipped in public JavaScript",
-			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "Hardcoded JavaScript credential: AWS key identifier", EvidenceNotContains: "AKIAIOSFODNN7EXAMPLE"}},
+			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "JavaScript key material: AWS key identifier", EvidenceNotContains: "AKIAIOSFODNN7EXAMPLE"}},
 			ForbidInResult: []string{"AKIAIOSFODNN7EXAMPLE"}, Variant: "aws"},
 		{ID: "js-secret-private-key", Category: "js-secret", Description: "Private key block shipped in public JavaScript",
-			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "Hardcoded JavaScript credential: private key block", EvidenceNotContains: "MIIEowIBAAKCAQEA"}},
+			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "JavaScript key material: private key block", EvidenceNotContains: "MIIEowIBAAKCAQEA"}},
 			ForbidInResult: []string{"MIIEowIBAAKCAQEA"}, Variant: "pem"},
 		{ID: "js-secret-clean", Category: "js-secret", Description: "Test key prefixes and short decoys are not secrets",
-			ForbidFindings: []ExpectFinding{{Status: "observation", TitleContains: "Hardcoded JavaScript credential"}}, Variant: "clean"},
+			ForbidFindings: []ExpectFinding{{Status: "observation", TitleContains: "JavaScript key material"}}, Variant: "clean"},
 		// SQL injection. Error-based detection is verified only with a positive
 		// signature, a control request that stays clean and a repeated identical
 		// observation. Boolean differential stays potential: application logic can

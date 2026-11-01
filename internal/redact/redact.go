@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-var secrets = regexp.MustCompile(`(?i)(authorization|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|cookie)(["'\s:=]+)([^\s"'<>;,]+)`)
+var secrets = regexp.MustCompile(`(?i)(authorization|password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|cookie|auth|jwt|bearer|credential)(["']?\s*[:=]\s*["']?)([^\s"'<>;,]+)`)
 var ansi = regexp.MustCompile("\x1b\\[[0-9;]*[a-zA-Z]")
 var auth = regexp.MustCompile(`(?i)(authorization|proxy-authorization)\s*[:=]\s*(Bearer|Basic)\s+[^\s"'<>]+`)
 var headers = regexp.MustCompile(`(?im)^(authorization|proxy-authorization|cookie|set-cookie)\s*:[^\r\n]*`)
@@ -21,7 +21,16 @@ func Text(s string) string {
 		}
 		return r
 	}, s)
-	return secrets.ReplaceAllString(s, "$1$2[REDACTED]")
+	return secrets.ReplaceAllStringFunc(s, func(match string) string {
+		if strings.Contains(match, "[REDACTED]") {
+			return match
+		}
+		parts := secrets.FindStringSubmatch(match)
+		if len(parts) != 4 {
+			return match
+		}
+		return parts[1] + parts[2] + "[REDACTED]"
+	})
 }
 
 func URL(raw string) string {
@@ -33,7 +42,7 @@ func URL(raw string) string {
 	q := u.Query()
 	for k := range q {
 		l := strings.ToLower(k)
-		if strings.Contains(l, "token") || strings.Contains(l, "secret") || strings.Contains(l, "pass") || strings.Contains(l, "key") || strings.Contains(l, "session") {
+		if strings.Contains(l, "token") || strings.Contains(l, "secret") || strings.Contains(l, "pass") || strings.Contains(l, "key") || strings.Contains(l, "session") || strings.Contains(l, "credential") || strings.Contains(l, "bearer") || strings.Contains(l, "jwt") || strings.Contains(l, "authorization") || l == "auth" || strings.Contains(l, "auth_token") {
 			q.Set(k, "REDACTED")
 		}
 	}

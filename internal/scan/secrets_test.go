@@ -49,7 +49,7 @@ func TestSecretObservationIsMaskedAndScrubSafe(t *testing.T) {
 	r := e.Run(context.Background())
 	found := false
 	for _, f := range r.Findings {
-		if !strings.HasPrefix(f.Title, "Hardcoded JavaScript credential") {
+		if !strings.HasPrefix(f.Title, "JavaScript key material") {
 			continue
 		}
 		found = true
@@ -86,7 +86,7 @@ func TestSecretDecoysAreIgnored(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range e.Run(context.Background()).Findings {
-		if strings.HasPrefix(f.Title, "Hardcoded JavaScript credential") {
+		if strings.HasPrefix(f.Title, "JavaScript key material") {
 			t.Fatalf("decoy produced an observation: %s (%s)", f.Title, f.Evidence)
 		}
 	}

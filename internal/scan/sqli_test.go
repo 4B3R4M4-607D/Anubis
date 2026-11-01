@@ -1,6 +1,36 @@
 package scan
 
-import "testing"
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+func TestUnlimitedSQLProbingIsNotBlockedByZeroRequestBudget(t *testing.T) {
+	if got := (&Engine{}).sqlProbeLimit(); got != maxSQLParameters {
+		t.Fatalf("unlimited SQL parameter allowance = %d, want %d", got, maxSQLParameters)
+	}
+	calls := 0
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(strings.Repeat("stable baseline body ", 20)))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.sqlInjection(context.Background(), sqlTarget{
+		Method: "GET", URL: "http://lab.example/search?q=baseline", Key: "q",
+		Values:        url.Values{"q": []string{"baseline"}},
+		Baseline:      response{Status: 200, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: []byte(strings.Repeat("stable baseline body ", 20))},
+		BaselineKnown: true,
+	})
+	if e.sqlProbes != 1 || calls == 0 {
+		t.Fatalf("unlimited SQL probe was skipped: probes=%d requests=%d issues=%+v", e.sqlProbes, calls, e.result.Issues)
+	}
+}
 
 func TestDatabaseErrorSignatures(t *testing.T) {
 	positive := map[string]string{

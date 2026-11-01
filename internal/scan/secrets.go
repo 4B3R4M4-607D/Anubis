@@ -10,10 +10,8 @@ import (
 // observation, never a verified finding: presence does not prove validity, scope
 // or exploitability, and the value must never be reproduced in evidence.
 //
-// Rule names and notes deliberately avoid the generic redactor's trigger words
-// followed by a value (for example "secret: value"): finding text passes through
-// that scrubber, so such wording would be rewritten to "[REDACTED]" and lose its
-// meaning.
+// Finding titles avoid generic redactor trigger words followed by a value, so a
+// detector label is not mistaken for a runtime credential assignment.
 type secretRule struct {
 	name     string
 	severity string
@@ -58,6 +56,6 @@ func (e *Engine) secretScan(raw, body string) {
 		if len(e.headerNames(raw)) > 0 {
 			evidence += " This script was fetched with operator-supplied headers; public exposure has not been established."
 		}
-		e.add("observation", "info", "Hardcoded JavaScript credential: "+rule.name, raw, "", evidence)
+		e.add("observation", "info", "JavaScript key material: "+rule.name, raw, "", evidence)
 	}
 }

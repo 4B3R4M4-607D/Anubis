@@ -29,6 +29,9 @@ const maxSQLParameters = 40
 // scan budget: a 40-request scan cannot afford 40 candidates, and a 500-request
 // scan would leave most real endpoints unassessed at the old fixed cap of 12.
 func (e *Engine) sqlProbeLimit() int {
+	if e.options.MaxRequests == 0 {
+		return maxSQLParameters
+	}
 	return max(8, min(e.options.MaxRequests/12, maxSQLParameters))
 }
 
@@ -139,7 +142,7 @@ func (e *Engine) sqlInjection(ctx context.Context, t sqlTarget) {
 	e.http.mu.Lock()
 	used := e.http.requests
 	e.http.mu.Unlock()
-	if used >= e.http.maxRequests*3/4 {
+	if e.http.maxRequests > 0 && used >= e.http.maxRequests*3/4 {
 		if !e.sqlBudgetNoted {
 			e.issue("coverage", "", "SQL injection probing stopped early to leave request budget for the remaining built-in verifiers; later parameters are unassessed")
 			e.sqlBudgetNoted = true

@@ -1,5 +1,18 @@
 # TODO developer berikutnya
 
+## Audit review follow-up — 2026-11-02
+
+- [x] Fix SQLi default-unlimited budget short-circuit and add end-to-end regression.
+- [x] Cover confirmed auth/JWT/bearer/credential redaction gaps; preserve masked
+  secret finding labels and update paired corpus expectations.
+- [x] Hoist Git config signature regex compilation.
+- [ ] Add source line/column and stable fingerprint for secret observations; decide
+  whether operator-only local reveal is needed without persisting raw key material.
+- [ ] Expand paired SQLi positives/patched controls in unlimited and capped modes.
+- [ ] Add bounded fuzz tests for URL, HTML, JSON, and redaction parsers.
+- [ ] Add operator-facing scan-stage explanations.
+- See [audit response](anubis-review-response.md) for accepted/deferred review items.
+
 ## Unlimited-by-default behavior — 2026-11-02
 
 - [x] Default total request count to unlimited; `--max-requests` is opt-in.

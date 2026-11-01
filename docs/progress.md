@@ -1,5 +1,14 @@
 # Current progress
 
+## 2026-11-02 — external audit triage
+
+Reviewed `anubis-review.md` against source. Fixed the confirmed unlimited-mode
+SQLi short-circuit and redaction omissions for auth/JWT/bearer/credential values;
+hoisted a per-line Git config regex. Several alleged redaction gaps were already
+covered, and the content-discovery shared-state race was not demonstrated. Full
+triage and follow-up priorities are recorded in `anubis-review-response.md`.
+`make verify` passes all readiness gates.
+
 ## 2026-11-02 — request-count cap is opt-in
 
 Changed `--max-requests` default to unlimited (`0`) and removed the separate
