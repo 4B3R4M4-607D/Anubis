@@ -24,6 +24,13 @@ Read-only Juice Shop API route scan `d40f6db075293ebe0607f3f8` fetched
 treated as input parameters, and API security is not inferred from the empty result.
 The schema-backed/operator-declared API input lesson remains open.
 
+Paired API input lesson: explicit Juice Shop GET
+`/rest/products/search?q=anubis`, scan `08f6124406dd1cc4d4777212`, sent 6 requests
+(2 crawl, 4 verify) and produced one built-in `verified` SQLite error-based SQLi.
+The quote signature was absent on baseline and benign-suffix control and repeated
+identically. This is a lab regression of a deterministic check, not broad API
+coverage or live-target accuracy.
+
 ## 2026-11-01 — Semgrep partial-coverage state and seven-app study
 
 Ran managed Semgrep against the seven local apps with fixture sessions where

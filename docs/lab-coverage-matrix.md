@@ -9,6 +9,12 @@ test. Anubis deliberately does not turn arbitrary response JSON properties into
 fuzzable parameters. This validates transport and route access only, not API
 security. A schema-backed or operator-declared API input lesson remains open.
 
+Paired query-bearing API seed `/rest/products/search?q=anubis` reached the built-in
+deterministic verifier in scan `08f6124406dd1cc4d4777212`: 2 crawl + 4 verify
+requests, one `verified` SQLite error-based SQLi. The signature was absent from
+baseline and benign-suffix controls, then repeated. This confirms the known local
+positive path while the queryless route remains a no-input transport check.
+
 ## Inline source-map SAST
 
 The VulnNodeApp JavaScript scope includes a verified vendor source map. Anubis

@@ -13,7 +13,9 @@ still a Semgrep coverage gap.
 Read-only Juice Shop API inventory scan `d40f6db075293ebe0607f3f8` fetched
 `/api/Challenges` once (JSON 200), with zero input surfaces/findings and `verify=0`.
 This is transport/discovery evidence only; Anubis does not guess JSON fields as
-fuzzable inputs, and this is not a clean API security result. See
+fuzzable inputs, and this is not a clean API security result. The paired query API
+scan `08f6124406dd1cc4d4777212` tested `/rest/products/search?q=anubis` in 6
+requests and reproduced one controlled `verified` SQLi. See
 [progress](progress.md), [checkpoints](checkpoints.md), and
 [lab matrix](lab-coverage-matrix.md). No external target or OAST provider was
 contacted.

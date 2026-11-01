@@ -25,6 +25,12 @@ surface and no finding (`verify=0`), correctly avoiding guessed fuzzing of arbit
 JSON keys. This is a route/transport lesson, not a negative security verdict; a
 schema-backed or explicitly declared API input lesson remains open.
 
+Paired Juice Shop GET input scan `08f6124406dd1cc4d4777212` tested
+`/rest/products/search?q=anubis`: six requests (2 crawl, 4 verify), one verified
+SQLite error-based SQLi after baseline/benign-suffix controls and identical repeat.
+The queryless route remains a no-input transport check. Both cases are local lab
+evidence.
+
 ## 2026-11-01 — report Semgrep coverage gaps as partial stages
 
 The seven-app SAST sweep found that Semgrep can return usable results alongside an
