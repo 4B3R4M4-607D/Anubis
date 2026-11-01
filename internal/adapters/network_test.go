@@ -98,6 +98,16 @@ func TestDalfoxVersionSpecificBoundedArguments(t *testing.T) {
 			t.Fatalf("v3 args missing %q: %v", want, v3)
 		}
 	}
+	selected := dalfoxArguments("v3.2.4", "http://lab.example/?firstname=x&lastname=y&form=submit", "http://127.0.0.1:12345", 1, 1, "firstname")
+	selectedParams := []string{}
+	for i := 0; i+1 < len(selected); i++ {
+		if selected[i] == "--param" {
+			selectedParams = append(selectedParams, selected[i+1])
+		}
+	}
+	if strings.Join(selectedParams, ",") != "firstname" {
+		t.Fatalf("fuzzed parameter must be the only Dalfox parameter: %v", selected)
+	}
 	for _, obsolete := range []string{"--worker", "--skip-headless", "--skip-mining-all", "--skip-bav"} {
 		if contains(v3, obsolete) {
 			t.Fatalf("v3 args contain obsolete option %q: %v", obsolete, v3)
@@ -110,6 +120,20 @@ func TestDalfoxVersionSpecificBoundedArguments(t *testing.T) {
 	for _, want := range []string{"--worker", "--delay", "500", "--skip-headless", "--skip-mining-all", "--skip-bav"} {
 		if !contains(v2, want) {
 			t.Fatalf("v2 args missing %q: %v", want, v2)
+		}
+	}
+}
+
+func TestDalfoxV2DoesNotInventV3ParameterFlags(t *testing.T) {
+	// Selected-parameter mode has an adapter version guard; generic v2 arguments
+	// must never receive the v3-only --param flag.
+	if dalfoxSupportsParameterSelector("2.13.0") || !dalfoxSupportsParameterSelector("v3.2.4") {
+		t.Fatal("Dalfox parameter-selector compatibility check is wrong")
+	}
+	args := dalfoxArguments("2.13.0", "http://lab.example/?q=x", "proxy", 1, 1, "q")
+	for _, arg := range args {
+		if arg == "--param" {
+			t.Fatalf("v2 selected parameter must not be silently broadened: %v", args)
 		}
 	}
 }

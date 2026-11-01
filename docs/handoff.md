@@ -50,7 +50,20 @@ confirmed the known issue. Full race suite and seven-app curriculum passed at
 `anubis wordlists install parameter-special-chars`, then
 `python3 scripts/train-seven.py`. The new mode is limited to one named scalar GET
 parameter and up to 25 candidates. Broader patched XSS parameter-fuzz coverage
-and Dalfox verifier integration remain open. Do not treat no-lead as a clean scan.
+and app-level paired XSS coverage remain open. Do not treat no-lead as a clean scan.
+
+Dalfox verifier integration is now implemented with
+`parameter_fuzzing.verifier=dalfox`: only a stable HTML lead is queued, and Dalfox
+v3 receives only the selected parameter. Authenticated bWAPP harness
+`python3 scripts/train-parameter-dalfox.py` passed on loopback port 38106 with one
+worker/1 rps; scan `e7724c9b20403a54a35e92b7` produced one potential on `firstname`
+after five gateway requests and passed cookie-leak checks. Engine tests cover both
+constant and HTML-escaped patched responses; the escaped case caught/fixed raw `<`
+normalization that altered HTML tag syntax. An app-level patched endpoint pair is
+still required. Latest seven-lab run is
+`anubis-data/training/20261101T150021-curriculum/summary.json`. Full race checks
+and the 67-case corpus passed. This does not authorize an external target; keep
+following the TODO and explicit scope gate.
 
 Read this first, then [progress](progress.md), the latest session log
 [hermes](hermes.md), [plan](anubis-plan.md), [architecture](architecture.md), and

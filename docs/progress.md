@@ -1,5 +1,29 @@
 # Current progress
 
+## 2026-11-01 — scoped Dalfox verification for fuzz leads
+
+Extended explicit SecLists parameter-value fuzzing with
+`parameter_fuzzing.verifier=dalfox`. A stable HTML response difference now queues
+the endpoint and exact selected parameter; Dalfox v3 receives only that selector,
+and its traffic remains behind the scoped, rate-limited gateway. If Dalfox is
+selected, the unrelated built-in SQLi verifier is skipped; default mode still
+selects built-in SQLi. All Dalfox results remain potential and headless execution
+is not used. Older Dalfox versions refuse selected-parameter mode instead of
+silently broadening it.
+
+Added positive/patched engine tests and `scripts/train-parameter-dalfox.py`.
+Authenticated local bWAPP scan `e7724c9b20403a54a35e92b7`: 10 requests total, 5
+Dalfox gateway requests, one stable `<` lead and one potential Dalfox candidate on
+`firstname`; other query parameters were excluded. Cookie leak checks passed.
+Validation: `make check`, `make build`, corpus 67/67, targeted harness, and latest
+seven-app curriculum all passed. Curriculum summary:
+`20261101T150021-curriculum`; all seeds reached, all results partial. No external
+target was scanned. An HTML-escaped response fixture caught and fixed a signature
+normalization false lead for raw `<` (tag delimiters are no longer normalized as
+input). The synthetic encoded-output negative now passes. Next: pair this verifier
+with an app-level patched endpoint and extend parameter-fuzz lessons beyond this
+one endpoint.
+
 ## 2026-11-01 — pinned SecLists parameter-value fuzzing
 
 Added `parameter-special-chars` from pinned SecLists

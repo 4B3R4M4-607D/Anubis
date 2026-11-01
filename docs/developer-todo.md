@@ -1,7 +1,7 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Base checkpoint `40b12f8`; parameter discovery
-sudah diimplementasikan dan divalidasi di tujuh lab. Lanjutkan TODO endpoint-specific.
+Terakhir diperbarui: 2026-11-01. Base checkpoint sebelum sesi ini `da3b256`;
+parameter discovery dan bounded SecLists parameter-value fuzzing telah diuji. Lanjutkan TODO endpoint-specific.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -136,9 +136,19 @@ make those checks part of Anubis.
   deterministik; apostrophe run no-lead dicatat sebagai coverage, bukan clean bill.
   Curriculum tujuh lab lulus, scan Juice Shop mencatat list SHA-256 dan 1/1/1
   selected/tried/matches. Summary `20261101T053614-curriculum`.
-- [ ] Perluas lesson parameter-value ke endpoint rentan/patched lain dan tambahkan
-  verifier XSS berbasis Dalfox untuk kandidat kelas XSS yang dipatok; jangan
-  menganggap respons berubah sebagai XSS.
+- [x] Tambahkan jalur `parameter_fuzzing.verifier=dalfox`: sebagai pengganti
+  built-in SQLi verifier, hanya lead HTML stabil yang diteruskan. Dalfox v3
+  menerima selector parameter yang tepat supaya query kontrol lain (`lastname`,
+  tombol submit, dsb.) tidak ikut diperiksa.
+  Cookie sesi tetap melewati gateway; output tetap `potential` tanpa browser.
+  bWAPP low authenticated lab menghasilkan satu kandidat Dalfox pada `firstname`
+  (5 tool requests); constant dan HTML-escaped patched fixtures menghasilkan tidak
+  ada lead. Escaped fixture menemukan signature false lead raw `<` dan memverifikasi
+  perbaikannya.
+  Harness: `python3 scripts/train-parameter-dalfox.py`.
+- [ ] Perluas paired lesson XSS ke endpoint rentan/patched lain. bWAPP high bukan
+  kontrol patched valid karena endpoint masih memantulkan markup mentah; pakai
+  synthetic escaped fixture atau aplikasi/konfigurasi yang benar-benar meng-encode.
 - [ ] Evaluasi daftar SecLists khusus XSS/SQLi sebagai sumber kandidat saja;
   teruskan kandidat ke Dalfox/sqlmap atau verifier deterministik terkait, jangan
   anggap kecocokan payload sebagai finding.

@@ -382,17 +382,29 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				seenTargets[ep.URL] = true
 			}
 		}
-		dalfoxCandidates := []string{}
+		dalfoxCandidates := []adapters.DalfoxTarget{}
 		seenDalfox := map[string]bool{}
+		dalfoxKey := func(target adapters.DalfoxTarget) string {
+			return target.URL + "|" + strings.Join(target.Parameters, ",")
+		}
 		if !*skipDalfox {
 			for _, target := range dalfoxTargets {
-				dalfoxCandidates = append(dalfoxCandidates, target)
-				seenDalfox[target] = true
+				selected := adapters.DalfoxTarget{URL: target}
+				dalfoxCandidates = append(dalfoxCandidates, selected)
+				seenDalfox[dalfoxKey(selected)] = true
+			}
+			for _, target := range e.DalfoxCandidates() {
+				selected := adapters.DalfoxTarget{URL: target.URL, Parameters: []string{target.Parameter}}
+				if !seenDalfox[dalfoxKey(selected)] {
+					dalfoxCandidates = append(dalfoxCandidates, selected)
+					seenDalfox[dalfoxKey(selected)] = true
+				}
 			}
 			for _, candidate := range result.Findings {
-				if candidate.Status == "potential" && strings.Contains(candidate.Title, "reflection") && !seenDalfox[candidate.URL] {
-					dalfoxCandidates = append(dalfoxCandidates, candidate.URL)
-					seenDalfox[candidate.URL] = true
+				selected := adapters.DalfoxTarget{URL: candidate.URL}
+				if candidate.Status == "potential" && strings.Contains(candidate.Title, "reflection") && !seenDalfox[dalfoxKey(selected)] {
+					dalfoxCandidates = append(dalfoxCandidates, selected)
+					seenDalfox[dalfoxKey(selected)] = true
 				}
 			}
 		}
@@ -413,7 +425,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 					findings, runErr = network.Nuclei(toolCtx, targets, nucleiTemplateIDs)
 				case "dalfox":
 					e.SetToolPhase("dalfox")
-					findings, runErr = network.Dalfox(toolCtx, dalfoxCandidates)
+					findings, runErr = network.DalfoxSelected(toolCtx, dalfoxCandidates)
 				}
 				finishTool()
 				result.Findings = append(result.Findings, findings...)

@@ -62,6 +62,7 @@ type Engine struct {
 	frontierWarned   bool
 	requestSequence  int
 	pendingWordlists []*wordlistTraversalJob
+	dalfoxCandidates []DalfoxCandidate
 	surfaceLimited   bool
 	secrets          []string
 	sqlProbes        int
@@ -69,6 +70,18 @@ type Engine struct {
 	sqlBudgetNoted   bool
 	sqlSeen          map[string]bool
 }
+
+type DalfoxCandidate struct {
+	URL       string
+	Parameter string
+}
+
+// DalfoxCandidates returns scoped GET URL/parameter pairs nominated by explicit,
+// stable parameter-value fuzzing. They are transient tool inputs and not persisted.
+func (e *Engine) DalfoxCandidates() []DalfoxCandidate {
+	return append([]DalfoxCandidate(nil), e.dalfoxCandidates...)
+}
+
 type page struct {
 	url, source string
 	depth       int

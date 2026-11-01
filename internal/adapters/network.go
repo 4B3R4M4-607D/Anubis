@@ -163,26 +163,42 @@ func parseNuclei(data, version string, p scope.Policy) ([]model.Finding, error) 
 	return result, s.Err()
 }
 
+type DalfoxTarget struct {
+	URL        string
+	Parameters []string
+}
+
 func (o NetworkOptions) Dalfox(ctx context.Context, targets []string) ([]model.Finding, error) {
+	selected := make([]DalfoxTarget, 0, len(targets))
+	for _, target := range targets {
+		selected = append(selected, DalfoxTarget{URL: target})
+	}
+	return o.DalfoxSelected(ctx, selected)
+}
+
+func (o NetworkOptions) DalfoxSelected(ctx context.Context, targets []DalfoxTarget) ([]model.Finding, error) {
 	result := []model.Finding{}
 	for _, target := range targets {
-		if !strings.Contains(target, "?") {
+		if !strings.Contains(target.URL, "?") {
 			continue
 		}
-		if ok, _ := o.Policy.Allows(target); !ok {
+		if ok, _ := o.Policy.Allows(target.URL); !ok {
 			continue
 		}
 		lock, _, err := o.Manager.Snapshot("dalfox")
 		if err != nil {
 			return result, err
 		}
-		args := dalfoxArguments(lock.Version, target, o.Proxy, o.Threads, o.Rate)
+		if len(target.Parameters) > 0 && !dalfoxSupportsParameterSelector(lock.Version) {
+			return result, fmt.Errorf("Dalfox selected-parameter mode requires v3; refusing to broaden the candidate")
+		}
+		args := dalfoxArguments(lock.Version, target.URL, o.Proxy, o.Threads, o.Rate, target.Parameters...)
 		r, version, err := o.execute(ctx, "dalfox", args)
 		// Dalfox v3 uses exit 1 for findings; v2 uses exit 0.
 		if err != nil && r.ExitCode != 1 {
 			return result, err
 		}
-		parsed, e := parseDalfox(r.Stdout, version, target, o.Policy)
+		parsed, e := parseDalfox(r.Stdout, version, target.URL, o.Policy)
 		if e != nil {
 			return result, e
 		}
@@ -194,12 +210,23 @@ func (o NetworkOptions) Dalfox(ctx context.Context, targets []string) ([]model.F
 	return result, nil
 }
 
-func dalfoxArguments(version, target, proxy string, threads, rate int) []string {
+func dalfoxSupportsParameterSelector(version string) bool {
+	return strings.HasPrefix(strings.TrimPrefix(version, "v"), "3.")
+}
+
+func dalfoxArguments(version, target, proxy string, threads, rate int, selectedParameters ...string) []string {
 	args := []string{"url", target, "--method", "GET", "--format", "jsonl", "--silence", "--no-color", "--proxy", proxy}
-	if strings.HasPrefix(strings.TrimPrefix(version, "v"), "3.") {
+	if dalfoxSupportsParameterSelector(version) {
 		args = append(args, "--workers", strconv.Itoa(threads), "--rate-limit", strconv.Itoa(rate), "--skip-mining", "--skip-discovery")
 		seen := map[string]bool{}
-		if parts := strings.SplitN(target, "?", 2); len(parts) == 2 {
+		if len(selectedParameters) > 0 {
+			for _, name := range selectedParameters {
+				if name != "" && !seen[name] {
+					args = append(args, "--param", name)
+					seen[name] = true
+				}
+			}
+		} else if parts := strings.SplitN(target, "?", 2); len(parts) == 2 {
 			for _, field := range strings.Split(parts[1], "&") {
 				name, _, _ := strings.Cut(field, "=")
 				name, err := url.QueryUnescape(name)

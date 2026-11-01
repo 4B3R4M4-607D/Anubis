@@ -101,7 +101,7 @@ the exact list hash and version so a candidate run can be reproduced.
 
 Add lists by reviewed detector/use case, rather than downloading or enabling all
 of SecLists: examples include content/path discovery, LFI, and bounded parameter
-or input fuzzing. SecLists brute-force collections are source material only; Anubis
+name/value fuzzing. SecLists brute-force collections are source material only; Anubis
 does not perform credential brute force or password spraying. A list must never
 enable a check by itself. Each supported list needs a documented selection policy,
 request budget, expected evidence, and lab positive/negative coverage before it is
@@ -160,6 +160,17 @@ finding. Request errors, truncation, unstable controls and budget exhaustion are
 reported as coverage gaps. This small list is a robustness starter corpus, not a
 replacement for class-specific reviewed payloads or deterministic XSS/SQLi
 verifiers.
+
+By default, stable parameter-value leads go to the built-in SQLi verifier. An
+explicit `parameter_fuzzing.verifier: dalfox` instead queues only a stable HTML
+lead for the exact selected parameter. Dalfox v3 receives a single `--param`
+selector (other query controls remain on the URL but are not tested as parameters),
+and all HTTP remains behind the gateway with the scan's rate/request allowance.
+Tool output remains `potential`; this path does not run a browser and does not
+promote a reflected string to verified XSS. Selected-parameter mode refuses older
+Dalfox versions rather than silently widening its parameter set. The local bWAPP
+lesson plus constant and HTML-escaped patched fixtures are covered by the training
+harness and engine tests. A patched application endpoint pair remains a training gap.
 
 Content discovery also requires an explicit request-file entry for a queryless GET
 directory, substring filter and candidate maximum. Two unique missing paths establish

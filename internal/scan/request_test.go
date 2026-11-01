@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -391,6 +392,7 @@ func TestParameterFuzzingRequiresExplicitBoundedGETParameter(t *testing.T) {
 	cases := []RequestSpec{
 		{URL: valid.URL, Method: http.MethodPost, ParameterFuzzing: valid.ParameterFuzzing},
 		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "password", Wordlist: "parameter-special-chars", MaxCandidates: 1}},
+		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "--worker", Wordlist: "parameter-special-chars", Verifier: "dalfox", MaxCandidates: 1}},
 		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "other-list", MaxCandidates: 1}},
 		{URL: "http://lab.example/search?q=one&q=two", Method: http.MethodGet, ParameterFuzzing: valid.ParameterFuzzing},
 		{URL: valid.URL, Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateContains: "'", CandidateExact: "'", MaxCandidates: 1}},
@@ -435,9 +437,9 @@ func TestParameterFuzzingRecordsStableLeadButNotFinding(t *testing.T) {
 func TestParameterFuzzingPatchedControlHasNoLead(t *testing.T) {
 	e, err := New(Options{Include: []string{"http://lab.example/search"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
 		WordlistSource: fixtureWordlist{candidates: []string{"!", "'"}},
-		Requests:       []RequestSpec{{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", MaxCandidates: 2}}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", Verifier: "dalfox", MaxCandidates: 2}}},
 		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/plain"}}, Body: io.NopCloser(strings.NewReader("constant safe response"))}, nil
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader("<html><p>constant safe response</p></html>"))}, nil
 		})})
 	if err != nil {
 		t.Fatal(err)
@@ -450,6 +452,75 @@ func TestParameterFuzzingPatchedControlHasNoLead(t *testing.T) {
 		if issue.Stage == "discovery" {
 			t.Fatalf("patched control produced a lead: %+v", issue)
 		}
+	}
+	if queued := e.DalfoxCandidates(); len(queued) != 0 {
+		t.Fatalf("patched HTML control queued for Dalfox: %v", queued)
+	}
+}
+
+func TestParameterFuzzingCanQueueStableHTMLLeadForDalfox(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example/search"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
+		WordlistSource: fixtureWordlist{candidates: []string{"!"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateExact: "!", Verifier: "dalfox", MaxCandidates: 1}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			body := "<html><p>ordinary</p></html>"
+			if r.URL.Query().Get("q") == "!" {
+				body = "<html><p>changed</p></html>"
+			}
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	queued := e.DalfoxCandidates()
+	if len(queued) != 1 || queued[0].URL != "http://lab.example/search?q=baseline" || queued[0].Parameter != "q" {
+		t.Fatalf("stable HTML lead not queued for Dalfox: %v; result=%+v", queued, r.WordlistRuns)
+	}
+	for _, finding := range r.Findings {
+		if finding.Status == "verified" || finding.Status == "potential" {
+			t.Fatalf("lead was incorrectly promoted before Dalfox ran: %+v", finding)
+		}
+	}
+}
+
+func TestParameterFuzzingDoesNotQueueNonHTMLForDalfox(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example/search"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
+		WordlistSource: fixtureWordlist{candidates: []string{"!"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateExact: "!", Verifier: "dalfox", MaxCandidates: 1}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			body := "ordinary"
+			if r.URL.Query().Get("q") == "!" {
+				body = "changed"
+			}
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Run(context.Background())
+	if queued := e.DalfoxCandidates(); len(queued) != 0 {
+		t.Fatalf("non-HTML lead queued for Dalfox: %v", queued)
+	}
+}
+
+func TestParameterFuzzingEscapedHTMLPatchedControlHasNoLead(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example/search"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
+		WordlistSource: fixtureWordlist{candidates: []string{"<"}},
+		Requests:       []RequestSpec{{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", CandidateExact: "<", Verifier: "dalfox", MaxCandidates: 1}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			body := "<html><p>" + html.EscapeString(r.URL.Query().Get("q")) + "</p></html>"
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Matches != 0 || r.WordlistRuns[0].Tried != 1 {
+		t.Fatalf("escaped patched response produced a lead: %+v", r.WordlistRuns)
+	}
+	if queued := e.DalfoxCandidates(); len(queued) != 0 {
+		t.Fatalf("escaped patched response queued for Dalfox: %v", queued)
 	}
 }
 

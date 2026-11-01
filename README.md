@@ -298,12 +298,22 @@ an apostrophe in a local lab:
 ```
 
 Each selected candidate is sent once and a stable response difference is repeated.
-Differences are observations only; Anubis queues its built-in deterministic SQLi
-check with controlled probes and controls. No response difference means the
-candidate produced no lead, not that the parameter is safe. Fuzzing is GET-only;
+Differences are observations only; by default Anubis queues its built-in
+deterministic SQLi check with controlled probes and controls. No response
+difference means the candidate produced no lead, not that the parameter is safe.
+Fuzzing is GET-only;
 credential brute force, state-changing POST fuzzing, and automatic browser
 execution are not part of this mode. Install the pinned corpus first with
 `anubis wordlists install parameter-special-chars`.
+
+To send stable HTML response leads to managed Dalfox instead of the built-in SQLi
+check, set `"verifier":"dalfox"` in `parameter_fuzzing`. Anubis restricts this
+Dalfox run to that exact selected parameter, passes HTTP through its scoped gateway,
+and records Dalfox output as potential evidence. Headless/browser execution remains
+disabled. The authenticated local bWAPP positive plus constant and HTML-escaped
+patched HTML fixtures are covered by the engine test and
+`python3 scripts/train-parameter-dalfox.py`; the harness checks
+the cookie is absent from CLI output and scan artifacts.
 
 For a numeric parameter whose arbitrary marker makes the baseline invalid, an
 operator can supply a harmless expected value such as `candidate_value: "1"`.

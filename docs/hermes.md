@@ -1,5 +1,40 @@
 # Hermes development log
 
+## Follow-up — route parameter-value XSS leads through Dalfox (2026-11-01)
+
+Added optional `parameter_fuzzing.verifier: dalfox`. Only a stable response
+difference from an explicitly selected parameter and an HTML content type can
+queue Dalfox. Selected candidates now retain both endpoint URL and parameter name;
+Dalfox v3 receives only that `--param` name while preserving any form/control query
+values required by the application. The adapter refuses selected-parameter scans
+on old Dalfox versions rather than testing a broader set. Default fuzz behavior
+still uses the built-in SQLi verifier; explicit Dalfox selection skips that
+unrelated verifier. Dalfox remains potential evidence, no browser is launched, and
+all tool traffic uses the Anubis gateway.
+
+Regression tests cover selected parameter argument generation, stable HTML
+positive, constant and HTML-escaped patched response no-lead, non-HTML rejection
+and no pre-verifier promotion. The escaped-output test caught a false lead: raw `<`
+normalization was replacing HTML tag delimiters. Normalization now skips raw markup
+delimiters and only normalizes their encoded representations. Added
+`scripts/train-parameter-dalfox.py`, which logs into local bWAPP
+outside Anubis with a temporary cookie jar, runs a single `<` candidate on
+`firstname` at 1 rps/one thread, checks that only `firstname` was tested, and
+checks cookie redaction from CLI/artifacts. Latest run `e7724c9b20403a54a35e92b7`:
+10 total HTTP requests, 5 via Dalfox gateway, one `potential` candidate on
+`firstname`; no verified XSS claim. A previous end-to-end run exposed that
+Dalfox tested the unrelated `lastname` and `form` fields, so the exact parameter
+constraint was added and replayed successfully.
+
+Validation after the final code change: `make check` (vet and full race suite),
+`make build`, corpus 67/67, targeted bWAPP/Dalfox harness, and seven-app curriculum
+all passed. Latest curriculum summary:
+`anubis-data/training/20261101T150021-curriculum/summary.json`; all seven seeds
+reached, all scans partial. No external host was assessed. Next: expand paired XSS
+coverage to more endpoints. bWAPP high is not patched and must not be used as an
+application-level negative. A synthetic encoded-output control passes; an
+app-level patched XSS pair remains open.
+
 ## Follow-up — pinned SecLists parameter-value fuzzing (2026-11-01)
 
 Added manifest entry `parameter-special-chars` from SecLists
@@ -14,8 +49,8 @@ lead may queue the existing deterministic SQLi verifier; it never becomes a
 finding solely because it came from SecLists. Results include the list digest and
 bounded candidate counts; raw candidate values are not added to result endpoints.
 
-Added engine tests for positive stable differences, constant patched control and
-unsafe request rejection. Updated the end-to-end seven-app curriculum to install
+Added engine tests for positive stable differences, constant and HTML-escaped
+patched controls, and unsafe request rejection. Updated the end-to-end seven-app curriculum to install
 the pinned list privately for the Juice Shop run and assert both list accounting
 and independent SQLi confirmation. Validation passed: `make build`, focused
 wordlist/scan tests, `make check` (vet and race suite), and all seven curriculum

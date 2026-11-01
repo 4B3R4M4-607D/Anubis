@@ -145,12 +145,14 @@ type ParameterDiscoverySpec struct {
 type ParameterFuzzingSpec struct {
 	Parameter         string `json:"parameter"`
 	Wordlist          string `json:"wordlist"`
+	Verifier          string `json:"verifier,omitempty"`
 	CandidateContains string `json:"candidate_contains,omitempty"`
 	CandidateExact    string `json:"candidate_exact,omitempty"`
 	MaxCandidates     int    `json:"max_candidates"`
 }
 
 var contentDiscoveryTimestamp = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b`)
+var parameterFuzzNamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,127}$`)
 
 func validateRequest(s RequestSpec) error {
 	if s.TokenSourceURL != "" {
@@ -226,7 +228,7 @@ func validateRequest(s RequestSpec) error {
 				}
 			}
 		}
-		if s.Method != http.MethodGet || s.Body != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.TokenSourceURL != "" || p.Parameter == "" || sensitiveInput(p.Parameter) || p.Wordlist != "parameter-special-chars" || filters > 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
+		if s.Method != http.MethodGet || s.Body != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.TokenSourceURL != "" || !parameterFuzzNamePattern.MatchString(p.Parameter) || sensitiveInput(p.Parameter) || p.Wordlist != "parameter-special-chars" || p.Verifier != "" && p.Verifier != "dalfox" && p.Verifier != "builtin-sqli" || filters > 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
 			return fmt.Errorf("parameter fuzzing requires an explicit GET query parameter, pinned parameter-special-chars list and max_candidates 1..25")
 		}
 		values, parseErr := url.ParseQuery(u.RawQuery)
@@ -689,14 +691,27 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 			continue
 		}
 		e.result.WordlistRuns[index].Matches++
+		if p.Verifier == "dalfox" && strings.Contains(strings.ToLower(first.Header.Get("Content-Type")), "html") {
+			alreadyQueued := false
+			for _, queued := range e.dalfoxCandidates {
+				if queued.URL == spec.URL && queued.Parameter == p.Parameter {
+					alreadyQueued = true
+					break
+				}
+			}
+			if allowed, _ := e.policy.Allows(spec.URL); !alreadyQueued && allowed {
+				e.dalfoxCandidates = append(e.dalfoxCandidates, DalfoxCandidate{URL: spec.URL, Parameter: p.Parameter})
+			}
+		}
 		observationURL := *baseURL
 		q := observationURL.Query()
 		q.Set(p.Parameter, "[ANUBIS_VALUE]")
 		observationURL.RawQuery = q.Encode()
 		e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{Method: http.MethodGet, ContextID: contextID, URL: redact.URL(observationURL.String()), StatusCode: first.Status, ContentType: first.Header.Get("Content-Type"), Source: "wordlist:" + p.Wordlist})
-		// The corpus supplies only a candidate. The existing SQLi verifier uses
-		// its own controlled payloads and controls on this same query parameter.
-		if !verificationQueued {
+		// The corpus supplies only a candidate. By default, the existing SQLi
+		// verifier uses its own controlled probes; an explicit Dalfox selection
+		// avoids running an unrelated SQLi verifier for an XSS-focused lesson.
+		if !verificationQueued && (p.Verifier == "" || p.Verifier == "builtin-sqli") {
 			e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: http.MethodGet, URL: spec.URL, Values: baseValues, Key: p.Parameter, Baseline: baseline, BaselineKnown: true})
 			verificationQueued = true
 		}
@@ -715,7 +730,13 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 
 func parameterValueResponseSignature(r response, requestURL, parameter, value string) string {
 	signature := contentResponseSignature(r, requestURL)
-	variants := []string{value, url.QueryEscape(value), html.EscapeString(value)}
+	variants := []string{url.QueryEscape(value), html.EscapeString(value)}
+	// Raw markup delimiters are structural; replacing every `<` in an HTML
+	// document would erase its tag syntax and manufacture a response difference.
+	// Their encoded representation is enough to normalize safely reflected input.
+	if len(value) > 0 && !strings.ContainsRune(`<>/&\"'=`, rune(value[0])) {
+		variants = append(variants, value)
+	}
 	sort.Slice(variants, func(i, j int) bool { return len(variants[i]) > len(variants[j]) })
 	for _, variant := range variants {
 		if variant != "" {

@@ -1,5 +1,27 @@
 # Development checkpoints
 
+## Parameter fuzz leads through scoped Dalfox — 2026-11-01
+
+Added opt-in `parameter_fuzzing.verifier=dalfox`. Only stable HTML leads are queued;
+Dalfox v3 is constrained to the selected query parameter, preserving other static
+control fields without probing them. The tool uses the scope/rate/request gateway
+and yields potential evidence only. A Dalfox selection does not also invoke the
+unrelated built-in SQLi verifier. Old Dalfox versions fail closed for this narrow
+mode. Added engine tests and authenticated bWAPP harness
+`scripts/train-parameter-dalfox.py`.
+
+An escaped HTML fixture caught and fixed a false lead where raw `<` normalization
+modified HTML tag syntax. Raw markup delimiters are now excluded from replacement;
+their encoded forms still normalize. Both constant and escaped patched HTML tests
+produce no lead.
+
+Targeted scan `e7724c9b20403a54a35e92b7`: 10 requests, 5 Dalfox gateway requests,
+one `<` lead and one potential candidate on `firstname`; cookie redaction passed.
+Full `make check`, build, corpus 67/67 and seven-app curriculum passed; latest
+summary `20261101T150021-curriculum`, all seeds reached, all scans partial. No
+external assessment. Next is an application-level patched XSS endpoint and broader
+paired parameter-fuzz training.
+
 ## SecLists parameter-value fuzzer — 2026-11-01
 
 Implemented opt-in `parameter_fuzzing` over pinned SecLists
