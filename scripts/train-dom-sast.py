@@ -2,6 +2,7 @@
 """Train Anubis's parser-based DOM sink lead stage on a local vulnerable/patched pair."""
 
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -11,8 +12,9 @@ import threading
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-HOME = ROOT / "anubis-data" / "managed-lab"
-RUN = ROOT / "anubis-data" / "training" / time.strftime("%Y%m%dT%H%M%S-dom-sast")
+HOME = pathlib.Path(os.environ.get("ANUBIS_TRAIN_HOME", ROOT / "anubis-data" / "managed-lab"))
+TRAIN_DIR = pathlib.Path(os.environ.get("ANUBIS_TRAIN_DIR", ROOT / "anubis-data" / "training"))
+RUN = TRAIN_DIR / time.strftime("%Y%m%dT%H%M%S-dom-sast")
 RUN.mkdir(parents=True, mode=0o700)
 
 SOURCES = {

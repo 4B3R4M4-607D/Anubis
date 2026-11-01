@@ -53,6 +53,21 @@ Without `--home`, Anubis uses `ANUBIS_HOME`, then
 command. Directories use private permissions when created; existing directory
 permissions are not changed.
 
+### Operational readiness gate
+
+```sh
+make verify          # scripts/verify-readiness.sh
+```
+
+`make verify` is the single command to run before handing a build to an operator.
+It builds, runs `go vet` plus the full race suite, runs the labelled corpus
+benchmark (must report `0 failed`), checks that the managed data home still detects
+Semgrep and DOM SAST, exercises checkpoint/resume isolation, and replays the two
+managed-tool fixture pairs: the classic-script DOM SAST fallback and the OAST
+collection/correlation pipeline. Every scan it starts is loopback-only, and it
+contacts no public OAST provider. It proves the gates, not that a target is secure:
+lab scans remain `partial` by design.
+
 ## Scope diagnostics
 
 This command evaluates rules locally and makes no network requests:

@@ -59,6 +59,17 @@ Validation: `make check` (vet + full race suite, including `internal/oast`), bui
 and the 69-case benchmark (15/0/0/38 verified, reflection 5/0/0/4, API echo 1/0/0/1,
 coverage 2/0/0/3) passed. No external target or public OAST provider was contacted.
 
+**Operational readiness gate.** Added `scripts/verify-readiness.sh` and
+`make verify`: one loopback-only command that builds, runs `go vet` plus the full
+race suite, requires the labelled benchmark to report `0 failed`, checks that the
+managed data home still detects Semgrep and DOM SAST, exercises checkpoint/resume
+isolation, and replays the classic-script DOM SAST fixture and the OAST
+collection/correlation fixture with assertions on their results. The training
+harnesses now honour `ANUBIS_TRAIN_HOME`/`ANUBIS_TRAIN_DIR`, so the gate can point
+at an alternate managed home. A scan configured with `--oast-callback`/`--oast-hits`
+but no `oast_probe` entry now reports `oast.status=not_injected` plus a coverage
+issue instead of staying silent.
+
 ## 2026-11-02 — handle classic-script `with` in DOM SAST
 
 Reproduced the DVWA parser failure on `dvwa/js/dvwaPage.js`: ESLint's ES-module

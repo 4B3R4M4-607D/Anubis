@@ -693,6 +693,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			}
 		}
 		result.OAST = summary
+	} else if *oastCallback != "" || *oastHits != "" {
+		result.OAST = &model.OASTSummary{Callback: *oastCallback, Status: "not_injected", Reason: "no oast_probe entry ran; callbacks were not evaluated", Note: oast.CorrelationNote}
+		issues = append(issues, model.Issue{Stage: "oast", Reason: "OAST callback flags were supplied but no request-file entry carried oast_probe; nothing was injected or correlated"})
 	}
 	result.Issues = append(result.Issues, issues...)
 	for name, version := range versions {

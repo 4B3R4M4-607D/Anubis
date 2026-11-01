@@ -39,6 +39,10 @@ JSON echo never promoted.
 seven-app curriculum `20261102T005412-curriculum` (7/7 seeds, 688 requests, all
 partial) passed. No external target or public OAST provider was contacted.
 
+A readiness gate (`make verify`) now bundles those checks plus checkpoint/resume
+isolation and the two managed-tool fixture pairs, so an operator can validate a
+build with one loopback-only command.
+
 ## 2026-11-02 — DOM SAST classic-script parser fallback
 
 Added a second pinned ESLint config for classic scripts and a narrow retry when

@@ -1897,7 +1897,18 @@ hit OAST tidak pernah menjadi `verified`.
 - Curriculum tujuh lab dijalankan ulang setelah perubahan (lihat
   `docs/lab-coverage-matrix.md` dan `docs/progress.md`).
 
-### 7. Yang belum terbukti / jangan diklaim
+### 7. Gate kesiapan operasi
+
+Ditambahkan `scripts/verify-readiness.sh` + target `make verify`: satu perintah
+loopback-only yang menjalankan build, `go vet` + race suite penuh, benchmark
+(harus `0 failed`), cek inventory Semgrep/DOM SAST di data home, uji isolasi
+checkpoint/resume, lalu replay dua pasangan fixture managed-tool (DOM SAST
+classic-script dan OAST collect/correlate) dengan assertion pada hasilnya. Harness
+latihan kini menerima override `ANUBIS_TRAIN_HOME`/`ANUBIS_TRAIN_DIR`.
+Scan yang diberi `--oast-callback`/`--oast-hits` tanpa entri `oast_probe` sekarang
+melaporkan `oast.status=not_injected` plus issue coverage, bukan diam.
+
+### 8. Yang belum terbukti / jangan diklaim
 
 - OAST ke provider publik dan callback lintas jaringan belum diuji; hanya kolektor
   loopback dan kontrak korelasinya yang tervalidasi.

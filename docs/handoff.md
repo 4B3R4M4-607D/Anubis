@@ -500,6 +500,7 @@ make build
 make test
 make check
 ./bin/anubis --home ./anubis-data lab benchmark
+make verify          # all readiness gates in one command (loopback only)
 ```
 
 Build prerequisites: Go 1.24+ and a C compiler for the SQLite driver. This host
