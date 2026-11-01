@@ -19,7 +19,7 @@ persisted `cancelled`, 2/2 requests, the binary digest and zero findings
 Validation: `make check` (vet + race), `make build`, benchmark 67/67, and curriculum
 `20261101T203244-curriculum` (7/7 seeds, 688 requests, all partial). The curriculum
 is builtin-only; external tools were validated in the separate loopback scans above.
-No external target. Commit to be recorded after commit.
+No external target. Source commit `b793167` (local, not pushed).
 
 ## 2026-11-01 — report per-tool allowance and spend
 

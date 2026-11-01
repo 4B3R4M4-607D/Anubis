@@ -1,6 +1,6 @@
 # Developer handoff
 
-Latest addition records each external scanner execution under `tool_runs` with
+Checkpoint `b793167` records each external scanner execution under `tool_runs` with
 status, binary version/SHA-256, template SHA-256, requests/allowance, findings and
 duration. Local Nuclei `git-config` positive/patched fixture scans are
 `8dc70de8528ccaf9d741a383` / `5778d0ee24b0c31d2f9b0a53`; Dalfox cap cancellation is
