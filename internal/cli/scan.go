@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"anubis/internal/redact"
 	"anubis/internal/report"
 	"anubis/internal/scan"
+	"anubis/internal/stagecache"
 	"anubis/internal/store"
 	"anubis/internal/toolchain"
 	"anubis/internal/webui"
@@ -48,6 +50,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	sqlmapParam := fs.String("sqlmap-parameter", "", "explicit query parameter for sqlmap")
 	workflowFile := fs.String("workflow-file", "", "private JSON array of ordered workflows with response assertions")
 	resumeID := fs.String("resume-from", "", "continue saved pending GET frontier as a new builtin-only run")
+	resumeSemgrep := fs.Bool("resume-semgrep", false, "reuse a matching anonymous Semgrep stage when continuing a scan")
 	var parent model.Result
 	resumeIncomplete := false
 	discoveryCache := fs.Bool("discovery-cache", false, "cache eligible static discovery assets within this run only")
@@ -74,6 +77,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	builtinOnly := fs.Bool("builtin-only", false, "run only the built-in HTTP checks, without network scanner subprocesses")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *resumeSemgrep && *resumeID == "" {
+		return fmt.Errorf("--resume-semgrep requires --resume-from")
 	}
 	if *builtinOnly && (len(sqlmapTargets) > 0 || len(dalfoxTargets) > 0 || len(nucleiTemplateIDs) > 0) {
 		return fmt.Errorf("external verifiers require tools; remove --builtin-only")
@@ -229,7 +235,21 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	ctx, cancel := context.WithTimeout(ctx, *duration)
 	defer cancel()
-	opts := scan.Options{ResumeCursor: parent.CrawlCursor, ResumeIncomplete: resumeIncomplete, DiscoveryCache: *discoveryCache, ResumeFrom: *resumeID, ResumeTasks: parent.Frontier, Visited: parent.Visited, Checkpoint: func(r model.Result) error {
+	visited := append([]string(nil), parent.Visited...)
+	if *resumeSemgrep {
+		if !semgrepResumeEligible(parent, cookies, headers, specs, workflows, postForms) {
+			return fmt.Errorf("--resume-semgrep is limited to anonymous GET-only scans without headers, cookies, request files, forms, or workflows")
+		}
+		assets := semgrepResumeAssetURLs(parent.Endpoints)
+		if len(assets) == 0 {
+			return fmt.Errorf("parent result has no eligible queryless JavaScript assets to re-fetch")
+		}
+		for _, asset := range assets {
+			initialSeeds = append(initialSeeds, asset)
+		}
+		visited = removeURLs(visited, assets)
+	}
+	opts := scan.Options{ResumeCursor: parent.CrawlCursor, ResumeIncomplete: resumeIncomplete, DiscoveryCache: *discoveryCache, ResumeFrom: *resumeID, ResumeTasks: parent.Frontier, Visited: visited, Checkpoint: func(r model.Result) error {
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return db.SaveResult(saveCtx, r)
@@ -290,7 +310,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			versions[t.Name] = lock.Version + " sha256:" + lock.SHA256
 		}
 	}
-	if !*noUpdate && !*builtinOnly {
+	if !*noUpdate && !*builtinOnly && !*skipNuclei {
 		if _, _, snapshotErr := m.Snapshot("nuclei"); snapshotErr == nil {
 			updateCtx, cancelTemplates := context.WithTimeout(ctx, 3*time.Minute)
 			_, templateErr := m.UpdateTemplates(updateCtx)
@@ -460,8 +480,84 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	var staticFindings []model.Finding
 	var staticErr error
-	if !*builtinOnly {
-		staticFindings, staticErr = adapters.Semgrep(ctx, m, e.JavaScript, filepath.Join(paths.Artifacts, e.ID()), e.Scrub)
+	if !*builtinOnly || *resumeSemgrep {
+		fingerprint, inputCount, fingerprintErr := semgrepStageFingerprint(m, e, e.JavaScript, *private)
+		var reused bool
+		if *resumeSemgrep && fingerprintErr == nil {
+			resumeInputs, complete := semgrepInputsForParent(e.JavaScript, parent.Endpoints)
+			resumeFingerprint := ""
+			var resumeFingerprintErr error
+			if complete {
+				resumeFingerprint, _, resumeFingerprintErr = semgrepStageFingerprint(m, e, resumeInputs, *private)
+			} else {
+				resumeFingerprintErr = fmt.Errorf("one or more parent JavaScript assets were not refetched")
+			}
+			for _, artifact := range parent.ToolStages {
+				if artifact.Name != "semgrep" {
+					continue
+				}
+				parentFindings := semgrepFindings(parent.Findings)
+				if resumeFingerprintErr != nil {
+					fmt.Fprintf(out, "[resume] Semgrep cache miss: %s\n", resumeFingerprintErr)
+					break
+				}
+				if err := stagecache.ValidateReuse(artifact, resumeFingerprint, parentFindings); err != nil {
+					fmt.Fprintf(out, "[resume] Semgrep cache miss: %s\n", err)
+					break
+				}
+				inScope := true
+				for _, finding := range parentFindings {
+					if ok, _ := e.Policy().Allows(finding.URL); !ok {
+						inScope = false
+						break
+					}
+				}
+				if !inScope {
+					fmt.Fprintln(out, "[resume] Semgrep cache miss: a cached finding is outside current scope")
+					break
+				}
+				extraInputs := semgrepNewInputs(e.JavaScript, resumeInputs)
+				var extraFindings []model.Finding
+				if len(extraInputs) > 0 {
+					extraFindings, staticErr = adapters.Semgrep(ctx, m, extraInputs, filepath.Join(paths.Artifacts, e.ID()), e.Scrub)
+				}
+				staticFindings = append(parentFindings, extraFindings...)
+				childArtifact := model.ToolStageArtifact{SchemaVersion: stagecache.SchemaVersion, Name: "semgrep", Status: "completed", Fingerprint: fingerprint, InputCount: inputCount, ReusedFrom: parent.ID}
+				if staticErr != nil || ctx.Err() != nil || fingerprintErr != nil {
+					childArtifact.Status = "partial"
+					childArtifact.Reason = "new JavaScript assets were not fully analyzed"
+				} else {
+					childArtifact.OutputSHA256, staticErr = stagecache.OutputDigest(staticFindings)
+					childArtifact.Reusable = staticErr == nil && fingerprintErr == nil
+				}
+				result.ToolStages = append(result.ToolStages, childArtifact)
+				fmt.Fprintf(out, "[resume] Reused %d Semgrep findings from %s; analyzed %d additional JS assets. Semgrep issued 0 HTTP requests; asset refetches count in crawl.\n", len(parentFindings), parent.ID, len(extraInputs))
+				reused = true
+				break
+			}
+		}
+		if !reused {
+			staticFindings, staticErr = adapters.Semgrep(ctx, m, e.JavaScript, filepath.Join(paths.Artifacts, e.ID()), e.Scrub)
+			artifact := model.ToolStageArtifact{SchemaVersion: stagecache.SchemaVersion, Name: "semgrep", Status: "completed", InputCount: inputCount}
+			if staticErr != nil {
+				artifact.Status = "failed"
+			} else if ctx.Err() != nil {
+				artifact.Status = "cancelled"
+			}
+			if fingerprintErr == nil {
+				artifact.Fingerprint = fingerprint
+			}
+			if staticErr == nil && ctx.Err() == nil && fingerprintErr == nil {
+				artifact.OutputSHA256, staticErr = stagecache.OutputDigest(staticFindings)
+				artifact.Reusable = staticErr == nil
+			} else {
+				artifact.Reason = "stage incomplete or inputs are not eligible for anonymous reuse"
+				if fingerprintErr != nil {
+					artifact.Reason = fingerprintErr.Error()
+				}
+			}
+			result.ToolStages = append(result.ToolStages, artifact)
+		}
 	}
 	result.Findings = append(result.Findings, staticFindings...)
 	if staticErr != nil {
@@ -489,6 +585,18 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		result.Status = "cancelled"
 	}
 	e.SanitizeResult(&result)
+	for i := range result.ToolStages {
+		stage := &result.ToolStages[i]
+		if stage.Name == "semgrep" && stage.Status == "completed" && stage.Reusable && stage.ReusedFrom == "" {
+			stageFindings := semgrepFindings(result.Findings)
+			if digest, digestErr := stagecache.OutputDigest(stageFindings); digestErr == nil {
+				stage.OutputSHA256 = digest
+			} else {
+				stage.Reusable = false
+				stage.Reason = "could not digest sanitized Semgrep output"
+			}
+		}
+	}
 	return persistResult(db, paths, result, out)
 }
 
@@ -559,6 +667,126 @@ func persistResult(db *store.Store, paths config.Paths, r model.Result, out io.W
 	report.Summary(out, r)
 	fmt.Fprintf(out, "Reports: %s\nRead locally: anubis serve (http://127.0.0.1:6969)\n", dir)
 	return nil
+}
+
+func semgrepResumeEligible(parent model.Result, cookies *scan.SessionCookies, headers http.Header, requests []scan.RequestSpec, workflows []scan.WorkflowSpec, postForms []string) bool {
+	if cookies != nil || len(headers) != 0 || len(requests) != 0 || len(workflows) != 0 || len(postForms) != 0 || len(parent.RequestHeaders) != 0 || len(parent.HeaderOrigins) != 0 || len(parent.Workflow) != 0 {
+		return false
+	}
+	for _, endpoint := range parent.Endpoints {
+		if endpoint.Method != "" && !strings.EqualFold(endpoint.Method, "GET") {
+			return false
+		}
+		if endpoint.Source == "request-file" || endpoint.Source == "workflow" || strings.HasPrefix(endpoint.Source, "wordlist:") {
+			return false
+		}
+	}
+	return true
+}
+
+func semgrepResumeAssetURLs(endpoints []model.Endpoint) []string {
+	seen := map[string]bool{}
+	assets := []string{}
+	for _, endpoint := range endpoints {
+		contentType := strings.ToLower(endpoint.ContentType)
+		method := strings.ToUpper(endpoint.Method)
+		if method != "" && method != "GET" || endpoint.StatusCode < 200 || endpoint.StatusCode >= 300 || !(strings.Contains(contentType, "javascript") || strings.Contains(contentType, "ecmascript")) {
+			continue
+		}
+		u, err := url.Parse(endpoint.URL)
+		if err != nil || !u.IsAbs() || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || seen[u.String()] {
+			continue
+		}
+		seen[u.String()] = true
+		assets = append(assets, u.String())
+	}
+	return assets
+}
+
+func semgrepInputsForParent(current map[string][]byte, endpoints []model.Endpoint) (map[string][]byte, bool) {
+	expected := map[string]bool{}
+	for _, endpoint := range endpoints {
+		contentType := strings.ToLower(endpoint.ContentType)
+		if endpoint.StatusCode < 200 || endpoint.StatusCode >= 300 || !(strings.Contains(contentType, "javascript") || strings.Contains(contentType, "ecmascript")) {
+			continue
+		}
+		u, err := url.Parse(endpoint.URL)
+		if err != nil || !u.IsAbs() || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			continue
+		}
+		expected[u.String()] = true
+	}
+	if len(expected) == 0 {
+		return nil, false
+	}
+	selected := map[string][]byte{}
+	for raw, body := range current {
+		u, err := url.Parse(raw)
+		if err == nil && expected[u.String()] {
+			selected[raw] = body
+		}
+	}
+	return selected, len(selected) == len(expected)
+}
+
+func semgrepNewInputs(current, reused map[string][]byte) map[string][]byte {
+	known := map[string]bool{}
+	for raw := range reused {
+		if u, err := url.Parse(raw); err == nil {
+			known[u.String()] = true
+		}
+	}
+	extra := map[string][]byte{}
+	for raw, body := range current {
+		u, err := url.Parse(raw)
+		if err == nil && !known[u.String()] {
+			extra[raw] = body
+		}
+	}
+	return extra
+}
+
+func removeURLs(values, removed []string) []string {
+	blocked := map[string]bool{}
+	for _, value := range removed {
+		blocked[value] = true
+	}
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		if !blocked[value] {
+			out = append(out, value)
+		}
+	}
+	return out
+}
+
+func semgrepFindings(findings []model.Finding) []model.Finding {
+	out := []model.Finding{}
+	for _, finding := range findings {
+		if strings.HasPrefix(finding.Tool, "semgrep/") {
+			out = append(out, finding)
+		}
+	}
+	return out
+}
+
+func semgrepStageFingerprint(manager toolchain.Manager, engine *scan.Engine, js map[string][]byte, allowPrivate bool) (string, int, error) {
+	lock, _, err := manager.Snapshot("semgrep")
+	if err != nil {
+		return "", 0, err
+	}
+	policy := engine.Policy()
+	inputs := make([]stagecache.Input, 0, len(js))
+	for raw, body := range js {
+		inputs = append(inputs, stagecache.Input{URL: raw, Body: body})
+	}
+	fingerprint, count, err := stagecache.Fingerprint(stagecache.FingerprintInput{
+		Stage: "semgrep", Adapter: adapters.SemgrepAdapterVersion(), Tool: "semgrep",
+		ToolVersion: lock.Version, ToolSHA256: lock.SHA256, RulesSHA256: adapters.SemgrepRulesSHA256(),
+		Include: policy.Include, Exclude: policy.Exclude, AllowPrivate: allowPrivate,
+		Methods: []string{"GET"}, Options: []string{"max-target-bytes=1000000", "timeout=3m", "json-output"}, Inputs: inputs,
+	})
+	return fingerprint, count, err
 }
 
 func labCommand(ctx context.Context, args []string, paths config.Paths, db *store.Store, out, errOut io.Writer) error {

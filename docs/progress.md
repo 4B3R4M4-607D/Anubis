@@ -1,5 +1,30 @@
 # Current progress
 
+## 2026-11-01 — SecLists architecture and Semgrep stage reuse
+
+SecLists remains the pinned upstream corpus for reviewed fuzz/discovery inputs; the
+architecture now states directly that Anubis owns selection, filtering, budgets and
+provenance. Credential brute-force lists remain outside capability scope.
+
+Implemented opt-in `--resume-semgrep` for anonymous GET-only scans. A child refetches
+the parent's queryless JavaScript assets and reuses Semgrep findings only when
+scope, binary, rules, asset bytes, adapter/options and normalized-output digest
+match. New child-only JS is analyzed on cache miss. Auth/session, workflows,
+request-file/wordlist endpoints, POSTs and custom headers reject reuse. The child
+report records `reused_from`; the stage adds zero Semgrep requests while asset
+refetches remain counted in crawl. A skipped Nuclei stage no longer triggers an
+unneeded Nuclei template update.
+
+Parent/child validation on VulnNodeApp passed: `c508f46f66fbc5627b9548b6` to
+`266614ffd4db5fca71ac84b0`; the child refetched three JS assets, reused the matching
+parent input and analyzed two child-only assets. The combined child stage was
+persisted as reusable with parent lineage. `make check`, `make build`, and benchmark
+67/67 passed.
+Seven-app curriculum `20261101T195509-curriculum`: all seven seeds reached, 688
+requests, all scans partial. This is local lab evidence only; no external target was
+run. Remaining broad gaps include Semgrep's JS parser/large-bundle coverage and the
+rest of the operational TODO list.
+
 ## 2026-11-01 — report Semgrep's per-file coverage limit
 
 Semgrep help for managed version 1.183.0 confirmed the 1,000,000-byte default

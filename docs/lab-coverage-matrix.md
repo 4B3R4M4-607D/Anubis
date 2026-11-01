@@ -28,6 +28,21 @@ All seven seeds were reached (688 requests); all scans remain partial. This harn
 uses builtin-only scans, so it validates the normal seven-app crawl/verifier path,
 not Semgrep integration. Semgrep-specific local Juice Shop evidence is listed below.
 
+Current continuation curriculum: `20261101T195509-curriculum`. All seven seeds were
+reached in 688 requests; all seven scan statuses are partial. The run recorded one
+verified SQLi result on Juice Shop, authenticated control results on DVWA/VulnNodeApp,
+and the pinned wordlist lessons. Aggregate measured scanner time was 76.94 wall
+seconds and 3.19 CPU seconds; peak RSS was 41.1 MiB. This builtin-only curriculum
+does not exercise Semgrep. Full data: the ignored `summary.json` in that run folder.
+
+Semgrep resume was separately exercised on local VulnNodeApp. Parent
+`c508f46f66fbc5627b9548b6` saved one reusable queryless JS input. Child
+`266614ffd4db5fca71ac84b0` refetched three JS assets, reused the unchanged parent
+input, analyzed two child-only assets, and persisted the combined
+`tool_stages[semgrep]` result with the parent ID. The child used 10 total HTTP
+requests, including the refetch and built-in checks; Semgrep itself issued zero HTTP
+requests. This validates one anonymous asset set only.
+
 Nested JSON link extraction and OpenAPI catalog indexing are covered by synthetic
 engine fixtures. The seven-app curriculum did not expose a positive OpenAPI catalog
 or JSON hypermedia link; no app-level positive is claimed.

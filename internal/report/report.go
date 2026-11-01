@@ -77,6 +77,17 @@ func Summary(w io.Writer, r model.Result) {
 		fmt.Fprintf(w, "Wordlist %s sha256=%s mode=%s: entries=%d deduplicated=%d filtered=%d selected=%d tried=%d untried=%d matches=%d limited=%d stop=%s\n",
 			run.ID, run.SHA256, run.Mode, run.InputEntries, run.Deduplicated, run.Filtered, run.Selected, run.Tried, run.Untried, run.Matches, run.Limited, run.StopReason)
 	}
+	for _, stage := range r.ToolStages {
+		lineage := ""
+		if stage.ReusedFrom != "" {
+			lineage = " reused_from=" + stage.ReusedFrom
+		}
+		fmt.Fprintf(w, "Tool stage %s: %s reusable=%t inputs=%d%s", stage.Name, stage.Status, stage.Reusable, stage.InputCount, lineage)
+		if stage.Reason != "" {
+			fmt.Fprintf(w, " reason=%s", stage.Reason)
+		}
+		fmt.Fprintln(w)
+	}
 	repeated := 0
 	for _, issue := range r.Issues {
 		if issue.Count > 1 {

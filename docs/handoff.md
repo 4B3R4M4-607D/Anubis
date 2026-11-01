@@ -1,5 +1,23 @@
 # Developer handoff
 
+Latest addition: SecLists is explicitly the pinned source for reviewed payload and
+fuzzing corpora; Anubis owns list selection, filtering, request caps and evidence.
+Credential brute-force lists remain out of scope. Anonymous Semgrep-stage resume is
+implemented behind `--resume-semgrep` plus `--resume-from`. Local VulnNodeApp
+parent/child passed (`c508f46f66fbc5627b9548b6` →
+`266614ffd4db5fca71ac84b0`); one matching parent JS asset was reused, two child-only
+assets were analyzed fresh, and combined stage lineage was persisted. Auth/stateful
+contexts are rejected.
+`make check`, build and the seven-app `20261101T195509-curriculum` passed (688
+requests; all scans remain partial). No external target ran. Read
+[tool-stage-resume.md](tool-stage-resume.md) and the first checkpoint entry before
+changing this contract. Working-tree changes are not committed.
+
+Next: inspect the remaining unchecked items in [developer TODO](developer-todo.md),
+prioritize large-bundle/partial-parser SAST coverage, and continue the lab matrix.
+Do not equate a partial seven-app curriculum or the Semgrep cache test with
+operational readiness.
+
 Latest scanner change makes Semgrep's 1,000,000-byte per-file limit explicit and
 reports skipped JavaScript URLs with redaction. Parse errors map to asset URLs
 without including raw source snippets; tagged `PartialParsing` errors report the

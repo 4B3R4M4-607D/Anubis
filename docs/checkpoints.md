@@ -1,5 +1,36 @@
 # Development checkpoints
 
+## 2026-11-01 — SecLists decision and anonymous Semgrep resume
+
+Made the SecLists architecture decision explicit: use pinned upstream corpora for
+reviewed fuzz/discovery checks (including LFI), with Anubis owning selection,
+filtering, request caps and provenance. Upstream credential wordlists do not enable
+credential brute force.
+
+Implemented schema-1 `ToolStageArtifact` metadata and `--resume-semgrep`, an opt-in
+extension of GET-frontier resume. It re-fetches queryless JS assets, hashes the
+canonical scope/tool/rules/options/asset descriptor, verifies the parent normalized
+finding digest, and re-applies current scope. Authenticated, workflow, request-file,
+wordlist, POST and custom-header contexts are ineligible. On mismatch Semgrep runs
+again; there is no Nuclei/Dalfox/sqlmap reuse. The child report exposes stage status
+and parent lineage. Also fixed startup so `--skip-nuclei` skips template auto-update.
+
+Runtime parent/child on local VulnNodeApp: parent
+`c508f46f66fbc5627b9548b6`, child `266614ffd4db5fca71ac84b0`. Parent stored one
+reusable Semgrep input. The child re-fetched three JS assets; the original input
+matched, and Semgrep analyzed the two newly discovered assets. `result.json` records
+`reused_from`, a combined reusable output digest, and zero Semgrep HTTP requests. A
+first attempt exposed that newly discovered JS must not alter the parent-stage
+comparison; resume now compares parent assets separately and analyzes child-only
+assets before storing the combined child stage.
+
+Validation: `make check` (vet + race suite), `make build`, focused cache/runtime
+tests, seven-app run `20261101T195509-curriculum` (all seven seeds reached, 688
+requests, all scans partial), and synthetic benchmark 67/67 (verified
+15/0/0/38; reflection 5/0/0/4; coverage 2/0/0/3). No external target was assessed.
+Large or partial Semgrep output is deliberately non-reusable. Local working-tree
+changes are not committed yet.
+
 ## 2026-11-01 — explicit Semgrep bundle coverage
 
 Semgrep's installed 1.183.0 help confirms a default 1,000,000-byte target limit.

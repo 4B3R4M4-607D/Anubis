@@ -23,6 +23,17 @@ import (
 // version-specific stderr warning.
 const semgrepMaxTargetBytes = 1_000_000
 
+const semgrepAdapterVersion = "semgrep-js-v1"
+
+// SemgrepRulesSHA256 returns the digest of Anubis's exact bundled rule set.
+func SemgrepRulesSHA256() string {
+	h := sha256.Sum256([]byte(jsRules))
+	return hex.EncodeToString(h[:])
+}
+
+// SemgrepAdapterVersion identifies input selection, invocation and output parsing.
+func SemgrepAdapterVersion() string { return semgrepAdapterVersion }
+
 func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scratch string, scrub ...func(string) string) ([]model.Finding, error) {
 	if len(js) == 0 {
 		return nil, nil

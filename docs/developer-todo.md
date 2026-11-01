@@ -1,9 +1,9 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `9d47abd` menampilkan posisi
-line/column Semgrep untuk token yang dilewati pada `PartialParsing`. `make check`,
-build, benchmark 67/67, serta curriculum tujuh app `20261101T193134-curriculum`
-lulus; semua scan partial. Resource baseline terpisah:
+Terakhir diperbarui: 2026-11-01. Perubahan working tree terbaru mengimplementasikan
+`--resume-semgrep`; parent/child VulnNodeApp berhasil memakai stage yang cocok.
+`make check`, build, benchmark 67/67, dan curriculum tujuh app
+`20261101T195509-curriculum` lulus; semua scan partial. Resource baseline terpisah:
 `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
@@ -394,11 +394,17 @@ provider publik atau target eksternal yang dipanggil.
   lolos (`python3 scripts/test-checkpoint-resume.py`, suite race).
 - [x] Desain fingerprint stage-artifact untuk resume tool stage. Kontrak schema,
   input hash, authenticated/stateful exclusion, reuse eligibility dan acceptance
-  tests: [tool-stage-resume.md](tool-stage-resume.md). Design only; belum ada
-  stage yang di-cache atau dilanjutkan.
-- [ ] Implementasi schema manifest dan fingerprint untuk satu anonymous read-only
-  tool stage, termasuk mismatch/tamper tests dan accounting request historis vs
-  request baru. Jangan masukkan authenticated/workflow/POST stage ke reuse.
+  tests: [tool-stage-resume.md](tool-stage-resume.md).
+- [x] Implementasi opt-in `--resume-semgrep`: metadata stage pada result, fingerprint
+  scope/tool/rules/URL+body, refetch aset JS queryless, auth/stateful exclusion,
+  output digest, cache miss fail-closed, dan report lineage. Unit package lulus;
+  parent→child lulus di VulnNodeApp: `c508f46f66fbc5627b9548b6` →
+  `266614ffd4db5fca71ac84b0`; child refetch 3 JS URLs, reuses the one parent asset,
+  and analyzes 2 newly discovered assets. `result.json` records `reused_from` and
+  a reusable combined output. Output tamper, fingerprint
+  changes, unsafe URLs dan auth/stateful contexts ditolak di unit tests. Lihat
+  [tool-stage-resume.md](tool-stage-resume.md). Large/partial Semgrep stages tidak
+  reusable.
 
 ## 7. Sebelum menyerahkan kembali
 

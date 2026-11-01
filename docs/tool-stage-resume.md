@@ -1,8 +1,9 @@
 # Tool-stage resume design
 
-Status: design only. The implemented `--resume-from` behavior restores a sanitized
-GET frontier into a new builtin-only scan. This document does not enable resuming,
-skipping, or replaying Nuclei, Dalfox, sqlmap, Semgrep, or other external stages.
+Status: implemented for Semgrep only. Existing `--resume-from` remains a sanitized
+GET-frontier continuation. `--resume-semgrep` opts into reusing only a completed
+anonymous Semgrep stage after refetching its queryless JavaScript assets. Nuclei,
+Dalfox and sqlmap stages are not resumed.
 
 ## Goal and safety rule
 
@@ -11,12 +12,13 @@ policy, toolchain and output artifact match exactly. A mismatch must invalidate 
 cache and schedule a fresh stage under the new scan's scope and budget. Resume must
 never replay an ambiguous POST or claim that cached work consumed new live requests.
 
-## Fingerprint manifest (schema 1 proposal)
+## Fingerprint manifest (schema 1)
 
-Store one immutable manifest per tool stage under the parent scan artifact directory.
-Canonicalize the manifest as UTF-8 JSON with stable field names, normalized URLs,
-sorted set-valued fields, and deterministic encoding; fingerprint the canonical
-bytes with SHA-256. Include:
+Store stage metadata in the saved parent result JSON under the parent scan artifact
+directory. Canonicalize the descriptor as UTF-8 JSON with stable field
+names, normalized URLs, sorted set-valued fields, and deterministic encoding;
+fingerprint the canonical bytes with SHA-256. Store URL and body hashes, not source
+bodies. Include:
 
 - schema version, stage kind/name, adapter version, parent scan ID, and stage status;
 - canonical in-scope origins, include/exclude policy, private-address policy, and
@@ -69,13 +71,26 @@ must not be presented as fresh verification or as a clean result.
 2. Secret canaries never appear in manifests, fingerprints' source fields, logs,
    result JSON, reports, or SQLite. Authenticated and stateful stages are explicitly
    rejected for reuse.
-3. Positive test reuses a completed anonymous read-only fixture stage without
-   issuing a second upstream request; provenance shows original and child scan IDs.
+3. Positive test reuses a completed anonymous read-only stage only after assets are
+   fetched again; provenance shows the parent scan ID and zero new Semgrep target
+   requests. Asset refetch requests count against the child crawl budget.
 4. Negative tests reject tampered output, truncated/failed stages, missing tools or
    templates, unknown schema versions, stricter scope, and expired/invalid manifests.
 5. Reuse remains under the child scan's target scope, policy and presentation rules;
    totals distinguish historical requests from new request spend.
 6. Existing GET-frontier resume behavior remains unchanged and documented separately.
 
-No implementation should begin until the artifact format, redaction contract, and
-reporting semantics above are reflected in tests and the checkpoint schema plan.
+## Current implementation boundary
+
+`--resume-semgrep` requires `--resume-from` and cannot be combined with supplied
+headers/cookies, request files, forms, or workflows. The parent must have no
+recorded headers, workflow steps, POSTs, request-file endpoints or wordlist
+endpoints. Only successful queryless JavaScript assets are re-fetched. A fingerprint
+mismatch, missing parent manifest, changed binary/rules/body/scope, failed stage,
+parser issue, or out-of-scope cached finding causes a fresh Semgrep run or a
+fail-closed cache miss. If the parent inputs still match but the child discovered
+additional assets, Anubis reuses only the parent findings and runs Semgrep on the
+new subset; the combined result receives a new digest/fingerprint. No other network
+scanner subprocess is enabled by this flag. Parent/child runtime validation and
+request/report accounting passed for one local anonymous asset set; broader
+acceptance cases remain listed above.

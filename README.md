@@ -626,6 +626,15 @@ not replay workflows, explicit request files, POSTs or external tools. Redacted
 URLs cannot auto-resume; frontier omissions are reported. SQLite upgrades to
 schema 3; older schema-2 binaries reject that database.
 
+For a completed anonymous crawl, add `--resume-semgrep` to re-fetch the parent's
+queryless JavaScript assets and reuse Semgrep only when scope, asset bytes, managed
+binary, bundled rules, and output digest match. Authentication, custom headers,
+request files, forms, workflows, POSTs and stateful endpoints make the stage
+ineligible. On a match, child-only JS assets are analyzed by Semgrep as a fresh
+subset; a changed parent asset makes Anubis rerun the whole stage. Refetch requests
+count in the child scan. Other external scanners are not resumed. See
+[tool-stage-resume.md](docs/tool-stage-resume.md) for the exact limits.
+
 `scan --discovery-cache` enables a bounded, per-run cache for eligible static
 JS/CSS discovery only. Verifier responses are never cached. Evidence correlations
 link related findings without promoting verdicts. See the

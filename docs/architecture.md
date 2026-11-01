@@ -99,6 +99,14 @@ re-fetched explicitly under the user's Anubis data home (no sudo), verified
 before use, and never fetched from a moving branch during a scan. A scan records
 the exact list hash and version so a candidate run can be reproduced.
 
+This follows the operator suggestion to reuse established SecLists material for
+fuzzing (including LFI) instead of inventing payloads. The architecture treats
+SecLists as a catalog of reviewed inputs, not as a scanner policy: Anubis maps a
+specific pinned file to a specific check, applies deterministic filtering and
+hard request caps, then records which candidates were actually sent. Credential
+guessing lists are not enabled for login brute force; “bruteforce” in an upstream
+directory name does not grant a capability.
+
 The intended flow is: operator selects a check and list ID; Anubis validates that
 the check supports that list, the endpoint/method/parameter is eligible, and the
 candidate cap and request budget fit; the pinned list is verified; candidates are

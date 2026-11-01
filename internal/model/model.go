@@ -46,24 +46,25 @@ type Surface struct {
 }
 
 type Result struct {
-	EvidenceVersion    int              `json:"evidence_version,omitempty"`
-	CrawlCursor        string           `json:"crawl_origin_cursor,omitempty"`
-	FrontierLimited    bool             `json:"frontier_limited,omitempty"`
-	DiscoveryCacheHits int              `json:"discovery_cache_hits,omitempty"`
-	FrontierVersion    int              `json:"frontier_version,omitempty"`
-	ResumeOf           string           `json:"resume_of,omitempty"`
-	Frontier           []PendingRequest `json:"frontier,omitempty"`
-	Visited            []string         `json:"visited_get_urls,omitempty"`
-	Workflow           []WorkflowRecord `json:"workflow_steps,omitempty"`
-	Evidence           []EvidenceRecord `json:"evidence_records,omitempty"`
-	WordlistRuns       []WordlistRun    `json:"wordlist_runs,omitempty"`
-	Correlations       []Correlation    `json:"correlations,omitempty"`
-	ID                 string           `json:"id"`
-	Status             string           `json:"status"`
-	Started            time.Time        `json:"started"`
-	Duration           time.Duration    `json:"duration_ns"`
-	Requests           int              `json:"requests"`
-	Retries            int              `json:"retries"`
+	EvidenceVersion    int                 `json:"evidence_version,omitempty"`
+	CrawlCursor        string              `json:"crawl_origin_cursor,omitempty"`
+	FrontierLimited    bool                `json:"frontier_limited,omitempty"`
+	DiscoveryCacheHits int                 `json:"discovery_cache_hits,omitempty"`
+	FrontierVersion    int                 `json:"frontier_version,omitempty"`
+	ResumeOf           string              `json:"resume_of,omitempty"`
+	Frontier           []PendingRequest    `json:"frontier,omitempty"`
+	Visited            []string            `json:"visited_get_urls,omitempty"`
+	Workflow           []WorkflowRecord    `json:"workflow_steps,omitempty"`
+	Evidence           []EvidenceRecord    `json:"evidence_records,omitempty"`
+	WordlistRuns       []WordlistRun       `json:"wordlist_runs,omitempty"`
+	ToolStages         []ToolStageArtifact `json:"tool_stages,omitempty"`
+	Correlations       []Correlation       `json:"correlations,omitempty"`
+	ID                 string              `json:"id"`
+	Status             string              `json:"status"`
+	Started            time.Time           `json:"started"`
+	Duration           time.Duration       `json:"duration_ns"`
+	Requests           int                 `json:"requests"`
+	Retries            int                 `json:"retries"`
 	// RequestsByStage splits the request budget into crawl, tool-gateway and
 	// built-in verification traffic. Verification traffic is reserved, so a zero
 	// verify count means the deterministic checks were never exercised.
@@ -76,6 +77,22 @@ type Result struct {
 	Toolchain       map[string]string `json:"toolchain"`
 	RequestHeaders  []string          `json:"request_headers,omitempty"` // Names only.
 	HeaderOrigins   []string          `json:"header_origins,omitempty"`
+}
+
+// ToolStageArtifact records integrity metadata for one optional external-tool
+// stage. Reuse is permitted only when the stage fingerprint and output digest
+// both validate against the current scan.
+type ToolStageArtifact struct {
+	SchemaVersion      int    `json:"schema_version"`
+	Name               string `json:"name"`
+	Status             string `json:"status"`
+	Fingerprint        string `json:"fingerprint,omitempty"`
+	OutputSHA256       string `json:"output_sha256,omitempty"`
+	InputCount         int    `json:"input_count,omitempty"`
+	Reusable           bool   `json:"reusable"`
+	Reason             string `json:"reason,omitempty"`
+	ReusedFrom         string `json:"reused_from,omitempty"`
+	HistoricalRequests int    `json:"historical_requests,omitempty"`
 }
 
 // WordlistRun records bounded use of a pinned candidate list, including entries
