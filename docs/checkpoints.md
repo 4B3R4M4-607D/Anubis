@@ -1,5 +1,14 @@
 # Development checkpoints
 
+## 2026-11-01 — isolate Juice Shop bundle parse failure
+
+Managed Semgrep 1.183.0 was run directly on the local 1,242,633-byte Juice Shop
+bundle using Anubis's bundled rules and 4 MiB cap. It returned a `Syntax error`
+(code 3) and zero results. Adding `--no-strict` or `--experimental` did not change
+that outcome. Temporary source/output files were removed and the diagnostic printed
+no bundle snippets. Keep the stage partial; next investigate an updated supported
+parser or a second deterministic JS analyzer with vulnerable/patched controls.
+
 ## 2026-11-01 — Semgrep bundle input cap and adapter v3
 
 Increased the explicit per-file Semgrep input limit to 4 MiB, below the existing

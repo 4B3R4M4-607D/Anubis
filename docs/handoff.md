@@ -7,8 +7,10 @@ line bounds. This does not map an event to a scan/request or establish a finding
 Fake-client tests pass; no provider or target was contacted. Scanner checkpoint
 `4af1dd9` raises Semgrep's per-file target limit to 4 MiB (under the global 16 MiB
 JS budget), allowing Juice Shop's 1.24 MB `main.js` to reach analysis; Semgrep
-1.183.0 still reports a syntax error, so coverage remains partial. See current
-progress and checkpoints for validation details.
+1.183.0 still reports a syntax error (code 3, zero results). `--no-strict` and
+`--experimental` do not resolve it, so coverage remains partial. Next assess a
+supported parser update or independent deterministic JS analyzer with positive and
+patched controls. See current progress and checkpoints for validation details.
 
 Latest scanner checkpoint `60936fd` extends explicitly supplied JSON POST analysis
 to nested object/array scalar leaves (RFC 6901), capped at 16 leaves and 8 levels.

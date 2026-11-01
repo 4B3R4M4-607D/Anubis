@@ -332,8 +332,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   16 MiB; adapter v3 mencegah reuse hasil dengan batas lama. Scan Juice Shop
   `d429416696d79c34271bdce7` memilih `main.js` 1.24 MB sebagai input Semgrep,
   tetapi parser tetap mengembalikan syntax error sehingga stage partial. Ini
-  memperbaiki skip batas ukuran, bukan gap parsing atau cakupan SAST-nya. Semgrep
-  1.183.0 juga
+  memperbaiki skip batas ukuran, bukan gap parsing atau cakupan SAST-nya. Diagnosis
+  langsung Semgrep 1.183.0 memberi `Syntax error` code 3 dan nol result; `--no-strict`
+  maupun `--experimental` tidak memperbaikinya. Selanjutnya evaluasi versi/parser
+  alternatif atau analyzer JS deterministik kedua dengan kontrol vulnerable/patched;
+  jangan tandai stage clean saat parse gagal. Semgrep 1.183.0 juga
   gagal parse fixture JavaScript `static {}` (termasuk `--experimental`); formatter
   membuat bundle parse sebagian saja. Error bertag kini dilaporkan sebagai
   `PartialParsing` beserta jumlah skipped token ranges dan line/column yang

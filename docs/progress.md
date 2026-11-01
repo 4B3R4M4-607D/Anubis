@@ -1,5 +1,17 @@
 # Current progress
 
+## 2026-11-01 — isolate Juice Shop Semgrep parser gap
+
+Replayed the 1,242,633-byte Juice Shop `main.js` directly through managed Semgrep
+1.183.0 with Anubis's bundled local rules and the same 4 MiB file cap/minimal
+environment. The JSON diagnostic is `Syntax error` (code 3), with zero results.
+Tested both `--no-strict` and `--experimental`; each still returned zero results and
+one syntax error. The diagnostic process used a temporary directory and deleted it;
+no bundle or raw parser output was retained. The Anubis scan remains `partial`, which
+is the correct coverage state. Next: evaluate a supported Semgrep/parser update or an
+independent deterministic JS analyzer, with the same vulnerable/patched controls and
+no clean status while parsing is incomplete.
+
 ## 2026-11-01 — raise bounded Semgrep file size for real app bundles
 
 Raised Semgrep's explicit per-file cap from 1,000,000 bytes to 4 MiB, within the
