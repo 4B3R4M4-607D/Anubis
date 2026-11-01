@@ -1,5 +1,33 @@
 # Developer handoff
 
+## Current checkpoint — 2026-11-01
+
+Managed DOM sink SAST is implemented on this working tree: ESLint 10.14.0 plus
+Mozilla `eslint-plugin-no-unsanitized` 4.1.5, pinned lock/config hashes, user-local
+Node/npm install, and a separate scan stage. It emits `potential` sink leads only;
+parser/size gaps are `partial`, and missing JS is `skipped`. Fresh install into a
+temporary data home succeeded without sudo; `tools status` detected `v10.14.0`.
+`python3 scripts/train-dom-sast.py` passed the vulnerable/patched fixture. The
+authenticated seven-lab replay is recorded in `docs/lab-coverage-matrix.md` and
+`docs/progress.md`; DVWA retains a known parser gap. Full race checks, build and the
+67-case benchmark passed before the fresh-install check. Current work is not yet
+committed; inspect `git status` and the full diff before checkpointing.
+
+SecLists guidance is already implemented and documented in
+[`architecture.md`](architecture.md#wordlist-and-payload-provenance): curated
+immutable corpus entries, user-local install and hash verification, explicit
+per-check selection, deterministic filtering, hard request caps, provenance, and
+lab controls. Credential brute force/password spraying remain outside scope; do not
+interpret an upstream directory named “bruteforce” as permission to guess logins.
+
+Next priorities: finish the DOM SAST checkpoint (run `make check`, build, benchmark,
+`git diff --check`; update handoff/Hermes; commit locally), then continue the TODO in
+order. OAST provider/callback-to-request correlation and browser execution remain
+open. Do not claim real-world readiness from local lab counts, and do not test an
+external target without the operator providing its explicit authorized scope.
+
+## Prior checkpoints
+
 Checkpoint `63b9953` fixes Semgrep stage fingerprint metadata to derive
 `max-target-bytes` from the adapter's 4 MiB setting instead of the stale 1,000,000
 value; focused regression and full race/check, build, benchmark passed. A temporary

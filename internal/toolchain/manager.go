@@ -118,6 +118,9 @@ func findTool(name string) (Tool, error) {
 }
 
 func (m Manager) Install(ctx context.Context, name string) (Lock, error) {
+	if name == "dom-sast" {
+		return m.installDOMSAST(ctx)
+	}
 	if name == "sqlmap" {
 		return m.installPythonTool(ctx, name)
 	}

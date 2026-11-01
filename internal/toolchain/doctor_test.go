@@ -2,6 +2,8 @@ package toolchain
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,4 +55,57 @@ func TestDalfoxDoctorUsesVersionSubcommand(t *testing.T) {
 		return
 	}
 	t.Fatal("Dalfox is absent from the tool registry")
+}
+
+func TestDOMSASTRequiresSupportedNode(t *testing.T) {
+	cases := map[string]bool{
+		"v20.18.9": false,
+		"v20.19.0": true,
+		"v21.99.0": false,
+		"v22.12.9": false,
+		"v22.13.0": true,
+		"v23.0.0":  false,
+		"v24.0.0":  true,
+		"v25.1.2":  true,
+		"not-node": false,
+	}
+	for version, want := range cases {
+		if got := supportsDOMSASTNode(version); got != want {
+			t.Errorf("supportsDOMSASTNode(%q) = %t, want %t", version, got, want)
+		}
+	}
+}
+
+func TestDOMSASTInstallEnvironmentFindsSelectedNodeForNPM(t *testing.T) {
+	got := strings.Join(domSASTInstallEnvironment("/home/test/.nvm/versions/node/v24.0.0/bin/node", "/tmp/dom-sast"), "\n")
+	if !strings.Contains(got, "PATH=/home/test/.nvm/versions/node/v24.0.0/bin:/usr/bin:/bin") {
+		t.Fatalf("npm install PATH omits selected Node runtime: %s", got)
+	}
+	if !strings.Contains(got, "HOME=/tmp/dom-sast") || !strings.Contains(got, "NPM_CONFIG_CACHE=/tmp/dom-sast/.npm-cache") {
+		t.Fatalf("npm environment is not isolated in the managed directory: %s", got)
+	}
+}
+
+func TestDOMSASTEmbeddedNpmLockIsPinned(t *testing.T) {
+	lock, err := domSASTAssets.ReadFile("assets/dom-sast/package-lock.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := sha256.Sum256(lock)
+	if got := hex.EncodeToString(h[:]); got != domSASTPackageLockSHA256 {
+		t.Fatalf("embedded npm lock digest = %s", got)
+	}
+	for name, want := range map[string]string{"eslint": domSASTESLintVersion, "eslint-plugin-no-unsanitized": domSASTPluginVersion} {
+		if !strings.Contains(string(lock), `"node_modules/`+name+`"`) || !strings.Contains(string(lock), `"version": "`+want+`"`) {
+			t.Errorf("lockfile does not pin %s@%s", name, want)
+		}
+	}
+	config, err := domSASTAssets.ReadFile("assets/dom-sast/eslint.config.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	configDigest := sha256.Sum256(config)
+	if got := hex.EncodeToString(configDigest[:]); got != domSASTConfigSHA256 {
+		t.Fatalf("embedded config digest = %s", got)
+	}
 }

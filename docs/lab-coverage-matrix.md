@@ -1,5 +1,37 @@
 # Lab coverage matrix (2026-11-01)
 
+## Managed DOM sink SAST (ESLint + Mozilla no-unsanitized)
+
+`python3 scripts/train-dom-sast.py` exercises a local vulnerable/patched pair.
+The `innerHTML` case produced one `potential`; the paired `textContent` case
+produced zero. Stage output remained separate from Semgrep, source-artifact checks
+passed, and no source text or raw linter messages were persisted.
+
+Authenticated seven-app sweep: private summary
+`anubis-data/training/20261101T224228-dom-sast-seven/summary.json`. Runs used the
+managed DOM SAST and Semgrep tools, one thread, 2 rps, max 80 requests/app, with
+fixture cookies for DVWA, WebGoat, WebWolf, bWAPP and VulnNodeApp. Cookie values were
+checked against CLI output and per-scan artifacts. All seven seeds/scopes completed;
+the DOM SAST stage analyzed JS on three anonymous apps and all authenticated apps.
+DVWA's one `dvwaPage.js` input caused a parser error, correctly leaving DOM SAST
+partial. WebGoat had one JS input and zero sink leads. Other apps emitted only
+`potential` sink leads, with counts below. These counts measure sink patterns, not
+taint-flow accuracy or exploitable XSS.
+
+| App | Scan | JS inputs | DOM SAST | Sink potentials |
+| --- | --- | ---: | --- | ---: |
+| Juice Shop | `f232ea146e651366202a7ad5` | 7 | completed | 11 |
+| DVWA (fixture session) | `be6b2c1377e0e57641924895` | 1 | partial: parser error | 0 |
+| VulnerableApp | `b66e3aed61eb2d1aa9c4bd1f` | 1 | completed | 6 |
+| WebGoat (fixture session) | `2ce2c0857331789144a32d30` | 1 | completed | 0 |
+| WebWolf (fixture session) | `2dbae5c01e43f7a0e077b666` | 29 | completed | 6 |
+| bWAPP (fixture session) | `6d996ff0177ade07af226cea` | 1 | completed | 1 |
+| VulnNodeApp (fixture session) | `9945114c663a1be9c3b9a5e0` | 1 | completed | 3 |
+
+The parser-based fallback closes the large-bundle syntax gap for sink enumeration,
+but it does not replace Semgrep's taint rules and cannot establish source reachability.
+The scan must remain partial when either static stage reports incomplete coverage.
+
 ## Bounded nested JSON engine fixture
 
 The engine now replaces scalar leaves by JSON Pointer inside explicitly supplied

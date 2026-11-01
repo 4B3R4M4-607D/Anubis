@@ -1,5 +1,27 @@
 # Current progress
 
+## 2026-11-01 — integrate and train managed DOM sink SAST
+
+Normal external-mode scans now run a separate managed ESLint 10.14.0 + Mozilla
+`eslint-plugin-no-unsanitized` 4.1.5 stage. The complete npm lockfile is embedded,
+SHA-256 checked, and installed with `npm ci --ignore-scripts` into the user's Anubis
+data home; Node.js 20.19+/22.13+/24+ and npm are required, no sudo. Dependency files
+live in a hidden directory behind a symlink so `go test ./...` does not discover Go
+samples shipped inside npm packages. Per-scan snapshots, config/tool/input fingerprint,
+bounded 4 MiB input selection, audit summaries, and result provenance are recorded.
+Raw source and linter messages are not persisted. No JS is explicitly `skipped`;
+parse errors and oversize inputs make the stage `partial`. Sink matches are always
+`potential`; they do not prove source reachability or browser execution.
+
+`python3 scripts/train-dom-sast.py` passed the local vulnerable/patched pair: one
+`innerHTML` potential, zero `textContent` control findings, and source artifact check
+passed. Authenticated seven-app sweep `20261101T224228-dom-sast-seven` passed its
+CLI/artifact cookie leak checks: Juice Shop 7 inputs/11 leads; DVWA 1 input/partial
+parser error/0 leads; VulnerableApp 1/6; WebGoat 1/0; WebWolf 29/6; bWAPP 1/1;
+VulnNodeApp 1/3. Every emitted lead is `potential`; this is not false-positive rate
+or XSS accuracy measurement. `make check` (vet + race), build, benchmark 67/67 and
+tool status for Dalfox/Semgrep/DOM SAST pass. No non-loopback targets were touched.
+
 ## 2026-11-01 — evaluate parser-capable DOM sink fallback
 
 In an isolated temp npm project with lifecycle scripts disabled, ESLint 10.14.0 and

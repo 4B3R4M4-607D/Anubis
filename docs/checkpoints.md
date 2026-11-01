@@ -1,5 +1,25 @@
 # Development checkpoints
 
+## 2026-11-01 — managed DOM sink SAST integration and seven-app training
+
+Added `dom-sast` to managed tool lifecycle and normal external-mode scan planning.
+It installs pinned ESLint 10.14.0 and Mozilla `eslint-plugin-no-unsanitized` 4.1.5
+from the embedded lockfile using `npm ci --ignore-scripts`, with local Node/npm and
+no sudo. Node versions are checked, npm cache is removed after install, and the
+dependency tree is hidden behind a symlink so Go package discovery skips npm's Go
+samples. Per-scan tool freezing, fingerprint, tool-run provenance, 4 MiB cap, and
+bounded JSON audit summaries are in place. Unsafe sink results are `potential` only;
+source and raw linter output are not stored. No-JS status is `skipped`, parser/size
+gaps are `partial`.
+
+Fixture `scripts/train-dom-sast.py`: vulnerable `innerHTML` one potential, patched
+`textContent` zero, source-artifact check passed. Authenticated seven-app summary:
+`anubis-data/training/20261101T224228-dom-sast-seven/summary.json`; counts/statuses are
+in the lab matrix. Cookie values were checked against CLI output and artifacts. DVWA
+legacy `dvwaPage.js` still causes a parser gap, correctly leaving the stage partial.
+`make check`, build, benchmark 67/67 and `tools status` passed. No external target was
+tested.
+
 ## 2026-11-01 — evaluate modern JavaScript DOM sink analyzer
 
 Temporary, no-lifecycle-script install of ESLint 10.14.0 plus Mozilla

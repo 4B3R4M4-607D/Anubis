@@ -575,23 +575,27 @@ needed only for wildcard scope; sqlmap is needed only for explicit SQLmap target
 Semgrep is used for ordinary external-mode scans. Nuclei templates update only when
 Nuclei is enabled. `--no-update` disables downloads/updates and reports missing
 required tools. Release binaries need official published checksums; Semgrep uses a
-private Python venv and wheel-only installation from PyPI. Download checksum
+private Python venv and wheel-only installation from PyPI. JavaScript DOM sink SAST
+uses pinned ESLint and Mozilla `eslint-plugin-no-unsanitized` packages in a private
+data-home directory. It requires Node.js 20.19+, 22.13+, or 24+ and npm, runs without
+sudo, and disables npm lifecycle scripts. Download checksum
 integrity is not a substitute for independent publisher-signature trust. Failed
 updates retain the previous active version. Each scan freezes only the selected
 tool versions and, when used, pins a content-addressed template snapshot.
 
-Subfinder, Katana, Nuclei, Dalfox and Semgrep adapters are present. HTTP probing and
+Subfinder, Katana, Nuclei, Dalfox, Semgrep and DOM sink SAST adapters are present. HTTP probing and
 DNS dialing currently use the built-in guarded transport rather than dnsx/httpx
 subprocesses. Nuclei uses its imported/updated HTTP templates, or a single bundled
 Git HEAD template when that corpus is missing. Semgrep uses bundled local rules;
 no LLM/API token is required. Semgrep allows up to ten seconds per rule/file and
 three minutes for the whole subprocess. The per-file target cap is 4 MiB, bounded
 by the 16 MiB aggregate JavaScript budget. Anubis reports oversized JavaScript assets
-by sanitized URL, and parse/analysis
-errors include the tool's error class and mapped asset URL (plus up to three
-line/column ranges and skipped-token count for partial parses) without copying
-source snippets into diagnostics. These remain
-coverage gaps, not negative results. Browser execution is not implemented. Existing
+by sanitized URL, and parse/analysis errors include the tool's error class and
+mapped asset URL (plus up to three line/column ranges and skipped-token count for
+partial parses) without copying source snippets into diagnostics. The second
+parser-based DOM sink stage emits `potential` leads for unsafe DOM assignment/call
+patterns; it does not prove source reachability or execute a browser. Parser errors
+and unscanned inputs remain coverage gaps, not negative results. Existing
 authenticated sessions are supported through the headers above.
 
 External HTTP scanners receive an ephemeral HTTP/HTTPS proxy that applies scope,

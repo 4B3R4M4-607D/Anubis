@@ -12,6 +12,7 @@ CLI -> scope/config -> tool snapshot -> discovery -> Engine.Run
 
 Pinned SecLists corpus -> bounded selector -> scoped requests -> deterministic verifier
 Collected JavaScript -> Semgrep ---------------------------> normalized candidates
+                   \-> ESLint + no-unsanitized -----------> sink-pattern leads
 All results -> credential redaction -> SQLite + Markdown/JSON -> localhost reader
 ```
 
@@ -34,7 +35,7 @@ for the review and update rules.
 | `internal/scan` | Guarded DNS/dialing, global limiter/budgets, crawler, forms/JS discovery, header injection, proxy, built-in detection |
 | `internal/adapters` | Tool arguments, bounded output parsing, execution audit, candidate normalization |
 | `internal/runner` | No-shell process execution, minimal environment, process groups and cancellation |
-| `internal/toolchain` | Managed binaries, private Python tool venvs, integrity checks, rollback, immutable per-run snapshots and templates |
+| `internal/toolchain` | Managed binaries, Python/npm private tool environments, integrity checks, rollback, immutable per-run snapshots and templates |
 | `internal/model` | Results, findings, endpoints, input surfaces, coverage issues |
 | `internal/store` | SQLite schema 3, scan state, normalized records and full result JSON |
 | `internal/report` | Terminal summary, three evidence Markdown files and `result.json` |
@@ -105,12 +106,18 @@ same-origin URL. The browser is not launched by Anubis.
 ### Tool lifecycle by scan plan
 
 The CLI derives a per-scan dependency set before installation and snapshotting.
-`--builtin-only` needs no external binaries. A normal scan uses Semgrep, enabled
-Katana/Nuclei/Dalfox phases, Subfinder only for wildcard scope, and sqlmap only for
-explicit `--sqlmap-target` requests. Skipped tools are not installed, updated, or
-frozen. `--no-update` suppresses automatic installation/update and leaves missing
+`--builtin-only` needs no external binaries. A normal scan uses Semgrep, the
+parser-based DOM sink analyzer, and enabled Katana/Nuclei/Dalfox phases. Subfinder
+is needed only for wildcard scope, and sqlmap only for explicit `--sqlmap-target`
+requests. Skipped tools are not installed, updated, or frozen. `--no-update`
+suppresses automatic installation/update and leaves missing
 tools visible as stage issues. `tools install all` remains an explicit operator
-choice; `oast listen` uses the separately managed Interactsh client.
+choice; `oast listen` uses the separately managed Interactsh client. The DOM sink
+analyzer installs user-locally from a hash-pinned npm lockfile with
+`npm ci --ignore-scripts`; it requires supported Node.js and npm, uses no sudo, and
+is frozen with the other per-scan tools. Its rules emit only `potential` sink-pattern
+leads, not taint or runtime verdicts. If no JavaScript input is discovered the stage
+is `skipped`; parser errors or size caps leave it `partial`.
 The listener records bounded event summaries and exact-matches event full IDs to
 the locally generated payload file. It does not correlate a payload to a scan or
 request, inject probes, or produce vulnerability findings.

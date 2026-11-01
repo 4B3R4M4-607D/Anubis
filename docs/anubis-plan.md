@@ -101,6 +101,9 @@ CLI summary + localhost UI
 - Nuclei untuk template-based checks.
 - Dalfox untuk XSS-oriented analysis.
 - Semgrep untuk static analysis terhadap JavaScript yang dikumpulkan.
+- ESLint + Mozilla `eslint-plugin-no-unsanitized` sebagai parser-based DOM sink
+  lead stage untuk bundle modern yang mungkin gagal diparse Semgrep; hasil tetap
+  `potential`, bukan source-to-sink taint atau XSS terverifikasi.
 - Custom Anubis checks dan verifier.
 
 ## Toolchain management

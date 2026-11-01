@@ -1,11 +1,11 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Probe Dalfox diperbaiki. Semgrep 1.183.0 masih gagal
-parse Juice Shop `main.js` 1,24 MB; ESLint 10.14.0 + plugin no-unsanitized 4.1.5
-berhasil parse dan memberi 7 sink warning, tetapi belum membuktikan taint flow dan
-belum masuk product. Curriculum `20261101T214115` mencapai 7/7 seed; benchmark
-67/67. Gap parser/SAST fallback Juice Shop dan OAST provider/korelasi tetap terbuka.
-Source checkpoint terbaru `63b9953`.
+Terakhir diperbarui: 2026-11-01. Managed DOM SAST (ESLint 10.14.0 + Mozilla
+no-unsanitized 4.1.5) sudah masuk scan sebagai stage terpisah dan hanya menghasilkan
+`potential`. Fixture pasangan lulus; sweep tujuh lab tercatat di matriks, dengan
+DVWA parser gap tetap `partial`. `make check`, build, benchmark 67/67 lulus. OAST
+provider/korelasi dan browser XSS masih terbuka. Source checkpoint akan dicatat
+setelah commit sesi ini.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
@@ -351,7 +351,17 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   `main.js` 1,242,633 byte dan melaporkan satu timeout parser. Setelah cap dinaikkan,
   `main.js` masuk analisis tetapi syntax error tetap membuat stage partial; tidak ada
   finding dari replay ini. Coverage error mengubah stage status menjadi `partial` dan
-  tidak dapat di-resume. Large bundle SAST masih gap, bukan hasil negatif.
+  tidak dapat di-resume. Large bundle Semgrep taint analysis masih gap, bukan hasil
+  negatif.
+- [x] Tambahkan managed parser-based DOM sink stage sebagai fallback independen:
+  pinned ESLint 10.14.0 + `eslint-plugin-no-unsanitized` 4.1.5, npm lock/integrity
+  dan config hash dipin, Node user-local, npm scripts dinonaktifkan, tanpa sudo.
+  Stage terpisah dan fingerprint mengikat tool/config/input; output sink pattern
+  hanya `potential`, tidak mengklaim taint atau eksekusi. No-JS menjadi `skipped`,
+  parse/size failures menjadi `partial`; source dan pesan raw linter tidak masuk
+  artifact. Fixture vulnerable/patched passed; tujuh lab dilatih dengan fixture
+  auth cookies serta CLI/artifact leak checks. DVWA `dvwaPage.js` tetap parser gap;
+  lihat matriks. Belum ada browser execution.
 - [x] Tambahkan SAST dari `sourcesContent` source map hanya setelah map lolos
   signature + same-directory soft-404 control + repeated response. Ekstraksi hanya
   inline `.js/.mjs/.cjs/.jsx`, tanpa fetch terhadap path yang tertulis di map;

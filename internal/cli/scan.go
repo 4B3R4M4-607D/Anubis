@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -605,6 +607,40 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		fmt.Fprintln(errOut, message)
 		result.Issues = append(result.Issues, model.Issue{Stage: "semgrep", Reason: message})
 	}
+	if !*builtinOnly {
+		if len(e.JavaScript) == 0 {
+			reason := "no eligible JavaScript inputs were discovered; DOM sink analysis did not run"
+			result.ToolStages = append(result.ToolStages, model.ToolStageArtifact{SchemaVersion: stagecache.SchemaVersion, Name: "dom-sast", Status: "skipped", Reason: reason})
+			result.Issues = append(result.Issues, model.Issue{Stage: "dom-sast", Reason: reason})
+		} else {
+			domFingerprint, domInputCount, domFingerprintErr := domSASTStageFingerprint(m, e, e.JavaScript, *private)
+			domStarted := time.Now()
+			domFindings, domErr := adapters.DOMSAST(ctx, m, e.JavaScript, filepath.Join(paths.Artifacts, e.ID()), e.Scrub)
+			domStatus := semgrepStageStatus(domErr, ctx.Err() != nil)
+			domStage := model.ToolStageArtifact{SchemaVersion: stagecache.SchemaVersion, Name: "dom-sast", Status: domStatus, InputCount: domInputCount}
+			if domFingerprintErr == nil {
+				domStage.Fingerprint = domFingerprint
+			}
+			if domErr == nil && domFingerprintErr == nil {
+				domStage.OutputSHA256, domFingerprintErr = stagecache.OutputDigest(domFindings)
+				domStage.Reusable = false // No resume path exists for this stage yet.
+			}
+			if domErr != nil {
+				domStage.Reason = e.Scrub(domErr.Error())
+			} else if domFingerprintErr != nil {
+				domStage.Reason = e.Scrub(domFingerprintErr.Error())
+			}
+			result.ToolStages = append(result.ToolStages, domStage)
+			domRun := makeToolRun("dom-sast", runStatus(domErr, ctx), versions, "", 0, 0, len(domFindings), time.Since(domStarted))
+			result.ToolRuns = append(result.ToolRuns, domRun)
+			result.Findings = append(result.Findings, domFindings...)
+			if domErr != nil {
+				message := e.Scrub(domErr.Error())
+				fmt.Fprintln(errOut, message)
+				result.Issues = append(result.Issues, model.Issue{Stage: "dom-sast", Reason: message})
+			}
+		}
+	}
 	result.Issues = append(result.Issues, issues...)
 	for name, version := range versions {
 		result.Toolchain[name] = version
@@ -677,7 +713,7 @@ func requiredScanTools(builtinOnly, resumeSemgrep, skipKatana, skipNuclei, skipD
 		}
 		return []string{}
 	}
-	required := []string{"semgrep"}
+	required := []string{"semgrep", "dom-sast"}
 	if wildcard {
 		required = append(required, "subfinder")
 	}
@@ -694,6 +730,36 @@ func requiredScanTools(builtinOnly, resumeSemgrep, skipKatana, skipNuclei, skipD
 		required = append(required, "sqlmap")
 	}
 	return required
+}
+
+func domSASTStageFingerprint(manager toolchain.Manager, engine *scan.Engine, js map[string][]byte, allowPrivate bool) (string, int, error) {
+	lock, _, err := manager.Snapshot("dom-sast")
+	if err != nil {
+		return "", 0, err
+	}
+	policy := engine.Policy()
+	inputs := make([]stagecache.Input, 0, len(js))
+	for raw, body := range js {
+		inputURL := raw
+		identity := ""
+		if sourceIdentity, ok := adapters.SemgrepSourceMapInputIdentity(raw); ok {
+			parsed, parseErr := url.Parse(raw)
+			if parseErr != nil {
+				return "", 0, fmt.Errorf("invalid source-map input identity")
+			}
+			parsed.Fragment = ""
+			inputURL = parsed.String()
+			identity = sourceIdentity
+		}
+		inputs = append(inputs, stagecache.Input{URL: inputURL, Identity: identity, Body: body})
+	}
+	rulesHash := sha256.Sum256([]byte(strings.Join(adapters.DOMSASTFingerprintOptions(), "\n")))
+	return stagecache.Fingerprint(stagecache.FingerprintInput{
+		Stage: "dom-sast", Adapter: adapters.DOMSASTAdapterVersion(), Tool: "dom-sast",
+		ToolVersion: lock.Version, ToolSHA256: lock.SHA256, RulesSHA256: hex.EncodeToString(rulesHash[:]),
+		Include: policy.Include, Exclude: policy.Exclude, AllowPrivate: allowPrivate,
+		Methods: []string{"GET"}, Options: adapters.DOMSASTFingerprintOptions(), Inputs: inputs,
+	})
 }
 
 func hasWildcardScope(rules []scope.Rule) bool {

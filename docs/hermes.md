@@ -1,5 +1,26 @@
 # Hermes development log
 
+## Follow-up — managed DOM sink SAST installation and seven-lab replay (2026-11-01)
+
+Integrated the parser-based DOM sink stage after Semgrep's Juice Shop bundle parser
+failure. Managed ESLint 10.14.0 and Mozilla `eslint-plugin-no-unsanitized` 4.1.5 use
+an embedded, integrity-checked npm lockfile and pinned config. Installation uses
+user-local Node/npm, disables lifecycle scripts, and requires no sudo. A fresh
+temporary data-home install with the rebuilt binary succeeded; `tools status`
+reported DOM SAST `v10.14.0` detected. Package dependencies are stored under a
+hidden directory behind a symlink so Go package discovery ignores npm's embedded Go
+sample files.
+
+The separate bounded adapter stores only sanitized summaries, respects a 4 MiB per
+asset limit, and marks sink matches `potential` only. It does not establish source
+reachability or browser execution. Parse/size gaps produce `partial`; no-JS is
+`skipped`. A loopback vulnerable `innerHTML` fixture produced one potential, while
+the patched `textContent` control produced none. Authenticated seven-lab replay
+`20261101T224228-dom-sast-seven` is documented in the lab matrix; DVWA's legacy JS
+parser error correctly remains partial. Cookie-leak checks passed. `make check`,
+build, benchmark 67/67, and clean-home install/status passed. No non-loopback target
+was contacted. Work is not yet committed at this checkpoint.
+
 ## Follow-up — exact OAST payload matching (2026-11-01)
 
 The listener exact-matches Interactsh `full-id` values to payloads generated in that

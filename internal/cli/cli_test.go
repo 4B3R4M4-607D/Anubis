@@ -191,11 +191,11 @@ func TestRequiredScanTools(t *testing.T) {
 		t.Fatalf("Semgrep resume tools = %v", got)
 	}
 	got := requiredScanTools(false, false, true, true, true, true, true)
-	if strings.Join(got, ",") != "semgrep,subfinder,sqlmap" {
+	if strings.Join(got, ",") != "semgrep,dom-sast,subfinder,sqlmap" {
 		t.Fatalf("selected scan tools = %v", got)
 	}
 	got = requiredScanTools(false, false, false, false, false, false, false)
-	if strings.Join(got, ",") != "semgrep,katana,nuclei,dalfox" {
+	if strings.Join(got, ",") != "semgrep,dom-sast,katana,nuclei,dalfox" {
 		t.Fatalf("default scan tools = %v", got)
 	}
 }
