@@ -24,6 +24,10 @@ func (e *Engine) SetToolPhase(name string) {
 	e.http.activeTool = name
 	e.http.phaseRequests = 0
 	e.http.toolLimit = allowance / max(1, remaining)
+	if e.result.ToolRequestLimits == nil {
+		e.result.ToolRequestLimits = map[string]int{}
+	}
+	e.result.ToolRequestLimits[name] = e.http.toolLimit
 }
 func (e *Engine) ToolStats() map[string]int {
 	e.http.mu.Lock()

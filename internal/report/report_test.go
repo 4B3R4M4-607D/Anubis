@@ -21,3 +21,16 @@ func TestSummaryShowsWordlistAccountingWithoutPayloadValues(t *testing.T) {
 		t.Fatalf("summary exposed marker content: %s", got)
 	}
 }
+
+func TestSummaryShowsPerToolAllowanceAndUse(t *testing.T) {
+	var out bytes.Buffer
+	Summary(&out, model.Result{ID: "scan", Status: "partial", ToolRequestLimit: 60,
+		ToolRequestLimits: map[string]int{"nuclei": 30, "dalfox": 30},
+		RequestsByTool:    map[string]int{"nuclei": 28, "dalfox": 5}})
+	got := out.String()
+	for _, want := range []string{"External-tool request cap: 60", "External-tool allowance/used:", "dalfox=5/30", "nuclei=28/30"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("summary missing %q: %s", want, got)
+		}
+	}
+}

@@ -36,6 +36,9 @@ func TestToolSharesLeaveLaterAdapterAndCrawlerBudget(t *testing.T) {
 	if stats["first"] != 5 || stats["second"] != 1 {
 		t.Fatal(stats)
 	}
+	if e.result.ToolRequestLimits["first"] != 5 || e.result.ToolRequestLimits["second"] != 5 {
+		t.Fatalf("phase allowance history = %v", e.result.ToolRequestLimits)
+	}
 }
 
 func TestConfiguredToolLimitRespectsVerifierReserveAndPhaseFairness(t *testing.T) {
@@ -72,6 +75,9 @@ func TestConfiguredToolLimitRespectsVerifierReserveAndPhaseFairness(t *testing.T
 	}
 	if got := e.StageStats()[stageVerify]; got != 0 {
 		t.Fatal("test unexpectedly issued verification traffic")
+	}
+	if e.result.ToolRequestLimits["one"] != 30 || e.result.ToolRequestLimits["two"] != 30 {
+		t.Fatalf("custom phase allocations = %v", e.result.ToolRequestLimits)
 	}
 }
 

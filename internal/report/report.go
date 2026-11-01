@@ -52,6 +52,19 @@ func Summary(w io.Writer, r model.Result) {
 	if r.ToolRequestLimit > 0 {
 		fmt.Fprintf(w, "External-tool request cap: %d (within global request and verifier-reserve limits)\n", r.ToolRequestLimit)
 	}
+	if len(r.ToolRequestLimits) > 0 {
+		tools := make([]string, 0, len(r.ToolRequestLimits))
+		for tool := range r.ToolRequestLimits {
+			tools = append(tools, tool)
+		}
+		sort.Strings(tools)
+		parts := make([]string, 0, len(tools))
+		for _, tool := range tools {
+			used := r.RequestsByTool[tool]
+			parts = append(parts, fmt.Sprintf("%s=%d/%d", tool, used, r.ToolRequestLimits[tool]))
+		}
+		fmt.Fprintf(w, "External-tool allowance/used: %s\n", strings.Join(parts, " "))
+	}
 	if len(r.RequestsByStage) > 0 {
 		stages := make([]string, 0, len(r.RequestsByStage))
 		for stage := range r.RequestsByStage {

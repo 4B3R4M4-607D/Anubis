@@ -347,9 +347,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] Pertahankan source-map sebagai observation dan XSS reflection sebagai
   potential.
 - [~] Catat tool/version/template snapshot, request spend dan limit. `toolchain`,
-  `requests_by_stage`, dan `tool_request_limit` kini tercatat. Per-scan managed tool
-  selection menghilangkan tools yang tidak dipakai. Template digest dan budget
-  efektif per phase/tool masih belum diringkas eksplisit di hasil.
+  `requests_by_stage`, `requests_by_tool`, `tool_request_limit`, dan per-phase
+  `tool_request_limits` kini tercatat serta diringkas di report. Per-scan managed
+  tool selection menghilangkan tools yang tidak dipakai. Template digest sudah
+  dicatat dalam toolchain; hasil belum mengikat request spend ke snapshot hash di
+  level tiap tool.
 
 ## 4. OAST: buktikan collector sebelum verifier
 

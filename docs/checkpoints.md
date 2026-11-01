@@ -1,5 +1,19 @@
 # Development checkpoints
 
+## 2026-11-01 — report per-tool allowance and spend
+
+Extended result provenance with `tool_request_limits`, populated when each
+sequential external-tool phase receives its fair share of remaining allowance.
+Terminal/Markdown summaries show `used/allowance` per tool alongside the global
+effective cap. This separates actual gateway request spend from reserved allowance.
+
+Validation: phase allocation, default/custom cap, gateway cancellation, and report
+format tests pass under `make check`; build passes. Seven-app curriculum
+`20261101T202423-curriculum`: 7/7 seeds, 688 requests, all scans partial. Benchmark
+67/67. The builtin-only curriculum does not exercise external tool phase reports;
+those are covered by direct engine/report tests. No external target. Commit to be
+recorded after commit.
+
 ## 2026-11-01 — configurable external-tool request cap
 
 Added `--tool-max-requests N` as an absolute per-scan cap; zero keeps the one-third

@@ -66,6 +66,7 @@ for the budget stop. External tools default to a global cap of one third of
 effective cap is clamped to preserve the global request budget and built-in verifier
 reserve, recorded in results, and split fairly across sequential phases. An
 interrupted tool reports its consumed requests, effective cap and gateway reason.
+The summary includes actual requests and assigned allowance per tool phase.
 
 Nuclei uses only HTTP templates from Anubis's hash-locked managed snapshot,
 disables OAST and excludes the `dos`, `fuzz`, `bruteforce` and `intrusive` tags.

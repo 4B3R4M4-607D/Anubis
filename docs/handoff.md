@@ -1,5 +1,12 @@
 # Developer handoff
 
+Reports now include both the global `tool_request_limit` and per-phase
+`tool_request_limits`, rendered as actual request spend over allocated allowance.
+This is exercised by unit/report tests; the seven-app builtin-only curriculum
+`20261101T202423-curriculum` reached 7/7 seeds (688 requests, all partial). Benchmark
+67/67, race suite and build pass. No external target ran. Remaining provenance gap:
+tie each tool's exact binary/template hash and request spend together in a stage record.
+
 Latest scanner commit `287465a`: `--tool-max-requests N` sets the absolute external-tool cap;
 zero retains the one-third default. The gateway enforces it, clamps it under the
 global budget/verifier reserve, shares it across phases, and stores effective

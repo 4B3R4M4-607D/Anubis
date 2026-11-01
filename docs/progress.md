@@ -1,5 +1,14 @@
 # Current progress
 
+## 2026-11-01 — per-tool allowance and spend reporting
+
+Each external tool phase now records its allocated request allowance. Reports show
+the per-scan external cap and `requests_used/allowance` for each tool, alongside
+existing `requests_by_tool` counts. Unit tests cover default and custom fair shares
+and summary rendering. `make check`, build, benchmark 67/67, and seven-app curriculum
+`20261101T202423-curriculum` (7/7 seeds, 688 requests, all partial) passed. No
+external target ran.
+
 ## 2026-11-01 — configurable external-tool budget
 
 Replaced the fixed-only external-tool request policy with `--tool-max-requests N`;
