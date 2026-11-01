@@ -1,6 +1,6 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `287465a` menambahkan cap
+Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `6390db4` menambahkan cap
 request tool eksternal yang dapat dikonfigurasi; `--resume-semgrep` sudah lolos parent/child
 VulnNodeApp. `make check`, build, benchmark 67/67, dan curriculum tujuh app
 `20261101T200259-curriculum` lulus; semua scan partial. Resource baseline terpisah:

@@ -11,8 +11,8 @@ Validation: phase allocation, default/custom cap, gateway cancellation, and repo
 format tests pass under `make check`; build passes. Seven-app curriculum
 `20261101T202423-curriculum`: 7/7 seeds, 688 requests, all scans partial. Benchmark
 67/67. The builtin-only curriculum does not exercise external tool phase reports;
-those are covered by direct engine/report tests. No external target. Commit to be
-recorded after commit.
+those are covered by direct engine/report tests. No external target. Source commit
+`6390db4` (local, not pushed).
 
 ## 2026-11-01 — configurable external-tool request cap
 

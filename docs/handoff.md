@@ -1,6 +1,6 @@
 # Developer handoff
 
-Reports now include both the global `tool_request_limit` and per-phase
+Checkpoint `6390db4`: reports now include both the global `tool_request_limit` and per-phase
 `tool_request_limits`, rendered as actual request spend over allocated allowance.
 This is exercised by unit/report tests; the seven-app builtin-only curriculum
 `20261101T202423-curriculum` reached 7/7 seeds (688 requests, all partial). Benchmark
