@@ -1,9 +1,9 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Source-map inline JS kini dianalisis Semgrep
-setelah map terverifikasi; fixture vulnerable/patched lulus. Curriculum
-`20261101T211106` mencapai 7/7 seed, 688 request; benchmark 67/67. Gap bundle
-Juice Shop dan OAST provider/korelasi tetap terbuka. Source checkpoint `d1ba21a`.
+Terakhir diperbarui: 2026-11-01. JSON POST eksplisit kini probing scalar nested
+berbatas RFC 6901; secret di key token/credential ikut runtime redaction. Curriculum
+`20261101T213225` mencapai 7/7 seed, 688 request; benchmark 67/67. Gap bundle Juice
+Shop dan OAST provider/korelasi tetap terbuka. Perubahan batch ini belum di-commit.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
@@ -49,11 +49,17 @@ Port lab 38101–38107.
   secret saat ekstraksi, dan uji end-to-end CLI memastikan nonce tidak muncul di
   stdout/stderr, `result.json`, Markdown, maupun SQLite. (Audit subprocess tidak
   relevan: workflow tidak menjalankan subprocess.)
-- [x] JSON top-level scalar request probing, parsing JSON response reflection,
-  PoC JSON content type/body, dan workflow JSON interpolation sudah diterapkan.
-  Unit/engine test mencakup preservation shape dan encoding; race suite serta scan
-  lab VulnerableApp telah diulang. Nested object/array fields dan multipart belum
-  didukung.
+- [x] JSON scalar request probing, parsing JSON response reflection, PoC JSON
+  content type/body, dan workflow JSON interpolation diterapkan. Nested object dan
+  array scalar leaves sekarang dienumerasi dengan RFC 6901 pointer secara deterministik;
+  maksimal 16 leaf/8 level, preserving sibling shape and numeric precision, sensitive
+  fields/null skipped, cap produces coverage gap. Unit/engine tests cover nested
+  reflection, arrays, escaped key paths, bounds and sensitive-field exclusion.
+  Static token/credential-like sibling values join runtime redaction. Tests once
+  caught a token leak in generated curl; after the fix the nested-input positive
+  still passes and the fixture token is absent. Full race suite/build and seven-app
+  replay `20261101T213225` pass. Multipart remains unsupported; no known app lab
+  currently supplies a safe, nested-JSON vulnerable/patched pair.
 
 ## 2A. Wordlist manager SecLists — LFI DAN CONTENT DISCOVERY AKTIF; PERLUASAN TODO
 

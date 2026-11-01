@@ -236,6 +236,9 @@ func New(opts Options) (*Engine, error) {
 		for _, vs := range values {
 			secrets = append(secrets, headerSecrets(http.Header{"X-Body": vs})...)
 		}
+		if strings.HasPrefix(strings.ToLower(spec.Headers.Get("Content-Type")), "application/json") {
+			secrets = append(secrets, jsonRequestSecrets(spec.Body, spec.TokenField)...)
+		}
 	}
 	id := make([]byte, 12)
 	if _, e = rand.Read(id); e != nil {

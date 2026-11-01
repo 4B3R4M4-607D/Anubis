@@ -1,5 +1,23 @@
 # Hermes development log
 
+## Follow-up — bounded nested JSON inputs and evidence redaction (2026-11-01)
+
+Explicit JSON POST request bodies now expose scalar leaves inside nested objects
+and arrays as stable RFC 6901 pointers. Anubis probes at most 16 leaves and 8 levels
+per body, preserves sibling values/numeric precision, skips null and
+credential/token-like fields, and reports a coverage issue when a bound is reached.
+Static sensitive values are registered before scanning where safe, and generated
+PoCs also mask token/password-like sibling fields structurally, including short
+values. This required a regression fix: an initial test
+reproduced a CSRF-like value in a curl PoC; after the fix the nested input remains
+testable and that value is absent.
+
+The seven app labs have no known safe nested-JSON positive/patched endpoint, so the
+extension is backed by engine fixtures only. Validation passed: `make check` (vet +
+race suite), build, benchmark 67/67, and curriculum
+`20261101T213225-curriculum` (7/7 seeds, 688 requests, all partial). No external
+target or OAST provider was contacted. Source checkpoint is pending.
+
 ## Follow-up — reproducible seven-app resource measurement (2026-11-01)
 
 `train-seven.py` now samples scanner-process wall time, CPU ticks, peak RSS,

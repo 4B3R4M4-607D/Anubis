@@ -1,5 +1,27 @@
 # Development checkpoints
 
+## 2026-11-01 — bounded nested JSON probing and secret scrubbing
+
+Anubis now traverses explicit JSON request bodies to scalar leaves, including nested
+objects and arrays. Stable RFC 6901 pointers identify the fields; each body is capped
+at 16 leaves / 8 levels, with a coverage gap on truncation. Null and sensitive
+credential/token leaves are skipped. Numeric precision and sibling data are
+preserved when replacing one selected leaf. Values under sensitive keys join runtime
+scrubbing where safe, and generated JSON PoCs mask them structurally even when a
+token is too short for global replacement.
+
+Unit/engine tests cover object/array paths, `~`/`/` escaping, cap diagnostics,
+numeric precision, skipped sensitive fields, and reflection leads. A regression
+confirmed the secret sibling was present in a curl PoC before the fix and absent
+after it. No local app offers a safe nested-JSON positive/patched pair, so there is
+no app-level vulnerability claim for this extension.
+
+Validation: `make check` (vet + full race suite), `make build`, benchmark 67/67 and
+seven-app curriculum `20261101T213225-curriculum` (7/7 seeds, 688 requests, all
+partial). The VulnNodeApp LFI canary again matched after 4/12 tried candidates.
+No external target or OAST provider was contacted. Source and docs are not committed
+yet.
+
 ## 2026-11-01 — bounded source-map JavaScript analysis
 
 Semgrep now analyzes inline JavaScript from a source map only after map signature,

@@ -215,14 +215,20 @@ and credential/token forms are blocked. This is not general login bypass or CSRF
 verification. Request files can contain secrets: keep them private.
 
 For explicitly selected POST requests with `Content-Type: application/json`,
-Anubis tries each top-level scalar field independently and preserves sibling
-fields. Nested objects, arrays and null fields are skipped. JSON response bodies
-are parsed before a reflected value is recorded as a **potential** input signal;
-the engine also performs bounded single-quote/error and boolean-differential SQLi
-controls on these scalars. A repeated, controlled database-error signature may
-produce a verified error-based SQLi; boolean differentials remain potential.
-Neither path establishes browser execution or full injection impact. Generated
-curl evidence retains the JSON content type and body.
+Anubis walks nested objects and arrays to scalar leaves and probes each one
+independently using an RFC 6901 JSON Pointer. Sibling values and numeric precision
+are preserved. Work is capped at 16 scalar inputs and 8 pointer levels; sensitive
+fields and nulls are skipped, and hitting a cap creates a coverage issue. Values
+under credential/token-like fields are removed from generated curl evidence even
+when they are siblings to the input being tested. Short values are masked
+structurally so common one-character values are not globally replaced; longer
+values also join the runtime scrubber. JSON
+response bodies are parsed before a reflected value is recorded as a **potential**
+input signal; the engine also performs bounded single-quote/error and
+boolean-differential SQLi controls on these scalars. A repeated, controlled
+database-error signature may produce a verified error-based SQLi; boolean
+differentials remain potential. Neither path establishes browser execution or full
+injection impact. Generated curl evidence retains the JSON content type and body.
 
 An explicit request can ask for a path traversal canary comparison:
 

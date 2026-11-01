@@ -1,5 +1,21 @@
 # Lab coverage matrix (2026-11-01)
 
+## Bounded nested JSON engine fixture
+
+The engine now replaces scalar leaves by JSON Pointer inside explicitly supplied
+objects/arrays, preserves sibling numeric values, skips token-like fields, and emits
+a coverage issue above 16 leaves or 8 levels. Paired in-process tests produce nested
+JSON reflection candidates for ordinary values and no candidate for `csrfToken`.
+They also prove the token sibling is redacted from PoC output. None of the seven app
+labs currently provides a known safe nested-JSON vulnerable/patched endpoint, so
+this is not counted as app-level coverage.
+
+The post-change seven-app regression curriculum is
+`20261101T213225-curriculum`: all seven seeds reached in 688 requests; all scan
+statuses remain partial. Existing Juice Shop, DVWA, bWAPP and VulnNodeApp signals
+were retained; the VulnNodeApp LFI canary matched after four of twelve selected
+candidates.
+
 ## Read-only API route inventory
 
 Juice Shop `GET /api/Challenges` returned JSON 200 when scoped as the exact API

@@ -14,6 +14,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"anubis/internal/model"
@@ -22,47 +23,300 @@ import (
 	xhtml "golang.org/x/net/html"
 )
 
+const jsonProbeFieldLimit = 16
+const jsonProbeDepthLimit = 8
+
+func sensitiveJSONField(key, tokenName string) bool {
+	return sensitiveInput(key) || tokenName != "" && key == tokenName
+}
+
+// replaceJSONField treats key as an RFC 6901 JSON Pointer and replaces only a
+// scalar leaf. The caller builds pointers from the explicitly supplied body.
 func replaceJSONField(body, key, value string) (string, bool) {
-	var doc map[string]json.RawMessage
-	if json.Unmarshal([]byte(body), &doc) != nil || doc == nil {
+	segments, ok := parseJSONPointer(key)
+	if !ok || len(segments) == 0 {
 		return "", false
 	}
-	raw, ok := doc[key]
-	if !ok || len(raw) == 0 || raw[0] == '{' || raw[0] == '[' || string(raw) == "null" {
+	var doc any
+	decoder := json.NewDecoder(strings.NewReader(body))
+	decoder.UseNumber()
+	if decoder.Decode(&doc) != nil {
 		return "", false
 	}
-	b, err := json.Marshal(value)
-	if err != nil {
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
 		return "", false
 	}
-	doc[key] = b
-	out, err := json.Marshal(doc)
+	updated, ok := replaceJSONPointer(doc, segments, value)
+	if !ok {
+		return "", false
+	}
+	out, err := json.Marshal(updated)
 	return string(out), err == nil
 }
 
-func jsonScalarValues(body string) url.Values {
-	var object map[string]json.RawMessage
-	if json.Unmarshal([]byte(body), &object) != nil || object == nil {
-		return nil
+func parseJSONPointer(pointer string) ([]string, bool) {
+	if !strings.HasPrefix(pointer, "/") {
+		return nil, false
+	}
+	raw := strings.Split(pointer[1:], "/")
+	segments := make([]string, len(raw))
+	for i, segment := range raw {
+		var decoded strings.Builder
+		for j := 0; j < len(segment); j++ {
+			if segment[j] != '~' {
+				decoded.WriteByte(segment[j])
+				continue
+			}
+			if j+1 >= len(segment) {
+				return nil, false
+			}
+			j++
+			switch segment[j] {
+			case '0':
+				decoded.WriteByte('~')
+			case '1':
+				decoded.WriteByte('/')
+			default:
+				return nil, false
+			}
+		}
+		segments[i] = decoded.String()
+	}
+	return segments, true
+}
+
+func replaceJSONPointer(current any, segments []string, value string) (any, bool) {
+	if len(segments) == 0 {
+		return nil, false
+	}
+	segment := segments[0]
+	if len(segments) == 1 {
+		switch node := current.(type) {
+		case map[string]any:
+			old, ok := node[segment]
+			if !ok || !jsonScalar(old) {
+				return nil, false
+			}
+			node[segment] = value
+			return node, true
+		case []any:
+			index, err := strconv.Atoi(segment)
+			if err != nil || index < 0 || index >= len(node) || strconv.Itoa(index) != segment || !jsonScalar(node[index]) {
+				return nil, false
+			}
+			node[index] = value
+			return node, true
+		default:
+			return nil, false
+		}
+	}
+	switch node := current.(type) {
+	case map[string]any:
+		child, ok := node[segment]
+		if !ok {
+			return nil, false
+		}
+		updated, ok := replaceJSONPointer(child, segments[1:], value)
+		if !ok {
+			return nil, false
+		}
+		node[segment] = updated
+		return node, true
+	case []any:
+		index, err := strconv.Atoi(segment)
+		if err != nil || index < 0 || index >= len(node) || strconv.Itoa(index) != segment {
+			return nil, false
+		}
+		updated, ok := replaceJSONPointer(node[index], segments[1:], value)
+		if !ok {
+			return nil, false
+		}
+		node[index] = updated
+		return node, true
+	default:
+		return nil, false
+	}
+}
+
+func jsonScalar(value any) bool {
+	switch value.(type) {
+	case string, json.Number, bool:
+		return true
+	default:
+		return false
+	}
+}
+
+// jsonScalarValues enumerates scalar leaves in stable JSON Pointer order. It
+// reports valid=false for malformed JSON and limited=true when more leaves or
+// nesting exist than this explicit-request probe supports.
+func jsonScalarValues(body string) (url.Values, bool, bool) {
+	var root any
+	decoder := json.NewDecoder(strings.NewReader(body))
+	decoder.UseNumber()
+	if decoder.Decode(&root) != nil {
+		return nil, false, false
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return nil, false, false
 	}
 	values := url.Values{}
-	for key, raw := range object {
-		var value any
-		decoder := json.NewDecoder(strings.NewReader(string(raw)))
-		decoder.UseNumber()
-		if decoder.Decode(&value) != nil {
-			continue
+	limited := false
+	var walk func(any, string, int)
+	walk = func(value any, pointer string, depth int) {
+		if depth > jsonProbeDepthLimit {
+			limited = true
+			return
 		}
-		switch v := value.(type) {
-		case string:
-			values[key] = []string{v}
-		case json.Number:
-			values[key] = []string{v.String()}
-		case bool:
-			values[key] = []string{fmt.Sprint(v)}
+		add := func(segment string, child any) {
+			if len(values) >= jsonProbeFieldLimit {
+				limited = true
+				return
+			}
+			childPointer := pointer + "/" + strings.ReplaceAll(strings.ReplaceAll(segment, "~", "~0"), "/", "~1")
+			if strings.Count(childPointer, "/") > jsonProbeDepthLimit {
+				limited = true
+				return
+			}
+			if jsonScalar(child) {
+				var text string
+				switch v := child.(type) {
+				case string:
+					text = v
+				case json.Number:
+					text = v.String()
+				case bool:
+					text = fmt.Sprint(v)
+				}
+				values[childPointer] = []string{text}
+				return
+			}
+			if child != nil {
+				walk(child, childPointer, depth+1)
+			}
+		}
+		switch node := value.(type) {
+		case map[string]any:
+			keys := make([]string, 0, len(node))
+			for key := range node {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				add(key, node[key])
+			}
+		case []any:
+			for i, child := range node {
+				add(strconv.Itoa(i), child)
+			}
 		}
 	}
-	return values
+	walk(root, "", 0)
+	return values, true, limited
+}
+
+// jsonRequestSecrets collects values from semantically sensitive JSON fields
+// independently of the smaller probe cap. Explicit request bodies may contain
+// credentials or CSRF tokens that must be scrubbed from generated evidence.
+func jsonRequestSecrets(body, tokenField string) []string {
+	var root any
+	decoder := json.NewDecoder(strings.NewReader(body))
+	decoder.UseNumber()
+	if decoder.Decode(&root) != nil {
+		return nil
+	}
+	tokenName := tokenField
+	if segments, ok := parseJSONPointer(tokenField); ok && len(segments) > 0 {
+		tokenName = segments[len(segments)-1]
+	}
+	header := make(http.Header)
+	stack := []any{root}
+	for len(stack) > 0 {
+		value := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		switch node := value.(type) {
+		case map[string]any:
+			for key, child := range node {
+				if sensitiveJSONField(key, tokenName) {
+					var secret string
+					switch v := child.(type) {
+					case string:
+						secret = v
+					case json.Number:
+						secret = v.String()
+					}
+					if secret != "" {
+						header.Add("X-Body", secret)
+					}
+				}
+				switch child.(type) {
+				case map[string]any, []any:
+					stack = append(stack, child)
+				}
+			}
+		case []any:
+			for _, child := range node {
+				switch child.(type) {
+				case map[string]any, []any:
+					stack = append(stack, child)
+				}
+			}
+		}
+	}
+	return headerSecrets(header)
+}
+
+// scrubRequestBody redacts sensitive JSON fields structurally so even short
+// tokens are hidden without globally replacing common one-character values.
+func (e *Engine) scrubRequestBody(body, contentType, tokenField string) string {
+	if !strings.HasPrefix(strings.ToLower(contentType), "application/json") {
+		return e.Scrub(body)
+	}
+	var root any
+	decoder := json.NewDecoder(strings.NewReader(body))
+	decoder.UseNumber()
+	if decoder.Decode(&root) != nil {
+		return e.Scrub(body)
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return e.Scrub(body)
+	}
+	tokenName := tokenField
+	if segments, ok := parseJSONPointer(tokenField); ok && len(segments) > 0 {
+		tokenName = segments[len(segments)-1]
+	}
+	root = redactJSONSecrets(root, tokenName)
+	encoded, err := json.Marshal(root)
+	if err != nil {
+		return e.Scrub(body)
+	}
+	return e.Scrub(string(encoded))
+}
+
+func redactJSONSecrets(value any, tokenName string) any {
+	switch node := value.(type) {
+	case map[string]any:
+		redacted := make(map[string]any, len(node))
+		for key, child := range node {
+			if sensitiveJSONField(key, tokenName) {
+				redacted[key] = "[REDACTED]"
+			} else {
+				redacted[key] = redactJSONSecrets(child, tokenName)
+			}
+		}
+		return redacted
+	case []any:
+		redacted := make([]any, len(node))
+		for i, child := range node {
+			redacted[i] = redactJSONSecrets(child, tokenName)
+		}
+		return redacted
+	default:
+		return value
+	}
 }
 
 func jsonContainsString(body []byte, want string) bool {
@@ -1130,7 +1384,7 @@ func (e *Engine) verifyPathTraversalCandidate(ctx context.Context, contextID str
 			f.Method = probe.Method
 			f.PoC = "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(probe.URL))
 			if probe.Method == "POST" {
-				f.PoC = "curl --globoff --max-time 20 -i -X POST -H " + redact.Shell("Content-Type: "+probe.Headers.Get("Content-Type")) + " --data-raw " + redact.Shell(e.Scrub(probe.Body)) + " -- " + redact.Shell(redact.URL(probe.URL))
+				f.PoC = "curl --globoff --max-time 20 -i -X POST -H " + redact.Shell("Content-Type: "+probe.Headers.Get("Content-Type")) + " --data-raw " + redact.Shell(e.scrubRequestBody(probe.Body, probe.Headers.Get("Content-Type"), probe.TokenField)) + " -- " + redact.Shell(redact.URL(probe.URL))
 			}
 		}
 	}
@@ -1187,10 +1441,14 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 		}
 		values, err := url.ParseQuery(spec.Body)
 		if jsonBody {
-			values = jsonScalarValues(spec.Body)
-			if values == nil {
-				e.issue("request", spec.URL, "invalid JSON object body")
+			var validJSON, limited bool
+			values, validJSON, limited = jsonScalarValues(spec.Body)
+			if !validJSON {
+				e.issue("request", spec.URL, "invalid JSON body")
 				continue
+			}
+			if limited {
+				e.issue("coverage", spec.URL, fmt.Sprintf("JSON scalar input limit reached (%d fields, depth %d); remaining request-body fields were not probed", jsonProbeFieldLimit, jsonProbeDepthLimit))
 			}
 		}
 		if spec.Method == "GET" {
@@ -1292,7 +1550,7 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			if contentType == "" {
 				contentType = "application/x-www-form-urlencoded"
 			}
-			f.PoC = base + " --request POST -H " + redact.Shell("Content-Type: "+contentType) + " --data-raw " + redact.Shell(e.Scrub(test.Body)) + " -- " + redact.Shell(e.Scrub(redact.URL(spec.URL)))
+			f.PoC = base + " --request POST -H " + redact.Shell("Content-Type: "+contentType) + " --data-raw " + redact.Shell(e.scrubRequestBody(test.Body, contentType, spec.TokenField)) + " -- " + redact.Shell(e.Scrub(redact.URL(spec.URL)))
 		}
 	}
 	e.runPendingWordlists(ctx)

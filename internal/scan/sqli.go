@@ -330,7 +330,7 @@ func (e *Engine) addSQLFinding(t sqlTarget, status, severity, title, target, pay
 		if !ok {
 			return
 		}
-		f.PoC = base + " --request POST -H 'Content-Type: application/json' --data-raw " + redactShell(e.Scrub(body)) + " -- " + redactShell(e.Scrub(redact.URL(t.URL)))
+		f.PoC = base + " --request POST -H 'Content-Type: application/json' --data-raw " + redactShell(e.scrubRequestBody(body, "application/json", t.TokenField)) + " -- " + redactShell(e.Scrub(redact.URL(t.URL)))
 		return
 	}
 	f.PoC = base + " --request POST -H 'Content-Type: application/x-www-form-urlencoded' --data-raw " + redactShell(e.Scrub(values.Encode())) + " -- " + redactShell(e.Scrub(redact.URL(t.URL)))

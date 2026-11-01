@@ -1,5 +1,16 @@
 # Developer handoff
 
+Latest working scanner change extends explicitly supplied JSON POST analysis to
+nested object/array scalar leaves (RFC 6901), capped at 16 leaves and 8 levels. It
+also fixes a reproduced leak of a sensitive JSON sibling into the generated curl
+PoC by registering token/credential-like field values with runtime redaction. Full
+race/check, build, 67-case benchmark and seven-app curriculum passed; summary
+`20261101T213225-curriculum` reached all seeds in 688 requests, all partial. There
+is no current lab with a safe nested-JSON positive/patched pair, so treat the new
+behavior as engine-fixture coverage only. These changes are not committed yet. See
+[progress](progress.md), [checkpoints](checkpoints.md), and
+[developer TODO](developer-todo.md).
+
 Latest code checkpoint `d1ba21a` adds bounded Semgrep analysis of inline JavaScript
 from verified source maps. VulnNodeApp vendor-map negative and a vulnerable/patched
 loopback XSS source-map pair passed; the fixture produced one `potential` and no

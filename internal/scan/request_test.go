@@ -9,6 +9,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -279,16 +282,104 @@ func TestSourceMapSemgrepInputsRequireVerifiedMapAndNeverFetchMapPaths(t *testin
 }
 
 func TestJSONScalarProbeAndResponseReflection(t *testing.T) {
-	body, ok := replaceJSONField(`{"query":"safe","limit":10,"nested":{"x":1},"items":[1]}`, "query", `anubis<b>probe</b>`)
+	body, ok := replaceJSONField(`{"query":"safe","limit":10,"nested":{"x":1},"items":[1]}`, "/query", `anubis<b>probe</b>`)
 	if !ok || !jsonContainsString([]byte(`{"data":{"echo":"anubis<b>probe</b>"}}`), `anubis<b>probe</b>`) {
 		t.Fatal("JSON scalar probing/reflection failed", body)
 	}
-	if _, ok := replaceJSONField(`{"nested":{"x":1}}`, "nested", "probe"); ok {
-		t.Fatal("object field should not be flattened into scalar probe")
+	if _, ok := replaceJSONField(`{"nested":{"x":1}}`, "/nested", "probe"); ok {
+		t.Fatal("object field must not be replaced as a scalar")
 	}
 	if jsonContainsString([]byte(`{"echo":"different"}`), "probe") {
 		t.Fatal("JSON non-match was reported as reflection")
 	}
+}
+
+func TestJSONPointerNestedScalarsAndBounds(t *testing.T) {
+	const body = `{"profile":{"name":"alice","csrf":"secret"},"items":[{"quantity":2},true,null],"a/b":{"~key":false},"large":9007199254740993123}`
+	values, valid, limited := jsonScalarValues(body)
+	if !valid || limited {
+		t.Fatalf("unexpected JSON parse/limit: valid=%v limited=%v", valid, limited)
+	}
+	want := []string{"/a~1b/~0key", "/items/0/quantity", "/items/1", "/large", "/profile/csrf", "/profile/name"}
+	got := make([]string, 0, len(values))
+	for key := range values {
+		got = append(got, key)
+	}
+	sort.Strings(got)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("JSON scalar paths = %v, want %v", got, want)
+	}
+	updated, ok := replaceJSONField(body, "/items/0/quantity", "anubis")
+	if !ok || !strings.Contains(updated, `"quantity":"anubis"`) || !strings.Contains(updated, `"large":9007199254740993123`) {
+		t.Fatalf("nested replacement changed shape or sibling numeric precision: %s", updated)
+	}
+	updated, ok = replaceJSONField(body, "/a~1b/~0key", "marker")
+	if !ok || !strings.Contains(updated, `"~key":"marker"`) {
+		t.Fatalf("RFC 6901 escape replacement failed: %s", updated)
+	}
+	if _, ok = replaceJSONField(body, "/items/01/quantity", "marker"); ok {
+		t.Fatal("non-canonical array index accepted")
+	}
+	if _, ok = replaceJSONField(body, "/profile/name~2", "marker"); ok {
+		t.Fatal("invalid JSON Pointer escape accepted")
+	}
+
+	fields := make([]string, jsonProbeFieldLimit+1)
+	for i := range fields {
+		fields[i] = `"f` + strconv.Itoa(i) + `":` + strconv.Itoa(i)
+	}
+	bounded, valid, limited := jsonScalarValues("{" + strings.Join(fields, ",") + "}")
+	if !valid || !limited || len(bounded) != jsonProbeFieldLimit {
+		t.Fatalf("field cap not enforced: count=%d valid=%v limited=%v", len(bounded), valid, limited)
+	}
+	deep := `{"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"i":1}}}}}}}}}`
+	_, valid, limited = jsonScalarValues(deep)
+	if !valid || !limited {
+		t.Fatalf("depth cap not reported: valid=%v limited=%v", valid, limited)
+	}
+	deepSecretBody := strings.Repeat(`{"nested":`, 40) + `{"apiKey":"deep-secret-canary"}` + strings.Repeat("}", 40)
+	secrets := strings.Join(jsonRequestSecrets(deepSecretBody, ""), " ")
+	if !strings.Contains(secrets, "deep-secret-canary") {
+		t.Fatal("deep sensitive JSON value was not registered for redaction")
+	}
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1, MaxPages: 1, MaxRequests: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortTokenBody := e.scrubRequestBody(`{"meta":{"nonce":"x"},"query":"keep"}`, "application/json", "/meta/nonce")
+	if strings.Contains(shortTokenBody, `"nonce":"x"`) || !strings.Contains(shortTokenBody, `"nonce":"[REDACTED]"`) || !strings.Contains(shortTokenBody, `"query":"keep"`) {
+		t.Fatalf("short custom token was not structurally redacted: %s", shortTokenBody)
+	}
+}
+
+func TestJSONProbeLimitIsReportedAsCoverage(t *testing.T) {
+	fields := make([]string, jsonProbeFieldLimit+1)
+	for i := range fields {
+		fields[i] = `"field` + strconv.Itoa(i) + `":` + strconv.Itoa(i)
+	}
+	requests := 0
+	e, err := New(Options{
+		Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000,
+		MaxPages: 1, MaxRequests: 1,
+		Requests: []RequestSpec{{URL: "http://lab.example/api", Method: "POST", Headers: http.Header{"Content-Type": []string{"application/json"}}, Body: "{" + strings.Join(fields, ",") + "}"}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			requests++
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"ok":true}`))}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.runRequestSpecs(context.Background(), e.options.Requests)
+	if requests != 1 {
+		t.Fatalf("request budget not enforced: sent %d requests", requests)
+	}
+	for _, issue := range e.result.Issues {
+		if issue.Stage == "coverage" && strings.Contains(issue.Reason, "JSON scalar input limit reached") {
+			return
+		}
+	}
+	t.Fatalf("JSON probe cap was not reported: %+v", e.result.Issues)
 }
 
 func TestJSONRequestSpecReflectionKeepsJSONBody(t *testing.T) {
@@ -325,6 +416,53 @@ func TestJSONRequestSpecReflectionKeepsJSONBody(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("JSON reflection candidate/PoC missing: %+v", e.result.Findings)
+	}
+}
+
+func TestJSONRequestSpecProbesNestedScalarsButSkipsSensitiveLeaves(t *testing.T) {
+	const endpoint = "http://lab.example/api/search"
+	seenPointers := map[string]bool{}
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 40, Requests: []RequestSpec{{URL: endpoint, Method: "POST", Headers: http.Header{"Content-Type": []string{"application/json"}}, Body: `{"profile":{"name":"alice","csrfToken":"x"},"items":[{"quantity":2}]}`}}, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
+			t.Fatalf("JSON request method/content type changed: %s %q", r.Method, r.Header.Get("Content-Type"))
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		profile := body["profile"].(map[string]any)
+		items := body["items"].([]any)
+		quantity := items[0].(map[string]any)["quantity"]
+		if profile["csrfToken"] != "x" {
+			t.Fatalf("sensitive JSON sibling was changed: %+v", profile)
+		}
+		if profile["name"] != "alice" {
+			seenPointers["/profile/name"] = true
+		}
+		if quantity != float64(2) {
+			seenPointers["/items/0/quantity"] = true
+		}
+		response, _ := json.Marshal(map[string]any{"echo": []any{profile["name"], quantity}})
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(string(response)))}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.runRequestSpecs(context.Background(), e.options.Requests)
+	if !seenPointers["/profile/name"] || !seenPointers["/items/0/quantity"] {
+		t.Fatalf("nested JSON scalar paths were not independently probed: %v", seenPointers)
+	}
+	found := map[string]bool{}
+	for _, finding := range e.result.Findings {
+		if finding.Title == "JSON request input reflection" && finding.Status == "potential" {
+			if strings.Contains(finding.PoC, `"csrfToken":"x"`) || !strings.Contains(finding.PoC, `"csrfToken":"[REDACTED]"`) {
+				t.Fatalf("sensitive JSON sibling not structurally redacted in PoC: %s", finding.PoC)
+			}
+			found[finding.Parameter] = true
+		}
+	}
+	if !found["/profile/name"] || !found["/items/0/quantity"] || found["/profile/csrfToken"] {
+		t.Fatalf("unexpected nested JSON reflection candidates: %+v", e.result.Findings)
 	}
 }
 

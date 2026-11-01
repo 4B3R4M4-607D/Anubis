@@ -387,11 +387,17 @@ H2 error matching is limited to `org.h2.jdbc.JdbcSQLSyntaxErrorException`; other
 driver errors such as the baseline's `JdbcSQLDataException` are not treated as SQLi.
 The H2 signature is covered by a concrete unit fixture and the local
 VulnerableApp vulnerable/prepared-query pair.
-For an explicitly supplied JSON POST request, each top-level scalar is replayed
-as JSON while preserving sibling values and content type; nested objects/arrays,
-multipart and automatic JSON API discovery are not covered. JSON error-based curl
-PoCs preserve the request body. Blind SQLi that creates no stable response oracle
-remains unassessed; no timing-based probes are run.
+For an explicitly supplied JSON POST request, scalar leaves in nested objects and
+arrays are enumerated in stable RFC 6901 JSON Pointer order and replayed individually
+while preserving sibling values, numeric precision and content type. Sensitive
+fields and nulls are skipped; probing is capped at 16 leaves and 8 pointer levels,
+with a coverage issue when a cap is reached. Multipart and automatic JSON API input
+discovery are not covered. Values under credential/token-like JSON keys join the
+runtime scrubber where safe; generated PoCs also mask those fields structurally,
+including short tokens. JSON error-based curl PoCs preserve the request body with
+those values redacted.
+Blind SQLi that creates no stable response oracle remains unassessed; no timing-based
+probes are run.
 
 HTTP 200 is not evidence of assessment: pages containing a login form record an
 `access` gap, bodies reporting a database failure record an `availability` gap,

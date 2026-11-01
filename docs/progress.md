@@ -1,5 +1,25 @@
 # Current progress
 
+## 2026-11-01 — bounded nested JSON request probing and redaction
+
+Explicit JSON POST bodies now enumerate scalar leaves through nested objects and
+arrays using stable RFC 6901 pointers. Each request is limited to 16 leaves and 8
+pointer levels; nulls and credential/token-like fields are not probed, and reaching
+a cap records a coverage issue. Sibling values and large integer precision remain
+intact. Values from sensitive JSON keys join the runtime scrubber where safe, and
+generated JSON PoCs mask these fields structurally, including short values.
+
+Focused engine tests cover nested objects/arrays, escaped pointer segments, stable
+paths, depth/field limits, numeric precision, sensitive-field exclusion, and
+coverage reporting. A regression first reproduced `fixture-token` leaking into a
+PoC, then passed after adding JSON sensitive-field registration and structural
+masking (including short tokens). No app among the
+seven current labs provides a safe nested-JSON positive/patched pair, so this is
+engine-fixture evidence only. Final seven-app curriculum
+`20261101T213225-curriculum`: 7/7 seeds, 688 requests, all partial; the pinned LFI
+canary still reproduced on VulnNodeApp (4/12 tried). `make check` (vet + race),
+build and benchmark 67/67 passed. No external target or OAST provider was contacted.
+
 ## 2026-11-01 — bounded source-map JavaScript analysis
 
 Verified source maps that contain inline `sourcesContent` now feed bounded JS
