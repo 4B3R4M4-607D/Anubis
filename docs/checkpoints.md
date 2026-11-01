@@ -1,5 +1,23 @@
 # Development checkpoints
 
+## 2026-11-01 — integrated external-tool training across seven loopback labs
+
+Added `scripts/train-tools-seven.py` using the ordinary scan plan without tool or
+template updates. It runs one thread, 1 rps, 90-request cap, 8 pages/depth 2 against
+ports 38101–38107; auth fixtures are session-local. Cookie leak checks passed for CLI
+and result/report artifacts. The full replay reached all seven labs: all stayed
+under cap and partial; VulnNodeApp repeated the known verified `id` SQLi. Katana,
+Nuclei, Semgrep and DOM SAST produced per-run provenance; Dalfox was selected only
+for query-bearing inputs and cancelled on its shared sub-budget for DVWA/bWAPP.
+Nuclei uses `-ni`. Summary:
+`anubis-data/training/20261101T231854-tools-seven/summary.json`; see the matrix for
+each scan/tool hash and request count. Initially, fallback-mode `tool_runs` omitted
+Nuclei template provenance. Added a helper for the bundled Git HEAD template SHA
+and made the harness reject missing template hashes; all seven replayed Nuclei runs
+now record `a3cee04d134196542055f85264e3568ac80f2e79ff31996453402c8a2e9f6ca7`.
+`make check`, build, benchmark 67/67 and `python3 -m py_compile` passed. No
+non-loopback target/provider was contacted.
+
 ## 2026-11-01 — keep Dalfox compatibility probes offline
 
 Inspection found that the `version` argument is unsafe on legacy Dalfox: it is

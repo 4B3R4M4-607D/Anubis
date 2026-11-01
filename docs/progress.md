@@ -1,5 +1,24 @@
 # Current progress
 
+## 2026-11-01 — integrated Katana/Nuclei/Dalfox/SAST replay on seven labs
+
+Added `scripts/train-tools-seven.py` to exercise the regular external-tool scan plan
+against the seven existing loopback Docker labs. It uses a single thread, 1 rps,
+max 90 requests/app, max 8 pages/depth 2, and `--no-update`; Nuclei is already
+configured with `-ni` and excludes aggressive tags. Cookie values were checked
+against CLI output and result/report artifacts. All seven scans stayed below the cap
+and remained `partial`. Katana and Nuclei stages executed across the curriculum;
+Dalfox ran only for query-bearing candidates and hit its allocated budget on DVWA
+and bWAPP. The known VulnNodeApp `id` SQLi positive repeated as `verified`; no
+Dalfox lead was emitted. Juice Shop Semgrep and DVWA DOM SAST parser gaps remain.
+The replay found a provenance gap when Nuclei used the bundled `git-head` fallback:
+its template hash was missing from `tool_runs`. Added a SHA-256 helper and CLI
+recording path, and made the harness require a 64-hex template hash on every Nuclei
+run. Replayed all seven apps; behavior/request counts remained consistent and all
+Nuclei runs now record fallback hash `a3cee04d134196542055f85264e3568ac80f2e79ff31996453402c8a2e9f6ca7`.
+Updated summary `20261101T231854-tools-seven`; per-app tool hashes/requests/statuses
+are in the lab matrix. No non-loopback target or callback provider was contacted.
+
 ## 2026-11-01 — make Dalfox doctor/install probe safe across CLI generations
 
 The old `dalfox version` probe was not safe across versions: the local v2 CLI treats

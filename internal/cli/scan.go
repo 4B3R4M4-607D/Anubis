@@ -491,6 +491,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				templateHash := ""
 				if tool == "nuclei" {
 					templateHash = templateLock.SHA256
+					if templateDir == "" || templateHash == "" {
+						templateHash = adapters.NucleiFallbackTemplateSHA256()
+					}
 				}
 				toolRuns = append(toolRuns, makeToolRun(tool, runStatus(runErr, ctx, gateway.Issues()...), versions, templateHash, e.ToolStats()[tool]-before, e.ToolRequestLimits()[tool], len(findings), time.Since(started)))
 				result.Findings = append(result.Findings, findings...)

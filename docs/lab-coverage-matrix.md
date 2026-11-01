@@ -1,5 +1,42 @@
 # Lab coverage matrix (2026-11-01)
 
+## Integrated managed-tool sweep (2026-11-01)
+
+Harness `python3 scripts/train-tools-seven.py`, private summary
+`anubis-data/training/20261101T231854-tools-seven/summary.json`. It used the normal
+tool plan with updates disabled: one thread, 1 rps, 90 requests/app, 8 pages, depth
+2. All target URLs were loopback ports 38101–38107; Nuclei's adapter uses `-ni` and
+excludes `dos,fuzz,bruteforce,intrusive`. Tool requests pass through the Anubis
+gateway. Authenticated apps used temporary fixture cookie jars; the harness checked
+CLI output and result/report artifacts for cookie values (frozen executable snapshots
+were excluded from byte-substring leak checks). Every app stayed within 90 requests;
+no scan was clean. Tool and stage counts below are actual run records, not coverage
+claims. This managed-lab home did not have an imported Nuclei template snapshot, so
+Nuclei used Anubis's bundled Git HEAD fallback template; this sweep does not measure
+broad Nuclei template coverage. Subfinder and sqlmap were not selected by these
+single-origin scans; Dalfox ran only on query-bearing candidates.
+The bundled fallback template SHA-256 `a3cee04d134196542055f85264e3568ac80f2e79ff31996453402c8a2e9f6ca7`
+is recorded on every Nuclei `tool_runs` entry, including apps where the executed
+template made zero requests. This supports reproducing which template bytes Anubis
+offered; it does not expand template coverage.
+
+| App | Scan | Requests: crawl/tool/verify | Tool runs (requests/status) | Static stages | Findings: verified/potential/observation | Status/gap |
+| --- | --- | --- | --- | --- | --- | --- |
+| Juice Shop | `582c5fec089e85f09c426c9d` | 10/18/23 | Katana 10 completed; Nuclei 8 completed | Semgrep partial (5 inputs), DOM SAST completed (5) | 0/11/8 | partial; Semgrep parser/coverage gap |
+| DVWA | `8a7027aa33e021f66263f9a8` | 10/30/16 | Katana 10 cancelled; Nuclei 8 completed; Dalfox 12 cancelled | Semgrep completed (1), DOM SAST partial (1) | 0/1/15 | partial; shared tool budget, DOM parser gap |
+| VulnerableApp | `1f0ce5de87db732761c25d36` | 8/6/10 | Katana 6 completed; Nuclei 0 completed | Semgrep and DOM SAST completed (1 each) | 0/6/5 | partial; bounded discovery/gateway coverage |
+| WebGoat | `fdd74347aed4dadf646136b1` | 8/1/17 | Katana 1 completed; Nuclei 0 completed | Semgrep and DOM SAST completed (1 each) | 0/0/5 | partial; policy/scope/discovery limits |
+| WebWolf | `0d9125bb3cbc765ba449ab1c` | 8/10/13 | Katana 10 cancelled; Nuclei 0 completed | Semgrep and DOM SAST completed (29 each) | 0/6/8 | partial; Katana allowance and policy limits |
+| bWAPP | `3c96234b91b3293173a787b7` | 10/21/37 | Katana 1 completed; Nuclei 8 completed; Dalfox 12 cancelled | Semgrep and DOM SAST completed (1 each) | 0/3/13 | partial; bounded Dalfox/gateway/scope |
+| VulnNodeApp | `88417486dd45e0659d5a4c18` | 10/13/45 | Katana 10 cancelled; Nuclei 3 cancelled | Semgrep and DOM SAST completed (1 each) | 1/3/22 | partial; verified SQLi on the known `id` fixture; tool budget/policy gaps |
+
+Dalfox ran only where query-bearing candidates existed; cancelled stages stopped at
+their allocated budget. The VulnNodeApp verified `id` SQLi repeats an established
+local positive, not a newly discovered real-target result. No Dalfox finding was
+emitted in this bounded replay. Results are partial and require operator review;
+these counts are not accuracy metrics. The harness can restrict a rerun to one app
+with `ANUBIS_TRAIN_ONLY=<app>`.
+
 ## Managed DOM sink SAST (ESLint + Mozilla no-unsanitized)
 
 `python3 scripts/train-dom-sast.py` exercises a local vulnerable/patched pair.

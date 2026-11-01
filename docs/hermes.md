@@ -1,5 +1,26 @@
 # Hermes development log
 
+## Follow-up — integrated toolchain sweep over the seven lab apps (2026-11-01)
+
+Added `scripts/train-tools-seven.py`, which runs the normal tool plan on all seven
+loopback Docker apps with one thread, 1 rps, max 90 requests/app, 8 pages/depth 2,
+and tool/template updates disabled. Katana, Nuclei, Dalfox, Semgrep and DOM SAST use
+the managed-lab data home; Nuclei receives `-ni` and Anubis excludes `dos,fuzz,
+bruteforce,intrusive` tags. Authenticated apps use short-lived mode-0600 fixture
+cookies. CLI and non-toolchain artifact leak checks passed. The sweep reached all
+apps; all scans stayed below cap and were partial. VulnNodeApp reproduced the known
+verified `id` SQLi; bounded Dalfox runs on DVWA/bWAPP were cancelled at their
+allocated request budget with no Dalfox finding. First review found fallback-mode
+Nuclei executions had no template hash. Added `NucleiFallbackTemplateSHA256()` and
+propagated it to tool runs whenever the managed template snapshot is absent. The
+harness now checks every Nuclei execution has a 64-hex template hash. Full replay:
+`anubis-data/training/20261101T231854-tools-seven/summary.json`; all seven Nuclei
+runs record `a3cee04d134196542055f85264e3568ac80f2e79ff31996453402c8a2e9f6ca7`.
+Matrix lists updated scan IDs, tool hashes, requests and gaps. Juice Shop Semgrep
+and DVWA DOM parser gaps remain. No non-loopback target/provider was contacted.
+`make check`, build, benchmark 67/67 and Python compilation passed; checkpoint is
+pending commit.
+
 ## Follow-up — offline Dalfox compatibility probe (2026-11-01)
 
 Current tool status revealed default Anubis data home uses Dalfox v3.2.4, while the

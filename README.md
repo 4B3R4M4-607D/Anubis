@@ -105,6 +105,15 @@ Resource sampling uses Linux procfs and measures the Anubis process, not lab
 containers or whole-host usage. Current baseline details are in
 [docs/lab-coverage-matrix.md](docs/lab-coverage-matrix.md).
 
+The integrated managed-tool replay is `python3 scripts/train-tools-seven.py`. It
+uses the loopback Docker apps only, one thread, 1 request/second and a 90-request
+cap per app, with tool/template updates disabled. Katana, Nuclei, Dalfox, Semgrep,
+and DOM SAST run through the normal scan plan; the summary records their actual
+stage/tool runs and cookie-redaction checks. In the managed-lab home Nuclei used
+Anubis's bundled Git HEAD fallback template; this replay does not represent broad
+Nuclei-template coverage. It may take several minutes, and partial
+results are expected under these bounds. See the latest run in the lab matrix.
+
 Curated SecLists wordlists are installed only when explicitly requested. LFI canary,
 content-path, parameter-name, and XSS candidate checks require explicit request-file
 entries; they do not run automatically during a normal crawl:

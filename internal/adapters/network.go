@@ -168,6 +168,13 @@ type DalfoxTarget struct {
 	Parameters []string
 }
 
+// NucleiFallbackTemplateSHA256 returns the digest for the bundled single-template
+// fallback used when the managed template snapshot is unavailable.
+func NucleiFallbackTemplateSHA256() string {
+	digest := sha256.Sum256([]byte(gitHeadTemplate))
+	return hex.EncodeToString(digest[:])
+}
+
 func (o NetworkOptions) Dalfox(ctx context.Context, targets []string) ([]model.Finding, error) {
 	selected := make([]DalfoxTarget, 0, len(targets))
 	for _, target := range targets {

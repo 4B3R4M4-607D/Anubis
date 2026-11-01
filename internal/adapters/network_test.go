@@ -1,11 +1,21 @@
 package adapters
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 
 	"anubis/internal/scope"
 )
+
+func TestNucleiFallbackTemplateDigest(t *testing.T) {
+	digest := sha256.Sum256([]byte(gitHeadTemplate))
+	want := hex.EncodeToString(digest[:])
+	if got := NucleiFallbackTemplateSHA256(); got != want || len(got) != 64 {
+		t.Fatalf("fallback template digest = %q, want SHA-256 %q", got, want)
+	}
+}
 
 func TestNucleiParseIsNotVerification(t *testing.T) {
 	p, _ := scope.New([]string{"https://lab.example"}, nil)

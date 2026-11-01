@@ -262,6 +262,14 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
 - [x] Curriculum dijalankan untuk tujuh aplikasi: Juice Shop, VulnerableApp, DVWA
   low/impossible, VulnNodeApp, bWAPP, WebGoat dan WebWolf. Seed WebGoat/WebWolf
   tercapai dengan fixture account; semua hasil dan coverage gap dicatat di matriks.
+- [x] Tambahkan dan jalankan integrated managed-tool replay tujuh lab dengan
+  Katana/Nuclei/Dalfox/Semgrep/DOM SAST, 1 thread, 1 rps, max 90 request/app, tanpa
+  update tool/template; cookie CLI/artifact leak checks lulus. Semua tujuh run berada
+  di bawah cap dan tetap `partial`. VulnNodeApp mengulang known verified SQLi `id`;
+  Dalfox hanya berjalan pada query targets dan terhenti sesuai sub-budget di DVWA/
+  bWAPP. Juice Shop Semgrep parser gap dan DVWA DOM parser gap tetap. Summary
+  `20261101T231854-tools-seven`, rincian di [matriks](lab-coverage-matrix.md).
+  Nuclei fallback template SHA-256 kini tercatat pada ketujuh tool-run.
 - [x] WebGoat SQL Injection lesson 2 `/WebGoat/SqlInjection/attack2`: fixture
   login lalu explicit POST read-only `SELECT` menguji differential truthy/falsy.
   Anubis mencatat satu potential Boolean SQLi pada lesson rentan serta 0 SQLi pada
