@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"anubis/internal/model"
 	"anubis/internal/redact"
@@ -77,7 +76,7 @@ func (o WPScanOptions) Run(ctx context.Context, target, apiToken string) ([]mode
 	if apiToken != "" {
 		env = append(env, "WPSCAN_API_TOKEN="+apiToken)
 	}
-	r, runErr := runner.Run(ctx, runner.Request{Binary: binary, Args: args, Dir: dir, Env: env, Timeout: 3 * time.Minute, OutputLimit: 8 << 20})
+	r, runErr := runner.Run(ctx, runner.Request{Binary: binary, Args: args, Dir: dir, Env: env, NoTimeout: true, OutputLimit: 8 << 20})
 	if auditErr := audit(o.Scratch, "wpscan", lock.Version, binary, args, r, o.Scrub); auditErr != nil {
 		return nil, lock.Version, 0, fmt.Errorf("cannot persist WPScan execution log: %w", auditErr)
 	}

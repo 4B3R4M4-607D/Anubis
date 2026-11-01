@@ -20,6 +20,7 @@ type Request struct {
 	Dir         string
 	Env         []string // Explicit additions to a minimal environment; do not pass credentials.
 	Timeout     time.Duration
+	NoTimeout   bool // Run until the parent context is cancelled or reaches its deadline.
 	OutputLimit int
 }
 
@@ -58,14 +59,17 @@ func Run(ctx context.Context, r Request) (Result, error) {
 		result.Category = "INVALID_ARGUMENT"
 		return result, fmt.Errorf("binary path must be absolute")
 	}
-	if r.Timeout <= 0 {
+	if r.Timeout <= 0 && !r.NoTimeout {
 		r.Timeout = 30 * time.Second
 	}
 	if r.OutputLimit <= 0 {
 		r.OutputLimit = 1024 * 1024
 	}
-	ctx, cancel := context.WithTimeout(ctx, r.Timeout)
-	defer cancel()
+	if !r.NoTimeout {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, r.Timeout)
+		defer cancel()
+	}
 	stdout, stderr := &buffer{limit: r.OutputLimit}, &buffer{limit: r.OutputLimit}
 	cmd := exec.CommandContext(ctx, r.Binary, r.Args...)
 	cmd.Dir = r.Dir

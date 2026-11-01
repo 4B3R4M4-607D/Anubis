@@ -13,7 +13,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"anubis/internal/model"
 	"anubis/internal/redact"
@@ -96,7 +95,7 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 	if e = os.WriteFile(rules, []byte(jsRules), 0600); e != nil {
 		return nil, e
 	}
-	r, e := runner.Run(ctx, runner.Request{Binary: binary, Args: semgrepArguments(rules, sourceDir), Dir: dir, Env: []string{"HOME=" + dir, "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0"}, Timeout: 3 * time.Minute, OutputLimit: 8 << 20})
+	r, e := runner.Run(ctx, runner.Request{Binary: binary, Args: semgrepArguments(rules, sourceDir), Dir: dir, Env: []string{"HOME=" + dir, "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0"}, NoTimeout: true, OutputLimit: 8 << 20})
 	auditResult := r
 	auditResult.Stdout = semgrepAuditSummary(r.Stdout)
 	if auditErr := audit(scratch, "semgrep", lock.Version, binary, []string{"scan", "--oss-only", "--config", "bundled-rules", "--json", "--metrics=off"}, auditResult, scrub...); auditErr != nil {

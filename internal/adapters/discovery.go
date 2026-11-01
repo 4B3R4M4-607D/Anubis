@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"anubis/internal/scope"
 )
 
 // Passive Subfinder queries providers, then locally filters every returned host.
@@ -16,8 +18,13 @@ func (o NetworkOptions) Subfinder(ctx context.Context, domain string) ([]string,
 	if r.Truncated {
 		return nil, fmt.Errorf("Subfinder output truncated")
 	}
+	return parseSubfinderOutput(r.Stdout, domain, o.Policy), nil
+}
+
+func parseSubfinderOutput(stdout, domain string, policy scope.Policy) []string {
 	urls := []string{}
-	for _, line := range strings.Split(r.Stdout, "\n") {
+	seen := map[string]bool{}
+	for _, line := range strings.Split(stdout, "\n") {
 		h := strings.TrimSpace(line)
 		if h == "" {
 			continue
@@ -27,13 +34,11 @@ func (o NetworkOptions) Subfinder(ctx context.Context, domain string) ([]string,
 		}
 		for _, scheme := range []string{"https://", "http://"} {
 			raw := scheme + h
-			if ok, _ := o.Policy.Allows(raw); ok {
+			if ok, _ := policy.Allows(raw); ok && !seen[raw] {
+				seen[raw] = true
 				urls = append(urls, raw)
 			}
 		}
-		if len(urls) >= 1000 {
-			return urls, fmt.Errorf("Subfinder discovery limit reached")
-		}
 	}
-	return urls, nil
+	return urls
 }

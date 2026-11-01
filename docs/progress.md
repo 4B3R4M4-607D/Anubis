@@ -25,6 +25,18 @@ Regression fixtures check unlimited traversal and explicit page/depth limits.
 Adapter tests cover Katana's unbounded default and explicit depth. Focused tests
 and `make verify` passed all readiness gates.
 
+## 2026-11-02 — remove hidden Subfinder result and tool-runtime caps
+
+Removed Subfinder's fixed 1,000 URL-seed cutoff (about 500 unique hosts because
+each host becomes HTTP and HTTPS); duplicate seeds are deduplicated. This was a
+discovery-output cap, not the HTTP `--max-requests` budget. Scan-time external
+tools and SAST subprocesses now run under the scan context without an independent
+three-minute timeout. `--rate` still controls pacing, including Subfinder's
+provider request rate. The runner's bounded stdout/stderr capture remains an
+explicit error if output exceeds its capacity. Regression tests cover >1,000
+Subfinder seeds and parent-context cancellation. Focused tests and `make verify`
+passed all readiness gates.
+
 ## 2026-11-02 — Nuclei broad selection and missing-snapshot fail-closed
 
 Confirmed Nuclei is **not** tech-filtered in Anubis. With no `--nuclei-template-id`,

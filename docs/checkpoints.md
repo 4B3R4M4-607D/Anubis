@@ -21,6 +21,16 @@ depth, follows the scan context for cancellation/deadline, and has no default
 30-second duration or 1,000-endpoint cutoff. `make verify` passed all readiness
 gates.
 
+## 2026-11-02 — Subfinder and tool runtime defaults
+
+Removed Subfinder's 1,000 URL-seed cap and added deduplication. The message was
+unrelated to `--max-requests`; it was generated after roughly 500 hosts were
+expanded into HTTP/HTTPS seeds. Scan-time tool and SAST subprocesses now follow the
+scan context without a hidden three-minute timeout. `--rate` remains a pace, not a
+request-count quota. Captured tool output still has a memory bound and fails
+explicitly if truncated. Focused adapter/runner tests and `make verify` passed all
+readiness gates.
+
 ## 2026-11-02 — Nuclei always broad by default, fail closed without templates
 
 Documented and tested the actual selection contract: absent explicit

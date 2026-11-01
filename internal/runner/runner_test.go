@@ -71,6 +71,18 @@ func TestTimeout(t *testing.T) {
 	}
 }
 
+func TestNoTimeoutFollowsParentContext(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	req := fixture("wait")
+	req.Timeout = 20 * time.Millisecond
+	req.NoTimeout = true
+	r, err := Run(ctx, req)
+	if err == nil || r.Category != "TIMEOUT" || r.Duration < 70*time.Millisecond {
+		t.Fatalf("NoTimeout did not follow only the parent context: result=%+v err=%v", r, err)
+	}
+}
+
 func TestCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

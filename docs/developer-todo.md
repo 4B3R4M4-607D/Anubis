@@ -10,6 +10,12 @@
 - [x] Print effective request, duration, page, and depth limits in the scan banner.
 - [x] Verify unlimited traversal and explicit page/depth limits; `make verify` passes.
 
+## Discovery and subprocess cap audit — 2026-11-02
+
+- [x] Remove Subfinder's arbitrary 1,000 URL-seed cutoff; deduplicate results.
+- [x] Make scan-time tool and SAST subprocess runtime follow scan context.
+- [x] Run focused tests and full `make verify`; all readiness gates passed.
+
 ## Request budget behavior — 2026-11-02
 
 - [x] Make request count unlimited by default.

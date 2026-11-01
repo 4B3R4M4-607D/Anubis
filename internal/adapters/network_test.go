@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -64,6 +65,22 @@ func TestKatanaUsesOperatorDepthAndNoImplicitDurationOrEndpointCap(t *testing.T)
 	args = katanaArguments("https://lab.example/", "http://127.0.0.1:1234", 4, 5, 7)
 	if !strings.Contains(strings.Join(args, " "), "-d 7") {
 		t.Fatalf("operator depth was not passed to Katana: %v", args)
+	}
+}
+
+func TestSubfinderParserDoesNotCapDiscoveredHosts(t *testing.T) {
+	policy, err := scope.New([]string{"*.example.com"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output strings.Builder
+	for i := 0; i < 501; i++ {
+		fmt.Fprintf(&output, "host-%d.example.com\n", i)
+	}
+	output.WriteString("host-0.example.com\n")
+	urls := parseSubfinderOutput(output.String(), "example.com", policy)
+	if len(urls) != 1002 {
+		t.Fatalf("discovered URL seeds = %d, want 1002 (501 unique hosts x 2 schemes)", len(urls))
 	}
 }
 

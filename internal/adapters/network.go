@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"anubis/internal/model"
 	"anubis/internal/redact"
@@ -57,7 +56,7 @@ func (o NetworkOptions) execute(ctx context.Context, name string, args []string)
 		}
 	}
 	env := []string{"HOME=" + dir, "XDG_CONFIG_HOME=" + filepath.Join(dir, "config"), "XDG_CACHE_HOME=" + filepath.Join(dir, "cache"), "XDG_DATA_HOME=" + filepath.Join(dir, "data"), "HTTP_PROXY=" + o.Proxy, "HTTPS_PROXY=" + o.Proxy, "http_proxy=" + o.Proxy, "https_proxy=" + o.Proxy, "NO_PROXY=", "SSL_CERT_FILE=" + o.CAFile, "REQUESTS_CA_BUNDLE=" + o.CAFile}
-	r, err := runner.Run(ctx, runner.Request{Binary: binary, Args: args, Dir: dir, Env: env, Timeout: 3 * time.Minute, OutputLimit: 8 << 20})
+	r, err := runner.Run(ctx, runner.Request{Binary: binary, Args: args, Dir: dir, Env: env, NoTimeout: true, OutputLimit: 8 << 20})
 	if auditErr := audit(o.Scratch, name, lock.Version, binary, args, r, o.Scrub); auditErr != nil {
 		return r, lock.Version, fmt.Errorf("cannot persist tool execution log: %w", auditErr)
 	}
