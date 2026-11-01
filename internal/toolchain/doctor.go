@@ -18,7 +18,7 @@ type Tool struct {
 var Registry = []Tool{
 	{"subfinder", []string{"-version"}}, {"dnsx", []string{"-version"}},
 	{"httpx", []string{"-version"}}, {"katana", []string{"-version"}},
-	{"nuclei", []string{"-version"}}, {"dalfox", []string{"--version"}},
+	{"nuclei", []string{"-version"}}, {"dalfox", []string{"version"}},
 	{"semgrep", []string{"--version"}},
 	{"sqlmap", []string{"--version"}}, {"interactsh-client", []string{"-version"}},
 }

@@ -1,10 +1,11 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Batas file Semgrep naik menjadi 4 MiB di bawah
-budget JS global 16 MiB; Juice Shop `main.js` kini mencapai parser tetapi masih
-parsial karena syntax error. Curriculum `20261101T214115` mencapai 7/7 seed;
+Terakhir diperbarui: 2026-11-01. Probe status Dalfox diperbaiki dan terdeteksi lagi;
+Semgrep 1.183.0 terkonfirmasi paling baru oleh `tools update`. Juice Shop `main.js`
+1,24 MB kini mencapai parser tetapi masih partial karena syntax error, bahkan dengan
+`--no-strict`/`--experimental`. Curriculum `20261101T214115` mencapai 7/7 seed;
 benchmark 67/67. Gap parser bundle Juice Shop dan OAST provider/korelasi tetap
-terbuka. Source checkpoint `4af1dd9`.
+terbuka. Source checkpoint terbaru `34e174c`; perubahan Dalfox menunggu checkpoint.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di

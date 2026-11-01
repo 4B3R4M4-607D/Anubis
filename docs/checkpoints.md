@@ -1,5 +1,13 @@
 # Development checkpoints
 
+## 2026-11-01 — correct Dalfox status probe
+
+Changed the Dalfox version probe from the unsupported `--version` flag to its
+`version` subcommand. A focused fake-binary test confirms only the supported
+subcommand is used. Rebuilt Anubis reports the installed Dalfox as detected instead
+of probe-failed; Semgrep remains detected at 1.183.0. `make check` (vet + race) and
+`make build` pass. No scanning or target traffic occurred for this change.
+
 ## 2026-11-01 — isolate Juice Shop bundle parse failure
 
 Managed Semgrep 1.183.0 was run directly on the local 1,242,633-byte Juice Shop

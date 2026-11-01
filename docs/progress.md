@@ -1,5 +1,15 @@
 # Current progress
 
+## 2026-11-01 — fix Dalfox tool-status version probe
+
+`tools status` used `dalfox --version`, but the managed Dalfox CLI exposes the
+`version` subcommand. It therefore marked a working tool `probe-failed` and retained
+the full usage text as its diagnostic. The registry now probes with `version`; a
+fake-binary regression accepts only that exact subcommand. After rebuilding, local
+`tools status` reports Dalfox detected and Semgrep 1.183.0 detected. Focused test,
+`make check` (vet + race) and `make build` passed. This changes detection only; no
+scan, tool update, or target request was performed in this step.
+
 ## 2026-11-01 — isolate Juice Shop Semgrep parser gap
 
 Replayed the 1,242,633-byte Juice Shop `main.js` directly through managed Semgrep

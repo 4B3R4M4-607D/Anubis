@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -29,4 +30,27 @@ func TestDoesNotTrustPathAndReportsBrokenProbe(t *testing.T) {
 			t.Fatal(s)
 		}
 	}
+}
+
+func TestDalfoxDoctorUsesVersionSubcommand(t *testing.T) {
+	dir := t.TempDir()
+	current := filepath.Join(dir, "dalfox", "current")
+	if err := os.MkdirAll(current, 0700); err != nil {
+		t.Fatal(err)
+	}
+	binary := filepath.Join(current, "dalfox")
+	script := "#!/bin/sh\nif [ \"$1\" = version ]; then echo 'Dalfox v3.5.2'; exit 0; fi\necho 'unknown flag' >&2; exit 1\n"
+	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range Inspect(context.Background(), dir) {
+		if status.Name != "dalfox" {
+			continue
+		}
+		if status.State != "detected" || !strings.Contains(status.VersionOutput, "Dalfox v3.5.2") {
+			t.Fatalf("Dalfox status = %#v", status)
+		}
+		return
+	}
+	t.Fatal("Dalfox is absent from the tool registry")
 }
