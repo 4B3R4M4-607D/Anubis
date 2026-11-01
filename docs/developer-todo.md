@@ -1,8 +1,8 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `2061e49` memperbaiki decoding
-error `PartialParsing` Semgrep agar kelas error, URL asset dan jumlah token yang
-dilewati terlihat. `make check`, build, benchmark 67/67, serta curriculum tujuh app `20261101T193134-curriculum`
+Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `9d47abd` menampilkan posisi
+line/column Semgrep untuk token yang dilewati pada `PartialParsing`. `make check`,
+build, benchmark 67/67, serta curriculum tujuh app `20261101T193134-curriculum`
 lulus; semua scan partial. Resource baseline terpisah:
 `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).

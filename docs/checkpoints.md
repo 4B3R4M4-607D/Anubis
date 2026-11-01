@@ -32,7 +32,7 @@ does not provide taint analysis and has not been added as a product dependency.
 Validation after the decoder fix: `make check` (vet + race suite), `make build`,
 and `git diff --check` passed. The seven-app curriculum remains the prior
 `20261101T193134-curriculum`; this error-decoding change does not alter requests.
-Source checkpoint: `2061e49` (local commit; not pushed).
+Source checkpoint: `9d47abd` (local commit; not pushed).
 
 ## 2026-11-01 — SecLists flow clarification and tool-stage resume design
 

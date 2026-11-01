@@ -10,7 +10,7 @@ passed; seven-app curriculum `20261101T193134-curriculum` reached all seeds (688
 requests, all partial). That curriculum is builtin-only and does not exercise
 Semgrep; the separate Juice Shop scan is the adapter integration evidence. Inspect
 the matching entry in the lab matrix and TODO before continuing.
-Latest source checkpoint `2061e49` (code); docs follow-up is pending commit.
+Latest code checkpoint: `9d47abd`.
 
 Earlier docs checkpoint `2295fd1` clarified the [SecLists architecture](architecture.md)
 and completed the design (not implementation) for external tool-stage recovery in
