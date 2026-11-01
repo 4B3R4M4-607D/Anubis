@@ -43,6 +43,27 @@ func TestSummarizeInteractshEventsBoundsFieldLengths(t *testing.T) {
 	}
 }
 
+func TestCorrelateInteractshEventsToGeneratedPayloadsExactly(t *testing.T) {
+	events := []InteractshEventSummary{
+		{Protocol: "dns", UniqueID: "one", FullID: "NONCE.OAST.TEST."},
+		{Protocol: "http", UniqueID: "two", FullID: "prefixnonce.oast.test"},
+		{Protocol: "dns", UniqueID: "three", FullID: "https://other.oast.test/callback"},
+	}
+	payloads := []byte("https://nonce.oast.test/path\nother.oast.test\nnonce.oast.test\n")
+	got, payloadCount, matched, limited := correlateInteractshPayloads(events, payloads)
+	if payloadCount != 3 || matched != 2 || limited {
+		t.Fatalf("unexpected payload correlation accounting: count=%d matched=%d limited=%v", payloadCount, matched, limited)
+	}
+	if got[0].PayloadIndex != 1 || got[1].PayloadIndex != 0 || got[2].PayloadIndex != 2 {
+		t.Fatalf("correlation did not require exact canonical host match: %+v", got)
+	}
+	longLine := bytes.Repeat([]byte{'x'}, 5000)
+	_, _, _, limited = correlateInteractshPayloads(nil, longLine)
+	if !limited {
+		t.Fatal("overlong payload line was not reported as limited")
+	}
+}
+
 func TestOASTListenWritesBoundedSanitizedSummary(t *testing.T) {
 	paths, err := config.Resolve(filepath.Join(t.TempDir(), "home"))
 	if err != nil {
@@ -62,7 +83,7 @@ while [ "$#" -gt 0 ]; do
     *) shift ;;
   esac
 done
-printf '%s\n' 'nonce.oast.test' > "$payload"
+printf '%s\n' 'nonce123.oast.test' > "$payload"
 printf '%s\n' '{"protocol":"dns","unique-id":"nonce123","full-id":"nonce123.oast.test","timestamp":"2026-11-01T10:00:00Z","raw-request":"SECRET-RAW"}' > "$output"
 `
 	if err = os.WriteFile(fake, []byte(script), 0700); err != nil {
@@ -94,18 +115,21 @@ printf '%s\n' '{"protocol":"dns","unique-id":"nonce123","full-id":"nonce123.oast
 	}
 	var summary struct {
 		Status             string                   `json:"status"`
+		SchemaVersion      int                      `json:"schema_version"`
 		Provider           string                   `json:"provider"`
 		Correlation        string                   `json:"correlation"`
 		Events             []InteractshEventSummary `json:"events"`
 		EventFileTruncated bool                     `json:"event_file_truncated"`
+		GeneratedPayloads  int                      `json:"generated_payload_count"`
+		MatchedEvents      int                      `json:"matched_payload_events"`
 	}
 	if err = json.Unmarshal(data, &summary); err != nil {
 		t.Fatal(err)
 	}
-	if summary.Status != "completed" || summary.Provider != "oast.test" || len(summary.Events) != 1 || summary.Events[0].UniqueID != "nonce123" || summary.EventFileTruncated {
+	if summary.Status != "completed" || summary.SchemaVersion != 2 || summary.Provider != "oast.test" || len(summary.Events) != 1 || summary.Events[0].UniqueID != "nonce123" || summary.Events[0].PayloadIndex != 1 || summary.GeneratedPayloads != 1 || summary.MatchedEvents != 1 || summary.EventFileTruncated {
 		t.Fatalf("unexpected summary: %+v", summary)
 	}
-	if !strings.Contains(summary.Correlation, "no scan/request correlation") || strings.Contains(string(data), "SECRET-RAW") {
+	if !strings.Contains(summary.Correlation, "exact event full-id match") || !strings.Contains(summary.Correlation, "no scan/request correlation") || strings.Contains(string(data), "SECRET-RAW") {
 		t.Fatalf("summary overstates correlation or retains raw data: %s", data)
 	}
 	if _, err = os.Stat(filepath.Join(filepath.Dir(summaryPath), ".events-private.jsonl")); !os.IsNotExist(err) {

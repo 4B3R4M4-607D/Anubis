@@ -111,6 +111,9 @@ explicit `--sqlmap-target` requests. Skipped tools are not installed, updated, o
 frozen. `--no-update` suppresses automatic installation/update and leaves missing
 tools visible as stage issues. `tools install all` remains an explicit operator
 choice; `oast listen` uses the separately managed Interactsh client.
+The listener records bounded event summaries and exact-matches event full IDs to
+the locally generated payload file. It does not correlate a payload to a scan or
+request, inject probes, or produce vulnerability findings.
 
 ## Discovery and verdicts
 

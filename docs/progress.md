@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-11-01 — correlate OAST events to generated payloads
+
+`oast listen` now reads the bounded local payload list and exact-matches each
+Interactsh event's `full-id` against it. The mode-0600 schema-v2 summary records
+the 1-based matched payload index, count generated/matched, payload-file size, and
+file/line truncation state. Matching is case-insensitive on a canonical hostname
+and performs no DNS/network lookup. A callback still has no scan/request context
+or vulnerability verdict; no payload is injected into a target.
+
+Tests cover exact matching, normalization, no substring matches, duplicate payloads,
+overlong lines, event summary permissions and raw-data removal. Fake Interactsh CLI
+integration passes; no provider or target was contacted. Remaining OAST gates are a
+user-selected provider's real callback, controlled target-originated event, and
+nonce-to-scan/request correlation.
+
 ## 2026-11-01 — bounded nested JSON request probing and redaction
 
 Explicit JSON POST bodies now enumerate scalar leaves through nested objects and

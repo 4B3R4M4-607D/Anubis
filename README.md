@@ -544,9 +544,12 @@ OAST collection is explicit and outbound-only:
 
 The collector prints a private payload-file path created after registration.
 Use its callback URL only in an authorized test. It polls the selected provider,
-keeps private session state, and writes protocol/ID/timestamp summaries. It does
-not automatically inject SSRF/blind-XSS probes or promote callbacks to findings.
-Provider unavailability and zero callbacks are not negative vulnerability results.
+keeps private session state, and writes protocol/ID/timestamp summaries. Event
+`full-id` values are matched exactly against the payloads generated in that
+session; each match includes a 1-based payload index. This still does not identify
+which scan/request used the payload, and callbacks are not promoted to findings.
+The listener does not automatically inject SSRF/blind-XSS probes. Provider
+unavailability and zero callbacks are not negative vulnerability results.
 Public-provider callback collection has not been end-to-end validated here.
 
 Headless Dalfox remains disabled: source inspection of installed v2.13.0 shows

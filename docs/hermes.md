@@ -1,5 +1,14 @@
 # Hermes development log
 
+## Follow-up — exact OAST payload matching (2026-11-01)
+
+The listener exact-matches Interactsh `full-id` values to payloads generated in that
+same session. Schema-v2 summary events include a 1-based payload index; summary
+counts matched/generated events and reports payload file/line bounds. URL/case/trailing
+dot normalization is local and no DNS lookup occurs. It does not correlate payloads
+to scan/request IDs, inject callbacks, or create findings. Fake-client and exact-match
+tests pass. No provider or target was contacted. Changes remain uncommitted.
+
 ## Follow-up — bounded nested JSON inputs and evidence redaction (2026-11-01)
 
 Explicit JSON POST request bodies now expose scalar leaves inside nested objects

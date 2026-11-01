@@ -1,5 +1,19 @@
 # Development checkpoints
 
+## 2026-11-01 — exact OAST event to generated-payload matching
+
+The OAST collector now records a payload index when an event's normalized full ID
+exactly matches a generated payload in the same listener session. Summary schema 2
+includes generated/matched counts, payload file size, file truncation and line-limit
+state. It stores no scan/request mapping and assigns no vulnerability verdict; no
+target injection was added. Host canonicalization is local and makes no DNS query.
+
+Tests cover exact-vs-substring behavior, URL/case/trailing-dot normalization,
+duplicates, overlong payload lines and a fake-client CLI integration that checks
+mode 0600 plus removal of the raw event stream. No public provider or target was
+contacted. Real provider and target-triggered callback tests still require an
+operator-selected provider and remain TODO.
+
 ## 2026-11-01 — bounded nested JSON probing and secret scrubbing
 
 Anubis now traverses explicit JSON request bodies to scalar leaves, including nested

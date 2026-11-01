@@ -383,7 +383,9 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   hanya menguji receiver lokal, bukan callback dari target atau integrasi Anubis.
 - [x] `oast listen` menulis summary event terstruktur, deduplicated dan dibatasi;
   raw event stream dibuang setelah proses, summary mode 0600, status timeout/cancel
-  dibedakan, dan report menyatakan belum ada korelasi request/scan atau verdict.
+  dibedakan. Event `full-id` kini dicocokkan exact dengan payload yang dibuat sesi
+  tersebut dan summary menyimpan payload index 1-based, jumlah generated/matched,
+  serta batas file/baris. Tetap tidak ada korelasi scan/request atau verdict.
   CLI integration test memakai binary Interactsh palsu; tidak menghubungi provider.
 - [ ] Gunakan provider yang dipilih operator; jelaskan data yang dikirim.
 - [ ] Buktikan callback terkontrol benar-benar diterima (bukan hanya proses client
