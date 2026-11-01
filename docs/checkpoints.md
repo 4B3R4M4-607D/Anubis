@@ -19,6 +19,12 @@ artifact source-text leak check passed. Seven-app curriculum
 it has no source map and Semgrep cannot fully parse it. No external target/provider
 was contacted.
 
+Read-only API inventory follow-up: Juice Shop `GET /api/Challenges` scan
+`d40f6db075293ebe0607f3f8` returned JSON 200 in one request. It generated no input
+surface and no finding (`verify=0`), correctly avoiding guessed fuzzing of arbitrary
+JSON keys. This is a route/transport lesson, not a negative security verdict; a
+schema-backed or explicitly declared API input lesson remains open.
+
 ## 2026-11-01 — report Semgrep coverage gaps as partial stages
 
 The seven-app SAST sweep found that Semgrep can return usable results alongside an

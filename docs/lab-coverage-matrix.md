@@ -1,5 +1,14 @@
 # Lab coverage matrix (2026-11-01)
 
+## Read-only API route inventory
+
+Juice Shop `GET /api/Challenges` returned JSON 200 when scoped as the exact API
+route. Scan `d40f6db075293ebe0607f3f8` sent one request and recorded zero input
+surfaces/findings; `verify=0` means built-in input checks had no declared input to
+test. Anubis deliberately does not turn arbitrary response JSON properties into
+fuzzable parameters. This validates transport and route access only, not API
+security. A schema-backed or operator-declared API input lesson remains open.
+
 ## Inline source-map SAST
 
 The VulnNodeApp JavaScript scope includes a verified vendor source map. Anubis

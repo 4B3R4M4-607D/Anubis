@@ -3,7 +3,7 @@
 Terakhir diperbarui: 2026-11-01. Source-map inline JS kini dianalisis Semgrep
 setelah map terverifikasi; fixture vulnerable/patched lulus. Curriculum
 `20261101T211106` mencapai 7/7 seed, 688 request; benchmark 67/67. Gap bundle
-Juice Shop dan OAST provider/korelasi tetap terbuka. Source changes belum di-commit.
+Juice Shop dan OAST provider/korelasi tetap terbuka. Source checkpoint `d1ba21a`.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di

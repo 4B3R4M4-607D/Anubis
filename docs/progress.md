@@ -18,6 +18,12 @@ all scans remain partial. Benchmark 67/67; `make check` (vet + race suite) and b
 passed. Juice Shop's 1.24 MB `main.js` still has no source map and remains an open
 Semgrep coverage gap. No external target or OAST provider was contacted.
 
+Read-only Juice Shop API route scan `d40f6db075293ebe0607f3f8` fetched
+`GET /api/Challenges` once (JSON 200), with zero input surfaces/findings and
+`verify=0`. This confirms route access only; arbitrary JSON response fields are not
+treated as input parameters, and API security is not inferred from the empty result.
+The schema-backed/operator-declared API input lesson remains open.
+
 ## 2026-11-01 — Semgrep partial-coverage state and seven-app study
 
 Ran managed Semgrep against the seven local apps with fixture sessions where

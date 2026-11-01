@@ -1,15 +1,22 @@
 # Developer handoff
 
-Latest uncommitted scanner work adds bounded Semgrep analysis of inline JavaScript
+Latest code checkpoint `d1ba21a` adds bounded Semgrep analysis of inline JavaScript
 from verified source maps. VulnNodeApp vendor-map negative and a vulnerable/patched
 loopback XSS source-map pair passed; the fixture produced one `potential` and no
-patched finding, with source-text leak checks passing. Seven-app curriculum
+patched finding, with source-text leak checks passing. Reproduction after the
+checkpoint: scan `fab41ba913474037b67b82ee`, 9 requests, 4 Semgrep inputs, one
+potential, zero patched findings. Seven-app curriculum
 `20261101T211106-curriculum` reached all 7 seeds (688 requests, all partial),
-benchmark 67/67, `make check`, and build passed. See [progress](progress.md),
-[checkpoints](checkpoints.md), [lab matrix](lab-coverage-matrix.md), and the
-source-map entry in [developer TODO](developer-todo.md). These changes are not yet
-committed. Juice Shop's 1.24 MB bundle is still a Semgrep coverage gap; no external
-target or OAST provider was contacted.
+benchmark 67/67, `make check`, and build passed. Juice Shop's 1.24 MB bundle is
+still a Semgrep coverage gap.
+
+Read-only Juice Shop API inventory scan `d40f6db075293ebe0607f3f8` fetched
+`/api/Challenges` once (JSON 200), with zero input surfaces/findings and `verify=0`.
+This is transport/discovery evidence only; Anubis does not guess JSON fields as
+fuzzable inputs, and this is not a clean API security result. See
+[progress](progress.md), [checkpoints](checkpoints.md), and
+[lab matrix](lab-coverage-matrix.md). No external target or OAST provider was
+contacted.
 
 Latest code commit `9b05d6a` classifies Semgrep coverage errors as stage `partial` rather than
 `failed`; partial outputs remain non-reusable. Verified on Juice Shop
