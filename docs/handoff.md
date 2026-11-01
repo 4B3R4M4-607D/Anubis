@@ -1,5 +1,12 @@
 # Developer handoff
 
+Most recent docs-only work clarified the [SecLists architecture](architecture.md)
+and completed the design (not implementation) for external tool-stage recovery in
+[tool-stage-resume.md](tool-stage-resume.md). Existing recovery still only restores
+a sanitized GET frontier into a new builtin-only scan. The design excludes
+authenticated/session-bound and POST/workflow stage reuse pending a separate secret
+context design. `git diff --check` passed; these current edits are uncommitted.
+
 `scripts/train-seven.py` now records per-scanner wall/CPU time, peak RSS, process
 I/O, stage request counts and per-service data-home bytes via Linux procfs. Latest
 resource baseline: `anubis-data/training/20261101T192111-curriculum/summary.json`;

@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-11-01 — SecLists architecture and stage-resume contract
+
+Clarified the SecLists flow in [architecture](architecture.md): explicit check/list
+selection, eligibility/scope/budget validation, pinned-hash verification,
+deterministic bounded scheduling, verifier routing, and separate wordlist/verifier
+provenance. LFI path fuzzing is called out as a curated use case; the match alone is
+not a vulnerability verdict.
+
+Completed the design TODO for external tool-stage resume in
+[tool-stage-resume.md](tool-stage-resume.md). This is design only: existing
+`--resume-from` still restores only a sanitized GET frontier into a new builtin-only
+scan. Authenticated/session-bound and POST/workflow stages are explicitly excluded
+from artifact reuse in the first schema proposal. Next: implement and test a single
+anonymous read-only stage only after this artifact contract is accepted.
+
 ## 2026-11-01 — seven-lab resource baseline
 
 `scripts/train-seven.py` now samples the Anubis scanner process without sudo or an

@@ -1529,3 +1529,17 @@ fingerprint, bukan kerentanan. Uji argumen adapter dan validasi selector lulus.
 Berikutnya: pilih template kerentanan HTTP yang aman dan punya positive/patched
 fixture pair di salah satu lab; ukur apakah allowlist tag/method perlu dipersempit
 agar metode terlarang tidak menghabiskan kuota awal.
+# Sesi 2026-11-01: arsitektur SecLists dan desain resume stage
+
+Klarifikasi [arsitektur SecLists](architecture.md): operator memilih check/list;
+Anubis mengecek eligibility, scope dan budget; memverifikasi hash corpus pinned;
+menjadwalkan kandidat secara deterministik dan terbatas; lalu mengirim lead ke
+verifier yang sesuai. Provenance corpus dipisahkan dari evidence verifier. Contoh
+LFI memakai subset `Fuzzing/LFI`; match wordlist sendiri bukan finding.
+
+Menyelesaikan TODO desain fingerprint stage-artifact di
+[tool-stage-resume.md](tool-stage-resume.md). Ini kontrak desain saja, bukan fitur
+runtime. Resume tool stage harus fail-closed saat scope, policy, input, tool, adapter,
+template/list atau hasil berubah. Schema awal mengecualikan authenticated/session,
+POST dan workflow karena belum ada pembuktian konteks rahasia yang aman. Resume GET
+frontier yang ada tetap tidak berubah. `git diff --check` lulus; belum dibuat commit.

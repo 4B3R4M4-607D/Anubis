@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## 2026-11-01 — SecLists flow clarification and tool-stage resume design
+
+Clarified the SecLists architecture as an operator-selected pipeline: validate the
+check/list/endpoint and request limits, verify pinned corpus, schedule bounded
+candidates deterministically, route leads to a suitable verifier, and report list
+provenance separately from verifier evidence. LFI `Fuzzing/LFI` is an explicit
+example; wordlist matches remain leads.
+
+Added a design-only contract for future external tool-stage reuse. Schema 1 proposal
+hashes scope, policy, ordered inputs, adapter/binary, template or wordlist snapshot,
+options and sanitized output. Authenticated/session-bound and POST/workflow stages
+are non-reusable until secret context binding is designed. No runtime resume behavior
+changed. `git diff --check` passed; no scanner tests were needed for these docs-only
+changes. Current working-tree changes are not committed yet.
+
 ## 2026-11-01 — seven-app scanner resource profile
 
 Extended `scripts/train-seven.py` to sample each built-in Anubis process using

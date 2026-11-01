@@ -382,7 +382,13 @@ provider publik atau target eksternal yang dipanggil.
   dianalisis. Ukuran/resource coverage lintas aplikasi belum diukur.
 - [x] Tes isolasi cache, redacted frontier, origin/port fairness dan quota tool tetap
   lolos (`python3 scripts/test-checkpoint-resume.py`, suite race).
-- [ ] Desain fingerprint stage-artifact untuk resume tool stage.
+- [x] Desain fingerprint stage-artifact untuk resume tool stage. Kontrak schema,
+  input hash, authenticated/stateful exclusion, reuse eligibility dan acceptance
+  tests: [tool-stage-resume.md](tool-stage-resume.md). Design only; belum ada
+  stage yang di-cache atau dilanjutkan.
+- [ ] Implementasi schema manifest dan fingerprint untuk satu anonymous read-only
+  tool stage, termasuk mismatch/tamper tests dan accounting request historis vs
+  request baru. Jangan masukkan authenticated/workflow/POST stage ke reuse.
 
 ## 7. Sebelum menyerahkan kembali
 

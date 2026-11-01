@@ -99,6 +99,17 @@ re-fetched explicitly under the user's Anubis data home (no sudo), verified
 before use, and never fetched from a moving branch during a scan. A scan records
 the exact list hash and version so a candidate run can be reproduced.
 
+The intended flow is: operator selects a check and list ID; Anubis validates that
+the check supports that list, the endpoint/method/parameter is eligible, and the
+candidate cap and request budget fit; the pinned list is verified; candidates are
+filtered and scheduled deterministically; observed differences are sent to the
+matching deterministic verifier where available; and the result records list
+provenance, tried/untried counts, limits, and verifier evidence separately. This
+is how SecLists contributes to LFI/path traversal fuzzing (for example the curated
+`Fuzzing/LFI/LFI-LFISuite-pathtotest.txt` canary set), as well as content discovery,
+parameter discovery, and narrowly scoped XSS candidate generation. A wordlist
+match or response difference alone never becomes a vulnerability finding.
+
 Add lists by reviewed detector/use case, rather than downloading or enabling all
 of SecLists: examples include content/path discovery, LFI, and bounded parameter
 name/value fuzzing. SecLists brute-force collections are source material only; Anubis

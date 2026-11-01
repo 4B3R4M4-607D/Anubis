@@ -108,6 +108,10 @@ capped at 2000 tasks; omissions set `frontier_limited`. URLs changed by redactio
 cannot auto-resume, and omitted tasks produce an explicit coverage gap. Credentials
 and workflow variables are not persisted to enable recovery.
 
+External tool-stage reuse remains unimplemented. Its proposed fail-closed artifact
+fingerprint, eligibility rules and acceptance criteria are in
+[tool-stage-resume.md](tool-stage-resume.md).
+
 `--discovery-cache` optionally caches eligible queryless JS/CSS discovery GETs
 inside one run/session: 30 seconds, 32 entries, 8 MiB with LRU eviction. It excludes
 token preflight, workflows, verifiers, tool traffic, per-request headers, bodies,
