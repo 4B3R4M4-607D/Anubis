@@ -32,6 +32,20 @@ The parser-based fallback closes the large-bundle syntax gap for sink enumeratio
 but it does not replace Semgrep's taint rules and cannot establish source reachability.
 The scan must remain partial when either static stage reports incomplete coverage.
 
+### Manual review of this replay's sink leads
+
+Read-only review of the 27 emitted leads found 10 under conventionally third-party
+paths/files: WebWolf WebJars (6, including inline source-map entries), bWAPP
+`html5.js` (1), and VulnNodeApp jQuery (3). These are not automatically suppressed
+or called false positives: vulnerable dependency code is possible, and path names
+do not prove ownership. Juice Shop contributed 11 leads in bundled/minified assets;
+several inspected locations were library/template helpers, including code that calls
+a sanitizer before assignment. VulnerableApp contributed 6 application-script sinks
+whose values come from API-backed challenge data or fetched templates. No
+source-to-sink trace or browser execution was established for any lead. This review
+supports keeping the detector at `potential` and identifies provenance/taint-aware
+triage as an open SAST gap; it is not a measured FP rate.
+
 ## Bounded nested JSON engine fixture
 
 The engine now replaces scalar leaves by JSON Pointer inside explicitly supplied

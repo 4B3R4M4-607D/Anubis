@@ -21,11 +21,13 @@ per-check selection, deterministic filtering, hard request caps, provenance, and
 lab controls. Credential brute force/password spraying remain outside scope; do not
 interpret an upstream directory named “bruteforce” as permission to guess logins.
 
-Next priorities: finish the DOM SAST checkpoint (run `make check`, build, benchmark,
-`git diff --check`; update handoff/Hermes; commit locally), then continue the TODO in
-order. OAST provider/callback-to-request correlation and browser execution remain
-open. Do not claim real-world readiness from local lab counts, and do not test an
-external target without the operator providing its explicit authorized scope.
+Next priorities: continue the unchecked API lessons only where a reversible request
+and a positive/patched control exist. The DOM SAST replay's manual triage found
+third-party and application-code sink leads, but did not establish exploitability or
+an FP rate; see the lab matrix. OAST provider/callback-to-request correlation and
+browser execution remain open. Do not claim real-world readiness from local lab
+counts, and do not test an external target without the operator providing its
+explicit authorized scope.
 
 ## Prior checkpoints
 

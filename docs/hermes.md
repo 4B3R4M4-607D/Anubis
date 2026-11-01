@@ -1,5 +1,19 @@
 # Hermes development log
 
+## Follow-up — manual DOM sink lead triage on the seven-app replay (2026-11-01)
+
+Re-read the 27 DOM sink locations from replay
+`20261101T224228-dom-sast-seven` against the live JavaScript assets over loopback.
+Ten leads were under conventionally third-party paths/files: six WebWolf WebJars
+leads (including inline source-map entries), one bWAPP `html5.js` lead, and three
+VulnNodeApp jQuery leads. Several inspected Juice Shop bundle locations were
+template/library helpers, including one path that invokes a sanitizer. The six
+VulnerableApp sinks referenced API-backed challenge data or fetched templates.
+This is only manual context review: there is no source-to-sink analysis or browser
+execution proof, so the result is not an FP rate and no candidate was suppressed.
+The lab matrix now records this triage. This replay contacted loopback apps only;
+`make check`/build/benchmark and the managed-tool checkpoint remain `23d2e45`.
+
 ## Follow-up — managed DOM sink SAST installation and seven-lab replay (2026-11-01)
 
 Integrated the parser-based DOM sink stage after Semgrep's Juice Shop bundle parser

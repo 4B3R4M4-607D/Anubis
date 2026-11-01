@@ -22,6 +22,15 @@ VulnNodeApp 1/3. Every emitted lead is `potential`; this is not false-positive r
 or XSS accuracy measurement. `make check` (vet + race), build, benchmark 67/67 and
 tool status for Dalfox/Semgrep/DOM SAST pass. No non-loopback targets were touched.
 
+Manual triage of that seven-app DOM replay reviewed the emitted line locations
+against the live loopback JS assets. Ten of 27 were in conventionally third-party
+paths/files; several inspected Juice Shop bundle sinks were template/library helpers
+including a sanitizer call. VulnerableApp's six sinks used API-backed challenge data
+or fetched templates. No source-to-sink trace or browser execution was proven. This
+is useful triage evidence, not a measured FP rate, and no lead was suppressed. See
+the lab matrix. Next: continue only reversible API lessons with paired lab controls;
+OAST request correlation still depends on provider selection and a callback control.
+
 ## 2026-11-01 — evaluate parser-capable DOM sink fallback
 
 In an isolated temp npm project with lifecycle scripts disabled, ESLint 10.14.0 and

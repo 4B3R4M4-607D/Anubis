@@ -361,6 +361,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   artifact. Fixture vulnerable/patched passed; tujuh lab dilatih dengan fixture
   auth cookies serta CLI/artifact leak checks. DVWA `dvwaPage.js` tetap parser gap;
   lihat matriks. Belum ada browser execution.
+- [x] Triage manual line locations dari 27 sink leads pada tujuh lab terhadap JS
+  loopback: 10 berada di path/file konvensional vendor; beberapa lokasi Juice Shop
+  merupakan helper/template yang memakai sanitizer; enam VulnerableApp sink merujuk
+  challenge data dari API atau template fetch. Tidak ada finding yang disuppress;
+  tinjauan ini bukan taint proof atau pengukuran FP rate. Lihat matriks.
 - [x] Tambahkan SAST dari `sourcesContent` source map hanya setelah map lolos
   signature + same-directory soft-404 control + repeated response. Ekstraksi hanya
   inline `.js/.mjs/.cjs/.jsx`, tanpa fetch terhadap path yang tertulis di map;

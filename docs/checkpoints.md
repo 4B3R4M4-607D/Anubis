@@ -1,5 +1,16 @@
 # Development checkpoints
 
+## 2026-11-01 — manually triage DOM SAST leads across seven labs
+
+Reviewed emitted sink locations against the corresponding live loopback JavaScript
+assets. Ten of 27 leads fell under conventionally third-party paths/files; several
+inspected Juice Shop bundle locations were template/library helpers, including a
+sanitizer call. VulnerableApp's six sinks referenced API-backed challenge data or
+fetched templates. This does not establish source reachability, exploitability, or
+an FP rate. No findings were suppressed or promoted. Details are in the lab matrix.
+No target outside loopback was accessed. `make check`, build, benchmark and fresh
+managed DOM SAST installation were already verified at checkpoint `23d2e45`.
+
 ## 2026-11-01 — managed DOM sink SAST integration and seven-app training
 
 Added `dom-sast` to managed tool lifecycle and normal external-mode scan planning.
