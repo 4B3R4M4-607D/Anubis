@@ -6,7 +6,8 @@ reviewed, bounded per-class corpora are used; credential brute force and passwor
 spraying remain out of scope. OAST listener output has a bounded, deduplicated,
 private event summary and removes its raw event stream; a fake-client integration
 test passed. It does not yet prove a live provider callback or correlate callback
-events to scan requests. No provider or external target was contacted. `make check`
+events to scan requests. Source commit `cacee25` is local and not pushed. No provider
+or external target was contacted. `make check`
 (vet + race suite), build, and focused OAST tests pass. See the latest entries in
 [progress](progress.md) and [checkpoints](checkpoints.md).
 

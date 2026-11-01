@@ -14,7 +14,7 @@ correlation or vulnerability verdict. A fake-client CLI integration test verifie
 the artifact permissions, data minimization and output. No provider or target was
 contacted. `make check` (vet + race suite), `make build`, and focused OAST tests pass.
 Real provider delivery, target-triggered callbacks and request correlation remain
-open. Source checkpoint to be recorded after this change is committed.
+open. Source commit `cacee25` (local, not pushed).
 
 ## 2026-11-01 — per-tool execution provenance and Nuclei pair
 

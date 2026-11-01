@@ -1,10 +1,11 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `b793167` mengikat
-eksekusi tool ke binary/template hash dan request spend; `--resume-semgrep` sudah lolos parent/child
-VulnNodeApp. `make check`, build, benchmark 67/67, dan curriculum tujuh app
-`20261101T200259-curriculum` lulus; semua scan partial. Resource baseline terpisah:
-`20261101T192111-curriculum`.
+Terakhir diperbarui: 2026-11-01. Checkpoint lokal terbaru `cacee25` menormalkan
+event OAST dengan batas ukuran, deduplikasi dan status eksplisit; belum ada korelasi
+scan/request atau callback provider yang dibuktikan. SecLists sudah menjadi upstream
+corpus terkurasi per kelas bug. `make check`, build, benchmark 67/67, dan curriculum
+tujuh app `20261101T203244-curriculum` lulus; semua scan partial. Resource baseline
+terpisah: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
