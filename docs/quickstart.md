@@ -78,6 +78,47 @@ the hidden-path wordlist stage. To test hidden paths on the root, add the root a
 an explicit target too, if it is authorized, for example:
 `--target 'https://example.com' --target '*.example.com'`.
 
+## Load wildcard and single targets from files
+
+`--targets-file` reads one include rule per line. Put wildcard rules and exact
+single-host rules together in the same file; blank lines and full-line comments
+starting with `#` are ignored. For example, create `private/targets.txt`:
+
+```text
+# Authorized wildcard and its subdomains
+*.example.com
+
+# Explicit single-host target
+https://portal.other-example.net
+```
+
+Put exclusions in a separate file, for example `private/excluded.txt`:
+
+```text
+admin.example.com
+https://portal.other-example.net/internal
+```
+
+Review candidate URLs against those rules without making network requests, then
+start one scan using both files:
+
+```sh
+anubis --home "$ANUBIS_HOME" scope check \
+  --targets-file private/targets.txt \
+  --oos-file private/excluded.txt \
+  --check-file private/candidates.txt --require-all
+
+anubis --home "$ANUBIS_HOME" scan \
+  --targets-file private/targets.txt \
+  --oos-file private/excluded.txt \
+  --threads 2 --rate 2 --max-pages 100 --depth 2 \
+  --max-requests 400 --tool-max-requests 120 --duration 30m
+```
+
+For wildcard rules Anubis runs subdomain discovery. A normal single-host rule is
+scanned directly. Keep the target and exclusion files private and include only
+assets currently authorized by the program.
+
 ## Optional WordPress scan
 
 WPScan is opt-in and uses Anubis's bounded `vp,dbe,u,vt` profile. An API token is
