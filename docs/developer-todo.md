@@ -4,7 +4,7 @@ Terakhir diperbarui: 2026-11-01. Batas file Semgrep naik menjadi 4 MiB di bawah
 budget JS global 16 MiB; Juice Shop `main.js` kini mencapai parser tetapi masih
 parsial karena syntax error. Curriculum `20261101T214115` mencapai 7/7 seed;
 benchmark 67/67. Gap parser bundle Juice Shop dan OAST provider/korelasi tetap
-terbuka. Source checkpoint akan dicatat setelah commit sesi ini.
+terbuka. Source checkpoint `4af1dd9`.
 Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
