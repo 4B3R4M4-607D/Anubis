@@ -11,7 +11,8 @@ candidate is integrated as explicit `xss_payload_fuzzing` and queues only stable
 HTML reflection for Dalfox; authenticated DVWA low/impossible integration passed
 with one potential on low, zero leads on patched, and no session/CSRF leakage.
 Validation: race suite, build, benchmark 67/67, and seven-app curriculum reached
-all seeds (all scans partial; summary `20261101T154445-curriculum`). Next continue
+all seeds (all scans partial; summary `20261101T154830-curriculum`; checkpoint
+`c55824c`). Next continue
 the open prioritized TODO; do not infer target scope or run external assessment.
 Earlier continuation includes list-driven, hash-pinned SecLists
 LFI canary verifier, opt-in GET content-path discovery with stable soft-404

@@ -21,8 +21,8 @@ operator reproduction are still required for a final XSS verdict.
 
 After this change: focused tests, `make check` (vet + race), build, the 67-case
 labelled benchmark (67/67), and seven-app curriculum passed. Curriculum summary:
-`20261101T154445-curriculum`; all seven seeds reached and every scan remained
-partial. No external target ran.
+`20261101T154830-curriculum`; all seven seeds reached and every scan remained
+partial. Source checkpoint `c55824c`. No external target ran.
 
 ## 2026-11-01 — per-request token binding for Dalfox
 

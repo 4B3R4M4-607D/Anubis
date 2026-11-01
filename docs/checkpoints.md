@@ -12,8 +12,8 @@ creates a finding and browser execution remains manual.
 Validation: `make check`, build, 67/67 labelled benchmark, targeted manager/engine
 tests, and `scripts/train-seclists-xss.py` against authenticated DVWA low/impossible.
 Low queued one Dalfox potential; impossible produced no lead. Seven-app curriculum
-reached all seeds in `20261101T154445-curriculum`; all scans partial. Commit follows
-as the local source checkpoint. No external target was assessed.
+reached all seeds in `20261101T154830-curriculum`; all scans partial. Source
+checkpoint: `c55824c`. No external target was assessed.
 
 ## Per-request token binding for Dalfox — 2026-11-01
 

@@ -26,7 +26,8 @@ pass.
 
 Validation after feature: focused Go tests, `make check` (vet + race), `make build`,
 benchmark 67/67 and all seven local app seeds reached in
-`20261101T154445-curriculum`; all seven scans are partial. No external target ran.
+`20261101T154830-curriculum`; all seven scans are partial. Source checkpoint
+`c55824c`. No external target ran.
 Next: continue the remaining TODO and operational readiness gates; external scope
 must still be explicit and validated before any assessment.
 

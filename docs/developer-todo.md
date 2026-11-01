@@ -1,7 +1,8 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terkini `6ce6a65`; token-aware parameter fuzzing, pasangan DVWA low/impossible,
-Dalfox gateway token refresh dan tujuh-lab replay sudah diuji. Lanjutkan TODO XSS/SQLi corpus SecLists.
+Terakhir diperbarui: 2026-11-01. Checkpoint terkini `c55824c`; SecLists XSS-to-Dalfox,
+token-aware parameter fuzzing, pasangan DVWA low/impossible dan tujuh-lab replay sudah diuji.
+Lanjutkan prioritas operasional berikutnya.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -189,7 +190,7 @@ make those checks part of Anubis.
   [arsitektur](architecture.md#wordlist-and-payload-provenance).
 - [x] Setelah perubahan: focused tests, `make check` (vet + full race), build,
   benchmark 67/67 dan seven-app curriculum lulus seed-reach; summary
-  `20261101T154445-curriculum`. Semua scan tetap partial, bukan clean results.
+  `20261101T154830-curriculum`. Semua scan tetap partial, bukan clean results.
 - [x] Wordlist jobs di-schedule round-robin: satu kandidat per entry per putaran;
   regression test membuktikan urutan A1,B1,A2,B2.
 - [x] Pertahankan provenance: manifest memuat pin commit upstream, path, SHA-256,
