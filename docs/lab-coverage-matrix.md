@@ -1,5 +1,31 @@
 # Lab coverage matrix (2026-11-01)
 
+## Managed Semgrep across seven labs
+
+Private summary: `anubis-data/training/20261101T204813-semgrep-seven/summary.json`.
+Runs used Semgrep 1.183.0, one thread, 1 rps, max 60 requests/app and 20 pages;
+network scanners were disabled. The fixture-authenticated apps used local cookie jars
+(mode 0600); a scan-artifact search found no cookie values. Across the selected
+scopes, Anubis chose 16 JavaScript inputs and analyzed 15; no Semgrep findings were
+emitted. Six apps completed their inputs; Juice Shop was partial (8/9 analyzed),
+with `main.js` (1,242,633 bytes) skipped and one chunk timing out. This is not a
+negative vulnerability verdict.
+
+| App | Scan | Inputs | Semgrep status | Note |
+| --- | --- | ---: | --- | --- |
+| Juice Shop | `be98f7ffbed9ade2c8c8b91d` | 9 (8 analyzed) | partial | `main.js` skipped; one chunk timeout |
+| DVWA | `d3498354a8f293ede590fe77` | 1 | completed | fixture session |
+| VulnerableApp | `09441076f64093b17b370265` | 1 | completed | app-context scope |
+| WebGoat | `781f9525e38576a79677ae52` | 1 | completed | `/WebGoat/start.mvc` seed |
+| WebWolf | `facac3f7b7bc3664cf20d529` | 2 | completed | app-context scope |
+| bWAPP | `9a424552d5b8237264b9e796` | 1 | completed | fixture session |
+| VulnNodeApp | `ec51a28fa6b9c7875a46d8a0` | 1 | completed | fixture session |
+
+The report now uses `partial` for Semgrep coverage gaps instead of `failed`, while
+keeping process/schema failures separate and excluding partial stages from cache
+reuse. The change was reproduced on Juice Shop. Full `make check`, build, focused
+tests, and benchmark 67/67 passed. No external targets were assessed.
+
 External-tool run provenance integration: Nuclei v3.11.1 exact `git-config`
 template on `gitconfig-exposed` produced one potential (`8dc70de8528ccaf9d741a383`);
 `gitconfig-patched-404` produced zero Nuclei findings

@@ -1,5 +1,13 @@
 # Developer handoff
 
+Latest code change classifies Semgrep coverage errors as stage `partial` rather than
+`failed`; partial outputs remain non-reusable. Verified on Juice Shop
+(`be98f7ffbed9ade2c8c8b91d`): 8/9 inputs analyzed, one >1 MB bundle skipped, one
+chunk timeout. A seven-app Semgrep sweep is summarized privately at
+`anubis-data/training/20261101T204813-semgrep-seven/summary.json` (16 inputs, 15
+analyzed, zero Semgrep findings, cookie artifact search passed). See the matrix and
+developer TODO; this is not a clean security conclusion.
+
 Latest lab replay: `20261101T204301-curriculum` reached all seven service seeds
 (688 requests), with all scan statuses partial; benchmark 67/67. Resource/evidence
 details and scan IDs are in [lab coverage](lab-coverage-matrix.md). Juice Shop's

@@ -1,5 +1,25 @@
 # Current progress
 
+## 2026-11-01 — Semgrep partial-coverage state and seven-app study
+
+Ran managed Semgrep against the seven local apps with fixture sessions where
+required, one thread, 1 rps, a 60-request cap and a 20-page crawl. The pinned
+summary is `anubis-data/training/20261101T204813-semgrep-seven/summary.json` (private,
+ignored). It contains 215 requests and 16 selected JS inputs; 15 were analyzed.
+No Semgrep findings were emitted. This is limited lab evidence, not a clean result.
+Juice Shop had 8/9 inputs analyzed; one 1,242,633-byte bundle was skipped and one
+chunk timed out. DVWA, VulnerableApp, WebGoat, WebWolf, bWAPP and VulnNodeApp each
+completed their selected Semgrep inputs. Cookie jars were mode 0600; a scan-artifact
+search found no fixture cookie values.
+
+The Juice Shop scan exposed an accounting bug: the adapter returned partial findings
+and a typed coverage error, while CLI marked the whole stage `failed`. Added
+`CoverageIncompleteError`; stage status now becomes `partial`, distinct from binary /
+schema failure and cancellation, and partial artifacts remain ineligible for resume.
+Reproduced on Juice Shop scan `be98f7ffbed9ade2c8c8b91d`: Semgrep is `partial` with
+the size skip and per-rule timeout reported. `make check` (vet + race), build,
+benchmark 67/67 and focused tests pass. No external target or OAST provider was used.
+
 ## 2026-11-01 — seven-lab curriculum replay and bundle-source-map check
 
 Replayed `python3 scripts/train-seven.py` against the current binary and all seven

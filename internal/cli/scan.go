@@ -583,12 +583,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		}
 		if !reused {
 			staticFindings, staticErr = adapters.Semgrep(ctx, m, e.JavaScript, filepath.Join(paths.Artifacts, e.ID()), e.Scrub)
-			artifact := model.ToolStageArtifact{SchemaVersion: stagecache.SchemaVersion, Name: "semgrep", Status: "completed", InputCount: inputCount}
-			if staticErr != nil {
-				artifact.Status = "failed"
-			} else if ctx.Err() != nil {
-				artifact.Status = "cancelled"
-			}
+			artifact := model.ToolStageArtifact{SchemaVersion: stagecache.SchemaVersion, Name: "semgrep", Status: semgrepStageStatus(staticErr, ctx.Err() != nil), InputCount: inputCount}
 			if fingerprintErr == nil {
 				artifact.Fingerprint = fingerprint
 			}
@@ -643,6 +638,19 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		}
 	}
 	return persistResult(db, paths, result, out)
+}
+
+func semgrepStageStatus(stageErr error, cancelled bool) string {
+	if cancelled {
+		return "cancelled"
+	}
+	if stageErr == nil {
+		return "completed"
+	}
+	if adapters.IsCoverageIncomplete(stageErr) {
+		return "partial"
+	}
+	return "failed"
 }
 
 func verifierToolPlan(skipKatana, skipNuclei, skipDalfox, runSQLMap bool) []string {

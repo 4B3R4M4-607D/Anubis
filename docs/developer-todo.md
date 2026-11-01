@@ -1,10 +1,10 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint lokal `cacee25` menormalkan event OAST;
-belum ada korelasi scan/request atau callback provider yang dibuktikan. Replay terkini
-`20261101T204301-curriculum` mencapai 7/7 seed, 688 request, semua scan partial;
-benchmark 67/67. Source-map check Juice Shop tidak menutup known Semgrep bundle gap.
-Resource baseline terpisah: `20261101T192111-curriculum`.
+Terakhir diperbarui: 2026-11-01. Semgrep coverage error kini dicatat sebagai stage
+`partial`, bukan `failed`; tujuh-app SAST sweep mencatat 16 input (15 dianalisis),
+0 finding Semgrep, dan gap Juice Shop tetap terbuka. Curriculum `20261101T204301`
+mencapai 7/7 seed, 688 request; benchmark 67/67. OAST belum punya callback provider
+atau korelasi scan/request. Resource baseline: `20261101T192111-curriculum`.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
@@ -330,7 +330,11 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   `PartialParsing` beserta jumlah skipped token ranges dan line/column yang
   dipetakan ke aset asli (maksimum tiga lokasi ditampilkan). Espree 9.4.1 tersedia
   di host ini dan menerima static block, tapi itu parser saja tanpa taint verifier;
-  belum dijadikan dependency Anubis. Large bundle SAST masih gap, bukan hasil negatif.
+  belum dijadikan dependency Anubis. Juice Shop tujuh-app sweep (`summary.json` di
+  run `20261101T204813-semgrep-seven`) memilih 9 asset, menganalisis 8, melewati
+  `main.js` 1,242,633 byte dan melaporkan satu timeout parser; tidak ada Semgrep
+  finding. Coverage error sekarang mengubah stage status menjadi `partial` dan tidak
+  dapat di-resume. Large bundle SAST masih gap, bukan hasil negatif.
 - [x] Dalfox v3 menggunakan GET dan parameter dari URL eksplisit, melewati discovery
   agar tidak mencoba POST ke form hasil crawl. bWAPP low menghasilkan 4 Dalfox
   potential dengan 30 request tool dan 0 POST denial; run tetap partial karena

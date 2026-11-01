@@ -1,5 +1,22 @@
 # Development checkpoints
 
+## 2026-11-01 — report Semgrep coverage gaps as partial stages
+
+The seven-app SAST sweep found that Semgrep can return usable results alongside an
+incomplete-coverage error (for example Juice Shop's oversized bundle and a timed-out
+chunk). The CLI incorrectly labeled that whole stage `failed`. Added a typed
+`CoverageIncompleteError` and mapped it to `ToolStageArtifact.status=partial`; binary,
+schema and other execution failures remain `failed`, and context cancellation remains
+`cancelled`. Partial stages cannot be resumed from cache.
+
+Reproduced on Juice Shop scan `be98f7ffbed9ade2c8c8b91d`: 8 of 9 selected assets
+analyzed, one >1 MB bundle skipped, one per-rule timeout, zero Semgrep findings, and
+stage status `partial`. Seven-app SAST summary is the ignored/private
+`anubis-data/training/20261101T204813-semgrep-seven/summary.json`: 215 requests,
+16 inputs, 15 analyzed, zero Semgrep findings, cookie leak search passed. All scan
+statuses remain partial. `make check` (vet + race), `make build`, benchmark 67/67,
+and focused tests passed. No external target or OAST provider was contacted.
+
 ## 2026-11-01 — seven-app replay after OAST listener work
 
 Replayed `python3 scripts/train-seven.py` on all seven active local services using

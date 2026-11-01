@@ -115,6 +115,7 @@ func TestValidateReuseChecksOutputDigest(t *testing.T) {
 	for _, mutate := range []func(*model.ToolStageArtifact){
 		func(r *model.ToolStageArtifact) { r.SchemaVersion++ },
 		func(r *model.ToolStageArtifact) { r.Status = "failed" },
+		func(r *model.ToolStageArtifact) { r.Status = "partial" },
 		func(r *model.ToolStageArtifact) { r.Reusable = false },
 		func(r *model.ToolStageArtifact) { r.Fingerprint = "other" },
 		func(r *model.ToolStageArtifact) { r.OutputSHA256 = strings.Repeat("0", 64) },

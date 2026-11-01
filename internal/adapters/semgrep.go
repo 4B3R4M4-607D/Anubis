@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,6 +25,18 @@ import (
 const semgrepMaxTargetBytes = 1_000_000
 
 const semgrepAdapterVersion = "semgrep-js-v1"
+
+// CoverageIncompleteError means Semgrep ran or inputs were assessed, but one or
+// more JavaScript assets could not be analyzed. Partial findings remain usable;
+// callers must not report the stage as wholly failed or cache it as complete.
+type CoverageIncompleteError struct{ Reason string }
+
+func (e *CoverageIncompleteError) Error() string { return e.Reason }
+
+func IsCoverageIncomplete(err error) bool {
+	var coverageErr *CoverageIncompleteError
+	return errors.As(err, &coverageErr)
+}
 
 // SemgrepRulesSHA256 returns the digest of Anubis's exact bundled rule set.
 func SemgrepRulesSHA256() string {
@@ -68,7 +81,7 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 		urls[name] = raw
 	}
 	if len(eligible) == 0 {
-		return nil, fmt.Errorf("Semgrep coverage incomplete: all %d JavaScript assets exceed the %d-byte per-file limit", len(skipped), semgrepMaxTargetBytes)
+		return nil, &CoverageIncompleteError{Reason: fmt.Sprintf("Semgrep coverage incomplete: all %d JavaScript assets exceed the %d-byte per-file limit", len(skipped), semgrepMaxTargetBytes)}
 	}
 	rules := filepath.Join(dir, "rules.yaml")
 	if e = os.WriteFile(rules, []byte(jsRules), 0600); e != nil {
@@ -135,7 +148,7 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 		issues = append(issues, fmt.Sprintf("%d JavaScript assets exceed the %d-byte per-file limit and were not analyzed by Semgrep (%s)", len(skipped), semgrepMaxTargetBytes, strings.Join(locations, ", ")))
 	}
 	if len(issues) > 0 {
-		return findings, fmt.Errorf("%s", strings.Join(issues, "; "))
+		return findings, &CoverageIncompleteError{Reason: strings.Join(issues, "; ")}
 	}
 	return findings, nil
 }

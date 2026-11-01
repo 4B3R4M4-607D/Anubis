@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"anubis/internal/adapters"
 	"anubis/internal/model"
 )
 
@@ -223,6 +224,21 @@ func TestToolRunStatus(t *testing.T) {
 	}
 	if got := runStatus(errors.New("bad output"), context.Background()); got != "failed" {
 		t.Fatalf("failure status = %q", got)
+	}
+}
+
+func TestSemgrepStageStatusDistinguishesPartialCoverageFromFailure(t *testing.T) {
+	if got := semgrepStageStatus(nil, false); got != "completed" {
+		t.Fatalf("clean stage status = %q", got)
+	}
+	if got := semgrepStageStatus(errors.New("binary unavailable"), false); got != "failed" {
+		t.Fatalf("execution error status = %q", got)
+	}
+	if got := semgrepStageStatus(context.DeadlineExceeded, true); got != "cancelled" {
+		t.Fatalf("cancel status = %q", got)
+	}
+	if got := semgrepStageStatus(&adapters.CoverageIncompleteError{Reason: "partial parse"}, false); got != "partial" {
+		t.Fatalf("coverage gap status = %q, want partial", got)
 	}
 }
 

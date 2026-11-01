@@ -2,10 +2,22 @@ package adapters
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestCoverageIncompleteErrorIsClassifiableWhenWrapped(t *testing.T) {
+	coverageErr := &CoverageIncompleteError{Reason: "one source was skipped"}
+	if !IsCoverageIncomplete(fmt.Errorf("semgrep: %w", coverageErr)) {
+		t.Fatal("wrapped coverage error was not recognized")
+	}
+	if IsCoverageIncomplete(errors.New("semgrep binary unavailable")) {
+		t.Fatal("execution failure was misclassified as a coverage-only error")
+	}
+}
 
 func TestSemgrepArgumentsUseBoundedPerRuleTimeout(t *testing.T) {
 	want := []string{"scan", "--oss-only", "--config", "rules.yaml", "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", "--max-target-bytes", "1000000", "src"}
