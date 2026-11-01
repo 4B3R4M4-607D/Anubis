@@ -6,8 +6,8 @@ methods/parameterized paths are inventoried, and no request body is inferred.
 Synthetic engine boundaries pass. None of the seven current labs returned a
 recognized catalog, so app-level coverage is still a TODO. Validation passed:
 `make check`, build, benchmark 67/67, seven-app curriculum
-`20261101T190722-curriculum` (all partial). No external target. Source checkpoint
-pending.
+`20261101T190954-curriculum` (all partial). No external target. Source checkpoint
+`3c54ee8`.
 
 Latest follow-up: parameter-name discovery now normalizes only the operator-named
 rotating CSRF field when comparing responses. DVWA low/impossible pair reached

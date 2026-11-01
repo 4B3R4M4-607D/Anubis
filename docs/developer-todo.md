@@ -1,11 +1,10 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `f2b5f91` memperbaiki
-normalisasi token untuk parameter-name discovery. `make check`, build,
-benchmark 67/67 dan tujuh-lab curriculum lulus; summary
-`20261101T190056-curriculum`. Lesson DVWA low/impossible menemukan parameter
-`name` pada keduanya, dengan satu potential pada low dan nol pada impossible.
-Lihat `20261101T190218-dvwa-parameter-discovery/summary.json`.
+Terakhir diperbarui: 2026-11-01. Checkpoint terbaru `3c54ee8` menambahkan index
+katalog OpenAPI dengan batas same-origin dan GET-only. Synthetic tests, `make
+check`, build, benchmark 67/67, dan tujuh-lab curriculum lulus; summary
+`20261101T190954-curriculum`. Tidak ada aplikasi lab yang menyajikan katalog
+OpenAPI yang dikenali, jadi validasi app-level masih TODO.
 Sesi terbaru dicatat di [hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).

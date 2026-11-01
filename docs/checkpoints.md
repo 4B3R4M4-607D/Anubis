@@ -11,8 +11,8 @@ including external-server rejection and limit behavior.
 
 No current lab served a recognized catalog during the seven-app curriculum, so
 real-app coverage remains open. `make check`, build, benchmark 67/67, and all seven
-curriculum seeds passed (`20261101T190722-curriculum`; all partial). No external
-target ran. Source checkpoint pending.
+curriculum seeds passed (`20261101T190954-curriculum`; all partial). No external
+target ran. Source checkpoint `3c54ee8`.
 
 ## 2026-11-01 — CSRF-aware SecLists parameter-name discovery pair
 
