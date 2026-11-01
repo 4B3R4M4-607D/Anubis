@@ -114,6 +114,25 @@ matching path or reflected string is a lead, not a finding. Prefer a determinist
 verifier such as Dalfox or sqlmap where appropriate, and report its evidence
 separately from the candidate list that produced the lead.
 
+Corpus selection is vulnerability-class specific. For example, an LFI lesson may
+use a small, reviewed subset of SecLists `Fuzzing/LFI` against an explicitly named
+GET parameter and require a harmless operator-selected marker; XSS candidates
+must be bounded and passed to Dalfox for independent verification; SQLi candidate
+generation should prefer sqlmap's own deterministic payload strategy rather than
+blindly replaying a generic SQLi list. Lists containing stacked statements, writes,
+time delays, credential attempts, evasion, or other state-changing/high-impact
+entries are excluded from automatic profiles. A matching payload or response
+change never proves the vulnerability by itself.
+
+Do not import SecLists wholesale or track its moving default branch. Each addition
+names one upstream file and immutable commit, verifies its digest, records its
+license/attribution, and selects candidates deterministically under a hard per-job
+limit. Updating upstream means a maintainer reviews the changed content, updates
+the pin and expected hash, then reruns the affected positive and patched lab pair
+plus request-budget, redaction, and reproducibility checks. Routine scans consume
+only the locally installed verified corpus and do not reach GitHub. Credential
+brute-force lists remain out of scope even when they are present in SecLists.
+
 The wordlist manifest is curated by maintainers from SecLists paths, not by
 accepting arbitrary paths or fetching the whole repository at runtime. A list
 entry records the upstream commit, path, digest, license/attribution, intended
@@ -173,6 +192,20 @@ lesson plus constant and HTML-escaped patched fixtures are covered by the traini
 harness and engine tests. An authenticated DVWA low/impossible pair is now in the
 training matrix; the paired lead-only lesson validates the response-difference
 logic, not automatic XSS verification.
+
+The separately pinned SecLists XSS entry is
+`Fuzzing/XSS/Polyglots/XSS-Polyglot-Ultimate-0xsobky.txt`, commit
+`00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, SHA-256
+`d6f617a3d1eb534319b789f95e32afb75dbcffd1a5b08f96d8b325e4be260942`. Anubis
+exposes only this reviewed one-line alert-only candidate through
+`xss_payload_fuzzing`; the selector hard-rejects other list IDs and limits above
+one. It requires one explicit, non-sensitive scalar GET parameter and Dalfox.
+Anubis requires a repeated stable baseline, raw candidate reflection in a 2xx HTML
+response, and a repeated stable candidate response before adding the exact route
+and parameter to Dalfox. Escaped or non-HTML reflection is not queued. There is no
+finding from the corpus match itself, and no headless browser is launched. The
+authenticated DVWA low/impossible pair and engine/selector tests cover this route;
+Dalfox's lab output remains potential pending operator reproduction.
 
 Token-protected GET parameter fuzzing reuses the request-level
 `token_source_url`/`token_field` preflight for every request, including repeat

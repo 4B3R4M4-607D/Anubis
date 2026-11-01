@@ -48,6 +48,28 @@ func TestPinnedInstallVerifyAndRejectModifiedContent(t *testing.T) {
 	}
 }
 
+func TestXSSPayloadSelectorRequiresReviewedSingleEntry(t *testing.T) {
+	content := []byte("jaVasCript:/*-/*`/*\\`/*'/*\"/**/(/* */oNcliCk=alert() )//%0D%0A%0d%0a//</stYle/</titLe/</teXtarEa/</scRipt/--!>\\x3csVg/<sVg/oNloAd=alert()//>\\x3e\n")
+	digest := sha256.Sum256(content)
+	entry := Entry{ID: "xss-polyglot-ultimate", Commit: "deadbeef", Path: "Fuzzing/XSS/polyglot.txt", SHA256: hex.EncodeToString(digest[:]), Bytes: int64(len(content)), Lines: 1}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(content) }))
+	defer server.Close()
+	m := Manager{Dir: filepath.Join(t.TempDir(), "wordlists"), Client: server.Client(), entries: []Entry{entry}, baseURL: server.URL}
+	if err := m.Install(context.Background(), entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	selected, input, deduplicated, filtered, limited, gotHash, err := m.XSSPayloads(entry.ID, 1)
+	if err != nil || len(selected) != 1 || input != 1 || deduplicated != 0 || filtered != 0 || limited != 0 || gotHash != entry.SHA256 {
+		t.Fatalf("reviewed XSS selector failed: selected=%q counts=%d/%d/%d/%d hash=%s err=%v", selected, input, deduplicated, filtered, limited, gotHash, err)
+	}
+	if _, _, _, _, _, _, err := m.XSSPayloads(entry.ID, 2); err == nil {
+		t.Fatal("XSS selector accepted a candidate limit greater than one")
+	}
+	if _, _, _, _, _, _, err := m.XSSPayloads("unreviewed-xss", 1); err == nil {
+		t.Fatal("XSS selector accepted an unreviewed list")
+	}
+}
+
 func TestCandidateSelectionIsFilteredDeduplicatedAndBounded(t *testing.T) {
 	content := []byte("../etc/passwd\n../../etc/passwd\n../etc/passwd\n/etc/shadow\n../etc/passwd%00\n")
 	digest := sha256.Sum256(content)

@@ -99,6 +99,7 @@ type WordlistCandidateSource interface {
 	ParameterNames(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
 	ParameterNamesExact(id, name string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
 	ParameterValues(id, contains, exact string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
+	XSSPayloads(id string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error)
 }
 
 type RequestSpec struct {
@@ -112,6 +113,7 @@ type RequestSpec struct {
 	ContentDiscovery    *ContentDiscoverySpec   `json:"content_discovery,omitempty"`
 	ParameterDiscovery  *ParameterDiscoverySpec `json:"parameter_discovery,omitempty"`
 	ParameterFuzzing    *ParameterFuzzingSpec   `json:"parameter_fuzzing,omitempty"`
+	XSSPayloadFuzzing   *XSSPayloadFuzzingSpec  `json:"xss_payload_fuzzing,omitempty"`
 	verifyOnlyParameter string
 }
 
@@ -154,6 +156,15 @@ type ParameterFuzzingSpec struct {
 	MaxCandidates     int    `json:"max_candidates"`
 }
 
+// XSSPayloadFuzzing submits one reviewed, alert-only corpus candidate to one
+// explicit scalar GET parameter. Stable raw reflection only queues Dalfox.
+type XSSPayloadFuzzingSpec struct {
+	Parameter     string `json:"parameter"`
+	Wordlist      string `json:"wordlist"`
+	Verifier      string `json:"verifier"`
+	MaxCandidates int    `json:"max_candidates"`
+}
+
 var contentDiscoveryTimestamp = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b`)
 var parameterFuzzNamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,127}$`)
 var tokenInputValuePattern = regexp.MustCompile(`(?i)(\svalue\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+)`)
@@ -189,7 +200,7 @@ func validateRequest(s RequestSpec) error {
 	}
 	if s.ContentDiscovery != nil {
 		p := s.ContentDiscovery
-		if s.Method != "GET" || s.PathTraversal != nil || s.Body != "" || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/") || p.Wordlist == "" || p.CandidateContains == "" || len(p.CandidateContains) > 128 || p.MaxCandidates < 1 || p.MaxCandidates > 25 || strings.ContainsAny(p.CandidateContains, "\r\n\x00") {
+		if s.Method != "GET" || s.PathTraversal != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.Body != "" || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/") || p.Wordlist == "" || p.CandidateContains == "" || len(p.CandidateContains) > 128 || p.MaxCandidates < 1 || p.MaxCandidates > 25 || strings.ContainsAny(p.CandidateContains, "\r\n\x00") {
 			return fmt.Errorf("content discovery requires a queryless GET directory URL, a pinned wordlist, substring filter and max_candidates 1..25")
 		}
 	}
@@ -214,7 +225,7 @@ func validateRequest(s RequestSpec) error {
 				}
 			}
 		}
-		if s.Method != "GET" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.Body != "" || u.Fragment != "" || p.Wordlist != "web-parameter-names" || filterCount != 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
+		if s.Method != "GET" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.Body != "" || u.Fragment != "" || p.Wordlist != "web-parameter-names" || filterCount != 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
 			return fmt.Errorf("parameter discovery requires an explicit GET URL, pinned web-parameter-names list, exactly one substring or exact-name filter and max_candidates 1..25")
 		}
 		if _, err := url.ParseQuery(u.RawQuery); err != nil {
@@ -232,7 +243,7 @@ func validateRequest(s RequestSpec) error {
 				}
 			}
 		}
-		if s.Method != http.MethodGet || s.Body != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil || !parameterFuzzNamePattern.MatchString(p.Parameter) || sensitiveInput(p.Parameter) || p.Wordlist != "parameter-special-chars" || p.Verifier != "" && p.Verifier != "dalfox" && p.Verifier != "builtin-sqli" && p.Verifier != "none" || filters > 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
+		if s.Method != http.MethodGet || s.Body != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.XSSPayloadFuzzing != nil || !parameterFuzzNamePattern.MatchString(p.Parameter) || sensitiveInput(p.Parameter) || p.Wordlist != "parameter-special-chars" || p.Verifier != "" && p.Verifier != "dalfox" && p.Verifier != "builtin-sqli" && p.Verifier != "none" || filters > 1 || p.MaxCandidates < 1 || p.MaxCandidates > 25 {
 			return fmt.Errorf("parameter fuzzing requires an explicit GET query parameter, pinned parameter-special-chars list and max_candidates 1..25")
 		}
 		values, parseErr := url.ParseQuery(u.RawQuery)
@@ -240,7 +251,16 @@ func validateRequest(s RequestSpec) error {
 			return fmt.Errorf("parameter fuzzing requires exactly one scalar value for the selected query parameter")
 		}
 	}
+	if p := s.XSSPayloadFuzzing; p != nil {
+		values, parseErr := url.ParseQuery(u.RawQuery)
+		if s.Method != http.MethodGet || s.Body != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || !parameterFuzzNamePattern.MatchString(p.Parameter) || sensitiveInput(p.Parameter) || p.Wordlist != "xss-polyglot-ultimate" || p.Verifier != "dalfox" || p.MaxCandidates != 1 || parseErr != nil || len(values[p.Parameter]) != 1 {
+			return fmt.Errorf("XSS payload fuzzing requires one explicit scalar GET parameter, reviewed xss-polyglot-ultimate list, Dalfox verifier and max_candidates 1")
+		}
+	}
 	if p := s.PathTraversal; p != nil {
+		if s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil {
+			return fmt.Errorf("request may enable only one wordlist-driven check at a time")
+		}
 		if p.Parameter == "" || sensitiveInput(p.Parameter) || len(p.Marker) < 8 || len(p.Marker) > 256 || strings.ContainsAny(p.Marker, "\r\n") {
 			return fmt.Errorf("path traversal check requires a parameter and unique 8-256 byte marker")
 		}
@@ -744,6 +764,117 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 	}
 }
 
+func (e *Engine) fuzzXSSPayload(ctx context.Context, contextID string, spec RequestSpec, baseline response) {
+	p := spec.XSSPayloadFuzzing
+	if p == nil {
+		return
+	}
+	source := e.options.WordlistSource
+	if source == nil {
+		source = wordlists.Manager{Dir: e.options.WordlistsDir}
+	}
+	selected, input, deduplicated, filtered, limited, digest, err := source.XSSPayloads(p.Wordlist, p.MaxCandidates)
+	run := model.WordlistRun{ID: p.Wordlist, Mode: "xss-payload-fuzzing", SHA256: digest, InputEntries: input, Deduplicated: deduplicated, Filtered: filtered, Selected: len(selected), Limited: limited}
+	index := len(e.result.WordlistRuns)
+	e.result.WordlistRuns = append(e.result.WordlistRuns, run)
+	if err != nil || len(selected) != 1 {
+		e.result.WordlistRuns[index].StopReason = "wordlist-unavailable-or-invalid"
+		e.issue("coverage", spec.URL, "reviewed XSS candidate list unavailable or invalid")
+		return
+	}
+	baseControl, requestErr := e.http.request(ctx, spec, stageCrawl)
+	if requestErr != nil {
+		e.fetchIssue("xss-payload-control", spec.URL, requestErr)
+		e.stopContentDiscovery(index, len(selected), requestErr)
+		return
+	}
+	baseSig := contentResponseSignature(baseline, spec.URL)
+	controlSig := contentResponseSignature(baseControl, spec.URL)
+	if spec.TokenField != "" {
+		baseline.Body = normalizeHTMLToken(baseline.Body, spec.TokenField)
+		baseControl.Body = normalizeHTMLToken(baseControl.Body, spec.TokenField)
+		baseSig = contentResponseSignature(baseline, spec.URL)
+		controlSig = contentResponseSignature(baseControl, spec.URL)
+	}
+	if baseline.Truncated || baseControl.Truncated || baseline.Status != baseControl.Status || baseSig != controlSig {
+		e.result.WordlistRuns[index].StopReason = "unstable-baseline-control"
+		e.result.WordlistRuns[index].Untried = 1
+		e.issue("coverage", spec.URL, "XSS payload check stopped because the repeated baseline was unstable or truncated")
+		return
+	}
+	candidate := selected[0]
+	if strings.Contains(string(baseline.Body), candidate) || strings.Contains(string(baseControl.Body), candidate) {
+		e.result.WordlistRuns[index].StopReason = "candidate-present-in-baseline"
+		e.result.WordlistRuns[index].Untried = 1
+		return
+	}
+	probe, supported := setRequestValue(spec, p.Parameter, candidate)
+	if !supported {
+		e.result.WordlistRuns[index].StopReason = "parameter-unsupported"
+		e.result.WordlistRuns[index].Untried = 1
+		return
+	}
+	probe.XSSPayloadFuzzing = nil
+	first, firstErr := e.http.request(ctx, probe, stageCrawl)
+	if firstErr != nil {
+		e.fetchIssue("xss-payload-candidate", spec.URL, firstErr)
+		e.stopContentDiscovery(index, 1, firstErr)
+		return
+	}
+	e.result.WordlistRuns[index].Tried = 1
+	if first.Truncated || first.Status < 200 || first.Status >= 300 || !strings.Contains(strings.ToLower(first.Header.Get("Content-Type")), "html") || !bytes.Contains(first.Body, []byte(candidate)) {
+		e.result.WordlistRuns[index].Untried = 0
+		e.result.WordlistRuns[index].StopReason = "no-stable-raw-html-reflection"
+		return
+	}
+	second, secondErr := e.http.request(ctx, probe, stageCrawl)
+	if secondErr != nil {
+		e.fetchIssue("xss-payload-confirm", spec.URL, secondErr)
+		e.stopContentDiscovery(index, 1, secondErr)
+		return
+	}
+	if second.Truncated || second.Status != first.Status || !strings.Contains(string(second.Body), candidate) {
+		e.result.WordlistRuns[index].StopReason = "unstable-candidate-reflection"
+		return
+	}
+	firstNorm, secondNorm := first, second
+	if spec.TokenField != "" {
+		firstNorm.Body = normalizeHTMLToken(firstNorm.Body, spec.TokenField)
+		secondNorm.Body = normalizeHTMLToken(secondNorm.Body, spec.TokenField)
+	}
+	firstSig := contentResponseSignature(firstNorm, probe.URL)
+	secondSig := contentResponseSignature(secondNorm, probe.URL)
+	for _, variant := range []string{candidate, url.QueryEscape(candidate), html.EscapeString(candidate)} {
+		if variant != "" {
+			firstSig = strings.ReplaceAll(firstSig, variant, "<ANUBIS_XSS_CANDIDATE>")
+			secondSig = strings.ReplaceAll(secondSig, variant, "<ANUBIS_XSS_CANDIDATE>")
+		}
+	}
+	if firstSig != secondSig {
+		e.result.WordlistRuns[index].StopReason = "unstable-candidate-reflection"
+		return
+	}
+	e.result.WordlistRuns[index].Matches = 1
+	e.result.WordlistRuns[index].Untried = 0
+	e.result.WordlistRuns[index].StopReason = "stable-raw-html-reflection-dalfox-queued"
+	u, _ := url.Parse(spec.URL)
+	query := u.Query()
+	query.Set(p.Parameter, "[ANUBIS_VALUE]")
+	u.RawQuery = query.Encode()
+	e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{Method: http.MethodGet, ContextID: contextID, URL: redact.URL(u.String()), StatusCode: first.Status, ContentType: first.Header.Get("Content-Type"), Source: "wordlist:" + p.Wordlist})
+	alreadyQueued := false
+	for _, queued := range e.dalfoxCandidates {
+		if queued.URL == spec.URL && queued.Parameter == p.Parameter {
+			alreadyQueued = true
+			break
+		}
+	}
+	if allowed, _ := e.policy.Allows(spec.URL); allowed && !alreadyQueued {
+		e.dalfoxCandidates = append(e.dalfoxCandidates, DalfoxCandidate{URL: spec.URL, Parameter: p.Parameter, TokenSourceURL: spec.TokenSourceURL, TokenField: spec.TokenField})
+	}
+	e.issue("discovery", spec.URL, "one pinned SecLists XSS candidate produced stable raw HTML reflection; queued for Dalfox verification, not a finding")
+}
+
 func parameterValueResponseSignature(r response, requestURL, parameter, value, tokenField string) string {
 	if tokenField != "" {
 		r.Body = normalizeHTMLToken(r.Body, tokenField)
@@ -1002,6 +1133,10 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 		e.verifyPathTraversal(ctx, contextID, spec, r)
 		e.discoverContentPaths(ctx, contextID, spec)
 		e.discoverParameterNames(ctx, contextID, spec, r)
+		if spec.XSSPayloadFuzzing != nil {
+			e.fuzzXSSPayload(ctx, contextID, spec, r)
+			continue // A stable corpus reflection is only a lead for the selected verifier.
+		}
 		if spec.ParameterFuzzing != nil {
 			e.fuzzParameterValues(ctx, contextID, spec, r)
 			continue // Candidate changes are leads; only the selected deterministic verifier runs.

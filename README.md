@@ -99,8 +99,8 @@ metrics describe this synthetic corpus only, not general scanner accuracy.
 external-tool tests. Details: [docs/labs.md](docs/labs.md).
 
 Curated SecLists wordlists are installed only when explicitly requested. LFI canary,
-content-path and parameter-name checks require explicit request-file entries; they
-do not run automatically during a normal crawl:
+content-path, parameter-name, and XSS candidate checks require explicit request-file
+entries; they do not run automatically during a normal crawl:
 
 ```sh
 ./bin/anubis --home ./anubis-data wordlists list
@@ -110,12 +110,15 @@ do not run automatically during a normal crawl:
 ./bin/anubis --home ./anubis-data wordlists verify web-content-common
 ./bin/anubis --home ./anubis-data wordlists install web-parameter-names
 ./bin/anubis --home ./anubis-data wordlists verify web-parameter-names
+./bin/anubis --home ./anubis-data wordlists install xss-polyglot-ultimate
+./bin/anubis --home ./anubis-data wordlists verify xss-polyglot-ultimate
 ```
 
 Installation is user-local, requires no sudo, verifies the pinned SHA-256 and
 stores the upstream MIT notice. `wordlists update` re-fetches the same pinned
 manifest version; a newer upstream revision requires a reviewed Anubis manifest
-change. These list payloads are not automatically sent to targets.
+change. A list is sent to a target only when an operator selects a supported check
+in a request file.
 
 ## Scan and read evidence
 
@@ -317,6 +320,30 @@ fetches consume the same global and Dalfox tool budgets. A refresh failure stops
 the active Dalfox process. Requests to the bound route without the selected
 parameter exactly once are denied before upstream. Credentials and token values
 remain runtime-only.
+
+### SecLists XSS candidate to Dalfox
+
+An opt-in request-file mode uses one pinned SecLists alert-only polyglot as a
+bounded reflection lead, then queues only that exact GET parameter for Dalfox.
+It requires an explicit scalar query parameter, the reviewed list ID, Dalfox as
+the verifier, and `max_candidates: 1`:
+
+```json
+[{"url":"https://authorized.example/search?q=baseline",
+  "method":"GET",
+  "xss_payload_fuzzing":{"parameter":"q",
+    "wordlist":"xss-polyglot-ultimate","verifier":"dalfox",
+    "max_candidates":1}}]
+```
+
+The candidate is sent once and repeated only after raw reflection in an HTML
+response. Escaped, non-HTML, truncated, unstable, or baseline-present responses
+do not queue Dalfox. A stable reflection is not an XSS finding; Dalfox output
+remains `potential` until the operator reproduces it. The mode supports the same
+request-level `token_source_url` and `token_field` refresh flow as other explicit
+GET fuzzing. Install the reviewed corpus first with
+`anubis wordlists install xss-polyglot-ultimate`. Anubis does not launch a browser
+for this check.
 
 To send stable HTML response leads to managed Dalfox instead of the built-in SQLi
 check, set `"verifier":"dalfox"` in `parameter_fuzzing`. Anubis restricts this

@@ -1,5 +1,29 @@
 # Current progress
 
+## 2026-11-01 — pinned SecLists XSS lead to Dalfox
+
+Added the pinned SecLists `Fuzzing/XSS/Polyglots/XSS-Polyglot-Ultimate-0xsobky.txt`
+entry (commit `00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, SHA-256
+`d6f617a3d1eb534319b789f95e32afb75dbcffd1a5b08f96d8b325e4be260942`). New explicit
+request-file mode `xss_payload_fuzzing` accepts exactly one non-sensitive scalar
+GET parameter and one candidate; it requires the reviewed list ID and Dalfox.
+Only stable raw reflection in a 2xx HTML response queues the selected parameter.
+Escaped/non-HTML responses are suppressed; corpus matches never create findings.
+No browser runs.
+
+Local authenticated DVWA harness `scripts/train-seclists-xss.py`: security `low`
+selected/tried/matched one candidate, queued Dalfox, and produced one potential
+Dalfox result (`268ed4af87f0a379d83000fd`, 27 requests, 9 Dalfox gateway requests).
+`impossible` selected/tried one, matched zero, and ran no Dalfox
+(`06aa9684126eada5d5cf4b4f`, 16 requests). Session and CSRF values were absent
+from output and artifacts. Dalfox output remains potential; browser execution and
+operator reproduction are still required for a final XSS verdict.
+
+After this change: focused tests, `make check` (vet + race), build, the 67-case
+labelled benchmark (67/67), and seven-app curriculum passed. Curriculum summary:
+`20261101T154445-curriculum`; all seven seeds reached and every scan remained
+partial. No external target ran.
+
 ## 2026-11-01 — per-request token binding for Dalfox
 
 Gateway now accepts an ephemeral binding for the exact same-origin target route,
@@ -22,6 +46,18 @@ After this change, targeted tests, full `make check` (vet + race suite), `make b
 `20261101T153450-curriculum` reached all seven seeds; all scans remain partial. No
 external target was scanned. Next: evaluate reviewed SecLists XSS/SQLi candidate
 corpora and continue the explicit-scope operational gates.
+
+## 2026-11-01 — SecLists corpus policy clarified
+
+Architecture now explicitly defines SecLists as a curated, vulnerability-class
+source rather than a global payload dump: reviewed LFI subsets require a bounded
+operator-selected parameter and marker; XSS candidates must go through Dalfox;
+SQLi should prefer sqlmap's own deterministic payload strategy and exclude generic
+write, stacked-statement, and time-delay candidates. Every new list requires an
+immutable commit/path/hash, attribution, hard limits, request-budget accounting,
+and positive/patched lab controls. Credential brute-force lists remain out of scope.
+The next implementation task remains evaluation of a low-impact XSS corpus and
+its paired verifier/control lessons.
 
 ## 2026-11-01 — authenticated POST XSS pair on VulnNodeApp
 

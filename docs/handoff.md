@@ -6,7 +6,14 @@ serah terima. Source checkpoint terbaru tercatat di [checkpoints](checkpoints.md
 Dokumen ini melengkapi TODO dengan konteks lingkungan dan batas desain.
 
 Current continuation (2026-11-01):
-[hermes.md](hermes.md) is the latest session log: list-driven, hash-pinned SecLists
+[hermes.md](hermes.md) is the latest session log: pinned SecLists XSS alert-only
+candidate is integrated as explicit `xss_payload_fuzzing` and queues only stable raw
+HTML reflection for Dalfox; authenticated DVWA low/impossible integration passed
+with one potential on low, zero leads on patched, and no session/CSRF leakage.
+Validation: race suite, build, benchmark 67/67, and seven-app curriculum reached
+all seeds (all scans partial; summary `20261101T154445-curriculum`). Next continue
+the open prioritized TODO; do not infer target scope or run external assessment.
+Earlier continuation includes list-driven, hash-pinned SecLists
 LFI canary verifier, opt-in GET content-path discovery with stable soft-404
 controls, and opt-in GET parameter-name discovery routed to deterministic checks
 (Juice Shop exact-`q` positive SQLi); method-aware

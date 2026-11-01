@@ -1,5 +1,20 @@
 # Development checkpoints
 
+## 2026-11-01 — pinned SecLists XSS corpus and Dalfox lead path
+
+Added manifest entry `xss-polyglot-ultimate` from the exact pinned SecLists
+XSS polyglot file (commit `00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, SHA-256
+`d6f617a3d1eb534319b789f95e32afb75dbcffd1a5b08f96d8b325e4be260942`). Explicit
+request-file mode requires one scalar GET parameter, the reviewed list, Dalfox and
+one candidate. Only repeated raw HTML reflection queues Dalfox; no corpus match
+creates a finding and browser execution remains manual.
+
+Validation: `make check`, build, 67/67 labelled benchmark, targeted manager/engine
+tests, and `scripts/train-seclists-xss.py` against authenticated DVWA low/impossible.
+Low queued one Dalfox potential; impossible produced no lead. Seven-app curriculum
+reached all seeds in `20261101T154445-curriculum`; all scans partial. Commit follows
+as the local source checkpoint. No external target was assessed.
+
 ## Per-request token binding for Dalfox — 2026-11-01
 
 The CLI now registers ephemeral, exact same-origin route/selected-parameter token

@@ -178,9 +178,18 @@ make those checks part of Anubis.
 - [x] Setelah gateway token-aware: `make check`, build, benchmark 67/67 dan
   curriculum tujuh app lulus seed-reach gate, summary
   `20261101T153450-curriculum`. Semua scan parsial; hasil bukan klaim clean.
-- [ ] Evaluasi daftar SecLists khusus XSS/SQLi sebagai sumber kandidat saja;
-  teruskan kandidat ke Dalfox/sqlmap atau verifier deterministik terkait, jangan
-  anggap kecocokan payload sebagai finding.
+- [x] Implementasikan corpus SecLists berdasarkan kelas bug, bukan sebagai satu
+  daftar payload global. XSS memakai satu polyglot alert-only pinned dan lead raw
+  HTML stabil hanya diteruskan ke Dalfox; paired DVWA low/impossible menghasilkan
+  satu lead/potential pada low dan nol pada patched. Hash, ID, GET scalar, Dalfox,
+  dan limit satu dikunci di selector/validator. Harness:
+  `python3 scripts/train-seclists-xss.py`; scan IDs
+  `268ed4af87f0a379d83000fd` / `06aa9684126eada5d5cf4b4f`. SQLi generic payload
+  lists tetap tidak direplay; sqlmap menentukan probes terkontrol. Detail:
+  [arsitektur](architecture.md#wordlist-and-payload-provenance).
+- [x] Setelah perubahan: focused tests, `make check` (vet + full race), build,
+  benchmark 67/67 dan seven-app curriculum lulus seed-reach; summary
+  `20261101T154445-curriculum`. Semua scan tetap partial, bukan clean results.
 - [x] Wordlist jobs di-schedule round-robin: satu kandidat per entry per putaran;
   regression test membuktikan urutan A1,B1,A2,B2.
 - [x] Pertahankan provenance: manifest memuat pin commit upstream, path, SHA-256,

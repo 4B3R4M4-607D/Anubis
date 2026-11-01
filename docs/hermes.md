@@ -1,5 +1,35 @@
 # Hermes development log
 
+## Follow-up — pinned SecLists XSS lead to Dalfox (2026-11-01)
+
+Reviewed and pinned SecLists `Fuzzing/XSS/Polyglots/XSS-Polyglot-Ultimate-0xsobky.txt`
+at commit `00f80ec9cc39bed63ee40cf6805a6b1b77e87644`, SHA-256
+`d6f617a3d1eb534319b789f95e32afb75dbcffd1a5b08f96d8b325e4be260942` (one 145-byte
+line). The wordlist manager only exposes this reviewed single alert-only candidate,
+and only with `max_candidates=1`. New request-file mode `xss_payload_fuzzing`
+requires one explicit non-sensitive scalar GET parameter and `verifier=dalfox`.
+Two baseline requests must be stable; Anubis queues only repeated raw reflection
+from a 2xx HTML response. Escaped, non-HTML, truncated, unstable, or baseline-present
+responses fail closed. The corpus match is not a finding, and no browser runs.
+Generic SQLi corpora remain excluded from automatic replay; sqlmap owns its
+controlled deterministic probe strategy.
+
+`scripts/train-seclists-xss.py` passed against authenticated DVWA low/impossible.
+Low scan `268ed4af87f0a379d83000fd`: 27 requests, one pinned candidate matched,
+nine Dalfox gateway requests and one potential Dalfox result. Impossible scan
+`06aa9684126eada5d5cf4b4f`: 16 requests, candidate tried, zero matches and no
+Dalfox invocation. Session and directly captured CSRF values were not present in
+CLI output or any artifact. The app's impossible control is meaningful for output
+escaping; the observed result does not establish browser execution. Manager,
+selector, request validation, raw-reflection positive and escaped negative tests
+pass.
+
+Validation after feature: focused Go tests, `make check` (vet + race), `make build`,
+benchmark 67/67 and all seven local app seeds reached in
+`20261101T154445-curriculum`; all seven scans are partial. No external target ran.
+Next: continue the remaining TODO and operational readiness gates; external scope
+must still be explicit and validated before any assessment.
+
 ## Follow-up — per-request token binding for Dalfox (2026-11-01)
 
 Implemented ephemeral gateway token-route bindings for selected parameter-fuzz

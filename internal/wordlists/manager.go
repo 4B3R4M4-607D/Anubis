@@ -85,6 +85,14 @@ var Manifest = []Entry{{
 	Bytes:  64, Lines: 32, Category: "fuzzing/parameter-value",
 	Purpose: "opt-in single-character GET parameter robustness candidates; response changes are leads for deterministic verification",
 	License: "MIT (repository license; preserve upstream notice)", Attribution: "Daniel Miessler / SecLists",
+}, {
+	ID: "xss-polyglot-ultimate", Repository: "https://github.com/danielmiessler/SecLists",
+	Commit: "00f80ec9cc39bed63ee40cf6805a6b1b77e87644",
+	Path:   "Fuzzing/XSS/Polyglots/XSS-Polyglot-Ultimate-0xsobky.txt",
+	SHA256: "d6f617a3d1eb534319b789f95e32afb75dbcffd1a5b08f96d8b325e4be260942",
+	Bytes:  145, Lines: 1, Category: "fuzzing/xss",
+	Purpose: "single alert-only reflection candidate; stable raw reflection is a lead for Dalfox, never a finding",
+	License: "MIT (repository license; preserve upstream notice)", Attribution: "Daniel Miessler / SecLists",
 }}
 
 func (m Manager) client() *http.Client {
@@ -250,6 +258,47 @@ func (m Manager) ParameterValues(id, contains, exact string, limit int) (selecte
 		selected = selected[:limit]
 	}
 	return
+}
+
+// XSSPayloads exposes only the individually reviewed, one-entry, alert-only
+// SecLists polyglot. It is a lead generator for Dalfox, never a finding source.
+func (m Manager) XSSPayloads(id string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
+	if id != "xss-polyglot-ultimate" || limit != 1 {
+		err = fmt.Errorf("XSS candidate selection requires the reviewed xss-polyglot-ultimate list and max_candidates 1")
+		return
+	}
+	e, err := m.entry(id)
+	if err != nil {
+		return
+	}
+	if err = m.Verify(id); err != nil {
+		return
+	}
+	b, readErr := os.ReadFile(m.path(e))
+	if readErr != nil {
+		err = readErr
+		return
+	}
+	input = 1
+	candidate := strings.TrimSuffix(string(b), "\n")
+	if !safeXSSPolyglot(candidate) {
+		filtered = 1
+		return
+	}
+	selected = []string{candidate}
+	digest = e.SHA256
+	return
+}
+
+func safeXSSPolyglot(candidate string) bool {
+	lower := strings.ToLower(candidate)
+	if len(candidate) != 144 || strings.ContainsAny(candidate, "\r\n\x00") || strings.Contains(lower, "http") ||
+		strings.Contains(lower, "cookie") || strings.Contains(lower, "fetch") ||
+		strings.Contains(lower, "xmlhttprequest") || strings.Contains(lower, "localstorage") ||
+		strings.Contains(lower, "sessionstorage") {
+		return false
+	}
+	return strings.Contains(lower, "javascript:") && strings.Contains(lower, "onclick=alert()") && strings.Contains(lower, "onload=alert()")
 }
 
 func (m Manager) selectCandidates(id, contains string, limit int, normalize func(string) (string, bool), exact ...bool) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {

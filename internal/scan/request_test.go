@@ -365,6 +365,14 @@ func (f fixtureWordlist) ParameterValues(id, contains, exact string, limit int) 
 	return selected, len(values), 0, 0, max(0, len(values)-len(selected)), "fixture-sha256", nil
 }
 
+func (f fixtureWordlist) XSSPayloads(id string, limit int) ([]string, int, int, int, int, string, error) {
+	values := append([]string(nil), f.candidates...)
+	if len(values) > limit {
+		values = values[:limit]
+	}
+	return values, len(f.candidates), 0, 0, max(0, len(f.candidates)-len(values)), "fixture-sha256", nil
+}
+
 func TestContentDiscoveryValidationRequiresBoundedQuerylessGETDirectory(t *testing.T) {
 	valid := RequestSpec{URL: "http://lab.example/", Method: "GET", ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "admin", MaxCandidates: 5}}
 	if err := validateRequest(valid); err != nil {
@@ -408,6 +416,89 @@ func TestParameterFuzzingRequiresExplicitBoundedGETParameter(t *testing.T) {
 		ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", Verifier: "dalfox", MaxCandidates: 1}}
 	if err := validateRequest(tokenAwareDalfox); err != nil {
 		t.Fatalf("valid token-aware Dalfox candidate rejected: %v", err)
+	}
+}
+
+func TestXSSPayloadFuzzingRequiresOneBoundedGETParameterAndDalfox(t *testing.T) {
+	valid := RequestSpec{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet,
+		XSSPayloadFuzzing: &XSSPayloadFuzzingSpec{Parameter: "q", Wordlist: "xss-polyglot-ultimate", Verifier: "dalfox", MaxCandidates: 1}}
+	if err := validateRequest(valid); err != nil {
+		t.Fatalf("valid XSS candidate spec rejected: %v", err)
+	}
+	cases := []RequestSpec{
+		{URL: "http://lab.example/search?q=one&q=two", Method: http.MethodGet, XSSPayloadFuzzing: valid.XSSPayloadFuzzing},
+		{URL: valid.URL, Method: http.MethodPost, XSSPayloadFuzzing: valid.XSSPayloadFuzzing},
+		{URL: valid.URL, Method: http.MethodGet, XSSPayloadFuzzing: &XSSPayloadFuzzingSpec{Parameter: "password", Wordlist: "xss-polyglot-ultimate", Verifier: "dalfox", MaxCandidates: 1}},
+		{URL: valid.URL, Method: http.MethodGet, XSSPayloadFuzzing: &XSSPayloadFuzzingSpec{Parameter: "q", Wordlist: "other", Verifier: "dalfox", MaxCandidates: 1}},
+		{URL: valid.URL, Method: http.MethodGet, XSSPayloadFuzzing: &XSSPayloadFuzzingSpec{Parameter: "q", Wordlist: "xss-polyglot-ultimate", Verifier: "none", MaxCandidates: 1}},
+		{URL: valid.URL, Method: http.MethodGet, XSSPayloadFuzzing: &XSSPayloadFuzzingSpec{Parameter: "q", Wordlist: "xss-polyglot-ultimate", Verifier: "dalfox", MaxCandidates: 2}},
+	}
+	for _, spec := range cases {
+		if err := validateRequest(spec); err == nil {
+			t.Fatalf("invalid XSS candidate spec accepted: %+v", spec.XSSPayloadFuzzing)
+		}
+	}
+}
+
+func TestSecListsXSSRawReflectionQueuesOnlyDalfoxLead(t *testing.T) {
+	const candidate = `jaVasCript:/*-/*\` + "`" + `/*\` + "`" + `/*'/*"/**/(/* */oNcliCk=alert() )//%0D%0A%0d%0a//</stYle/</titLe/</teXtarEa/</scRipt/--!>\x3csVg/<sVg/oNloAd=alert()//>\x3e`
+	for _, escaped := range []bool{false, true} {
+		t.Run(fmt.Sprintf("escaped_%v", escaped), func(t *testing.T) {
+			requests := 0
+			candidateRequests := 0
+			e, err := New(Options{Include: []string{"http://lab.example/search"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 20,
+				WordlistSource: fixtureWordlist{candidates: []string{candidate}},
+				Requests: []RequestSpec{{URL: "http://lab.example/search?q=baseline", Method: http.MethodGet,
+					XSSPayloadFuzzing: &XSSPayloadFuzzingSpec{Parameter: "q", Wordlist: "xss-polyglot-ultimate", Verifier: "dalfox", MaxCandidates: 1}}},
+				Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+					requests++
+					body := "<html><p>safe</p></html>"
+					if q := r.URL.Query().Get("q"); q == candidate {
+						candidateRequests++
+						if escaped {
+							body = "<html><p>" + html.EscapeString(q) + "</p></html>"
+						} else {
+							body = "<html><p>" + q + "</p></html>"
+						}
+					}
+					return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html; charset=utf-8"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+				})})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := e.Run(context.Background())
+			serialized, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(serialized), candidate) {
+				t.Fatal("raw SecLists payload was persisted in result JSON")
+			}
+			if len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Tried != 1 {
+				t.Fatalf("XSS corpus run missing accounting: %+v", r.WordlistRuns)
+			}
+			queued := e.DalfoxCandidates()
+			if escaped {
+				if r.WordlistRuns[0].Matches != 0 || len(queued) != 0 {
+					t.Fatalf("escaped response became XSS lead: run=%+v queued=%+v", r.WordlistRuns[0], queued)
+				}
+			} else {
+				if r.WordlistRuns[0].Matches != 1 || len(queued) != 1 || queued[0].Parameter != "q" || queued[0].URL != "http://lab.example/search?q=baseline" {
+					t.Fatalf("stable raw reflection did not queue exact Dalfox lead: run=%+v queued=%+v", r.WordlistRuns[0], queued)
+				}
+				if candidateRequests != 2 {
+					t.Fatalf("raw reflection was not repeated for stability: %d requests", candidateRequests)
+				}
+			}
+			for _, finding := range r.Findings {
+				if finding.Status == "potential" || finding.Status == "verified" {
+					t.Fatalf("corpus match became a vulnerability finding before Dalfox: %+v", finding)
+				}
+			}
+			if requests == 0 {
+				t.Fatal("expected local fixture requests")
+			}
+		})
 	}
 }
 
