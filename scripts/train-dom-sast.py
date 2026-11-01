@@ -18,6 +18,22 @@ RUN.mkdir(parents=True, mode=0o700)
 SOURCES = {
     "positive.js": "const localProbe = location.hash.slice(1); document.body.innerHTML = localProbe;",
     "patched.js": "const localProbe = location.hash.slice(1); document.body.textContent = localProbe;",
+    # Classic script (sloppy mode) that the module parse rejects with the 'with'
+    # diagnostic: the non-strict fallback must still produce the sink warning.
+    "legacy-sink.js": (
+        "function render(form) {\n"
+        "  with (form) {\n"
+        "    document.body.innerHTML = '<b>' + value + '</b>';\n"
+        "  }\n"
+        "}\n"
+    ),
+    "legacy-safe.js": (
+        "function render(form) {\n"
+        "  with (form) {\n"
+        "    document.body.textContent = value;\n"
+        "  }\n"
+        "}\n"
+    ),
 }
 
 
@@ -33,7 +49,10 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         if path in ("", "index.html"):
-            body = b"<script src='/positive.js'></script><script src='/patched.js'></script>"
+            body = (
+                b"<script src='/positive.js'></script><script src='/patched.js'></script>"
+                b"<script src='/legacy-sink.js'></script><script src='/legacy-safe.js'></script>"
+            )
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
             self.send_header("Content-Length", str(len(body)))
@@ -79,12 +98,18 @@ stage = next((item for item in result.get("tool_stages", []) if item.get("name")
 findings = [item for item in result.get("findings", []) if str(item.get("tool", "")).startswith("eslint-no-unsanitized/")]
 positive = [item for item in findings if item.get("url", "").endswith("/positive.js")]
 patched = [item for item in findings if item.get("url", "").endswith("/patched.js")]
-if stage.get("status") != "completed" or stage.get("input_count") != 2:
-    raise SystemExit(f"DOM SAST did not analyze both fixture inputs: {stage}")
+legacy_positive = [item for item in findings if item.get("url", "").endswith("/legacy-sink.js")]
+legacy_safe = [item for item in findings if item.get("url", "").endswith("/legacy-safe.js")]
+if stage.get("status") != "completed" or stage.get("input_count") != 4:
+    raise SystemExit(f"DOM SAST did not analyze all four fixture inputs: {stage}")
 if len(positive) != 1 or positive[0].get("status") != "potential":
     raise SystemExit(f"expected one potential on unsafe innerHTML control: {positive}")
 if patched:
     raise SystemExit(f"textContent control produced a DOM SAST finding: {patched}")
+if len(legacy_positive) != 1 or legacy_positive[0].get("status") != "potential":
+    raise SystemExit(f"classic-script 'with' fallback did not keep the sink rule: {legacy_positive}")
+if legacy_safe:
+    raise SystemExit(f"classic-script textContent control produced a finding: {legacy_safe}")
 for finding in findings:
     if finding.get("status") != "potential":
         raise SystemExit("DOM sink warnings must remain potential findings")
@@ -103,6 +128,8 @@ summary = {
     "dom_sast_stage": stage,
     "positive_potential_count": len(positive),
     "patched_finding_count": len(patched),
+    "legacy_script_potential_count": len(legacy_positive),
+    "legacy_script_safe_finding_count": len(legacy_safe),
     "all_dom_findings_are_potential": all(item.get("status") == "potential" for item in findings),
     "source_artifact_check": "passed",
     "scope": "ephemeral 127.0.0.1 vulnerable/patched fixture",

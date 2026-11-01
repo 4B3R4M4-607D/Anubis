@@ -1,5 +1,44 @@
 # Development checkpoints
 
+## 2026-11-02 — OAST collection/injection/correlation and classic-script fixtures
+
+Added the `internal/oast` package: 128-bit tokens bound to scan id, request context
+id, method and parameter with an expiry window; a loopback-only bounded collector
+(method, path prefix, query key names, peer, timestamp; max 4096 hits / 64 per
+token); correlation that aggregates duplicates and separates unknown/expired/
+outside-window hits; and private (0600, schema 1) registry/hit files. Engine gained
+the request-file `oast_probe` block, `--oast-callback`/`--oast-hits`/`--oast-wait`,
+`artifacts/<scan>/oast-registry.json` and `result.json.oast` accounting. CLI gained
+`oast serve` (collection only) and `oast correlate` (verdict only); matches are
+`potential` leads that never become `verified`.
+
+Also added DOM SAST classic-script fixtures: adapter tests for rule firing after the
+fallback (script-mode positions, no raw message/source in artifacts), mixed module
+syntax plus `with` staying partial, empty/failed/garbage fallback staying partial,
+and cancellation during the fallback staying a coverage gap; plus
+`legacy-sink.js`/`legacy-safe.js` in the real-tool harness (scan
+`9a067f3b320530f7fd47e73a` → 4 inputs, one potential per unsafe file, none on the
+controls; fresh run `386fdd0f4dd437109f85fd94`).
+
+End-to-end OAST proof on a loopback SSRF-like fixture via
+`python3 scripts/train-oast-ssrf.py`: positive `c29f63023d5555c01769feec`
+(11 requests, 1 matched token, 1 potential), control
+`eba01c5606b413e0ef94e748` (0 findings), standalone correlate reproduced the same
+result, registry 0600, no credential material in the collector summary. Public
+providers and SSRF impact remain unproven.
+
+Minified-bundle evaluation: Semgrep 1.183.0 fails on Juice Shop `main.js`
+(1,242,633 B) with code 3 and zero results while the pinned ESLint DOM SAST stage
+parsed it and reported seven sink leads (scan `1c4b98c9f4ee486493695a53`). Semgrep
+coverage stays `partial`; no promotion. JSON API lesson re-run with API assertions
+on the VulnerableApp positive/prepared pair (scan `c321c5a082b19cb40724516e`):
+one verified error-based SQLi, zero on the control, `application/json` recorded,
+JSON echo never promoted.
+
+`make check` (vet + full race suite), `make build`, benchmark 69/69, and the
+seven-app curriculum `20261102T005412-curriculum` (7/7 seeds, 688 requests, all
+partial) passed. No external target or public OAST provider was contacted.
+
 ## 2026-11-02 — DOM SAST classic-script parser fallback
 
 Added a second pinned ESLint config for classic scripts and a narrow retry when

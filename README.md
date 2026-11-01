@@ -551,21 +551,54 @@ For Dalfox v3, Anubis skips page discovery and passes the unique query parameter
 names from each explicit URL, preventing unrelated form submissions. A tool stopped
 at its request quota is reported as a budget stop, not a clean result.
 
-OAST collection is explicit and outbound-only:
+OAST has three separate roles: collect, inject, and correlate.
 
 ```sh
+# 1. Collection: Anubis's own bounded loopback collector (no external provider)
+./bin/anubis --home ./anubis-data oast serve --listen 127.0.0.1:0 \
+  --duration 2m --out private/hits.json
+
+# ...or an operator-selected Interactsh provider, which polls outbound only
 ./bin/anubis --home ./anubis-data oast listen --server YOUR_PROVIDER_HOST --duration 2m
+
+# 2. Injection into one explicit, reversible request (request-file entry)
+#    {"url":"http://lab/fetch?url=placeholder","method":"GET",
+#     "oast_probe":{"parameter":"url","ttl_seconds":120}}
+./bin/anubis --home ./anubis-data scan --no-update --builtin-only \
+  --oast-callback http://127.0.0.1:PORT --oast-hits private/hits.json \
+  --oast-wait 5s --request-file private/requests.json http://lab/
+
+# 3. Verdict: map received callbacks back to the exact request and parameter
+./bin/anubis --home ./anubis-data oast correlate \
+  --registry anubis-data/artifacts/<scan>/oast-registry.json \
+  --hits private/hits.json --out private/correlation.json
 ```
 
-The collector prints a private payload-file path created after registration.
-Use its callback URL only in an authorized test. It polls the selected provider,
-keeps private session state, and writes protocol/ID/timestamp summaries. Event
-`full-id` values are matched exactly against the payloads generated in that
-session; each match includes a 1-based payload index. This still does not identify
-which scan/request used the payload, and callbacks are not promoted to findings.
-The listener does not automatically inject SSRF/blind-XSS probes. Provider
-unavailability and zero callbacks are not negative vulnerability results.
-Public-provider callback collection has not been end-to-end validated here.
+Injection rules: `oast_probe` needs an explicit parameter (or RFC 6901 JSON
+pointer) with exactly one scalar placeholder value, cannot be combined with other
+wordlist checks, refuses sensitive names, and is skipped when `--oast-callback` is
+absent (recorded as a coverage issue). Each token is 128-bit random, bound to the
+scan id, request context id, method and parameter, expires after `ttl_seconds`
+(default 600, max 3600), and is written to a private `oast-registry.json` (0600).
+
+What is sent: only the callback URL with the random token in its path is sent to
+the injected parameter. Anubis never sends target data, headers, cookies, bodies or
+findings to the collector. A collector stores only method, path prefix, query key
+names, peer address and timestamp; query values, headers and bodies are discarded.
+
+A matched callback is reported as a **potential** lead with the correlated request
+and parameter, and the evidence states that reception does not establish data
+access, protocol support or exploitability. Unknown, expired, duplicate and
+out-of-window callbacks are counted separately and never become findings. Silence
+is a coverage fact, not proof the target issued no out-of-band request. Nothing is
+promoted to `verified` by OAST.
+
+`oast listen` keeps private session state and writes protocol/ID/timestamp
+summaries; event `full-id` values are matched exactly against the payloads
+generated in that same session. It does not inject probes. Provider unavailability
+is a coverage gap, not a negative result. Public-provider callback collection has
+not been validated end-to-end on this host; the loopback collector and the
+correlation contract are validated locally (`python3 scripts/train-oast-ssrf.py`).
 
 Headless Dalfox remains disabled: source inspection of installed v2.13.0 shows
 its Chromium path constructs a separate context without the Anubis proxy allocator.

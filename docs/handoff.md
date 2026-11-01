@@ -1,6 +1,53 @@
 # Developer handoff
 
-## Current checkpoint — 2026-11-02
+## Current checkpoint — 2026-11-02 (OAST end-to-end, classic-script fixtures)
+
+OAST now has three separated roles and an end-to-end loopback proof. New
+`internal/oast` package: 128-bit tokens bound to scan id / request context id /
+method / parameter with an expiry window, a loopback-only bounded collector that
+stores only method, path prefix, query key names, peer and timestamp, correlation
+that aggregates duplicates and separates unknown/expired/outside-window hits, and
+private registry/hit files (0600, schema 1). Engine: request-file `oast_probe`
+(query/form name or JSON pointer, one scalar placeholder, never combined with other
+wordlist checks), flags `--oast-callback`/`--oast-hits`/`--oast-wait`, registry at
+`artifacts/<scan>/oast-registry.json`, `result.json.oast` accounting. CLI:
+`oast serve` (collector only) and `oast correlate` (verdict only). Matches are
+`potential` leads only; nothing is promoted to `verified`.
+
+Evidence: `python3 scripts/train-oast-ssrf.py` — positive scan
+`c29f63023d5555c01769feec` (11 requests, 1 matched token, 1 potential), control
+`eba01c5606b413e0ef94e748` (0 findings), standalone correlate reproduced the result,
+registry 0600, collector summary free of credential material. Summary:
+`anubis-data/training/20261102T004922-oast-ssrf/summary.json`. Public providers,
+public callback routing and SSRF impact remain unproven; the Docker labs are on an
+`internal` network with no host route, so the target-side proof uses a loopback
+fixture. Architecture: [architecture.md](architecture.md#oast-boundary-collection-injection-correlation).
+
+DOM SAST gained the missing classic-script fixtures: four adapter tests (rules fire
+after the fallback with script-mode positions; mixed module syntax plus `with` stays
+partial; empty/failed/garbage fallback stays partial; cancellation stops the run and
+stays a coverage gap) and `legacy-sink.js`/`legacy-safe.js` in
+`scripts/train-dom-sast.py`. Real-tool scan `9a067f3b320530f7fd47e73a`: stage
+completed, `input_count=4`, one potential on each unsafe file, none on the controls.
+
+Minified-bundle evaluation: Semgrep 1.183.0 fails to parse Juice Shop `main.js`
+(1,242,633 B) with code 3 and zero results (a 180 s timeout does not help) while the
+pinned ESLint DOM SAST stage parsed the same asset and emitted seven sink leads
+(scan `1c4b98c9f4ee486493695a53`). Semgrep coverage stays `partial`; no verdict
+promotion. See [dom-sast.md](dom-sast.md).
+
+JSON API lesson: the VulnerableApp positive/prepared pair was re-run with API
+assertions (scan `c321c5a082b19cb40724516e`): one `verified` error-based SQLi on the
+positive, zero on the prepared control, `application/json` recorded, JSON echo never
+promoted. Because Anubis sends a browser-like `Accept` header, the vulnerable
+endpoint returns an HTML error page for marker probes; that reflection stays a
+`potential` lead. bWAPP `sqli_1.php` at `security_level=high` is not a valid SQLi
+negative control (identical empty results), so it is not used.
+
+`make check` (vet + full race suite, including the new package), build and the
+69-case benchmark passed. Browser XSS (TODO §5) remains optional and unimplemented.
+
+## Prior checkpoint — 2026-11-02 (DOM SAST parser fallback)
 
 DOM SAST parser follow-up: the known DVWA `dvwaPage.js` failure was caused by
 parsing classic script as a strict ES module (`with` statement). A separately

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"anubis/internal/model"
+	"anubis/internal/oast"
 	"anubis/internal/redact"
 	"anubis/internal/scope"
 )
@@ -35,6 +36,7 @@ type Options struct {
 	WordlistSource                                 WordlistCandidateSource
 	Robots, Sitemap                                bool
 	APICatalog                                     bool
+	OASTCallback                                   string
 	Cookies                                        *SessionCookies
 	Include, Exclude                               []string
 	Threads, Rate, MaxPages, MaxDepth, MaxRequests int
@@ -71,6 +73,8 @@ type Engine struct {
 	sqlLimitNoted    bool
 	sqlBudgetNoted   bool
 	sqlSeen          map[string]bool
+	oastBase         string
+	oastRegistry     oast.Registry
 }
 
 type DalfoxCandidate struct {
@@ -245,8 +249,14 @@ func New(opts Options) (*Engine, error) {
 	if _, e = rand.Read(id); e != nil {
 		return nil, e
 	}
+	oastBase := ""
+	if opts.OASTCallback != "" {
+		if oastBase, e = oast.ValidateCallback(opts.OASTCallback); e != nil {
+			return nil, e
+		}
+	}
 	f := newFetcher(p, opts)
-	return &Engine{options: opts, policy: p, http: f, secrets: secrets, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", ToolRequestLimit: f.toolMaxRequests, Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
+	return &Engine{options: opts, policy: p, http: f, secrets: secrets, oastBase: oastBase, oastRegistry: oast.Registry{SchemaVersion: oast.SchemaVersion}, result: model.Result{ID: hex.EncodeToString(id), Started: time.Now().UTC(), Status: "running", ToolRequestLimit: f.toolMaxRequests, Endpoints: []model.Endpoint{}, Findings: []model.Finding{}, Issues: []model.Issue{}, Toolchain: map[string]string{"builtin": "0.2.0"}}, seenFindings: map[string]bool{}, JavaScript: map[string][]byte{}, scriptBases: map[string]map[string]bool{}, seenSurfaces: map[string]bool{}, exposed: map[string]bool{}, postFormSchemas: map[string]postFormSchema{}}, nil
 }
 
 func (e *Engine) ID() string              { return e.result.ID }

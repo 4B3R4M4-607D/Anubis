@@ -1,5 +1,64 @@
 # Current progress
 
+## 2026-11-02 (lanjutan) — OAST collect/inject/correlate, fixture classic-script, lesson API JSON
+
+**OAST end-to-end.** New `internal/oast` package: 128-bit tokens bound to
+`scan_id`/`request_id`/method/parameter with an expiry window, a loopback-only
+bounded collector (method, path prefix, query key names, peer, timestamp only;
+values/headers/bodies discarded; 4096 hits and 64 hits per token), correlation that
+aggregates duplicates and separates unknown/expired/outside-window hits, and
+private registry/hit files (0600, schema 1). Engine support: request-file block
+`oast_probe` (query/form name or JSON pointer, exactly one scalar placeholder,
+never combined with other wordlist checks, sensitive names rejected), new flags
+`--oast-callback`, `--oast-hits`, `--oast-wait`, registry persisted to
+`artifacts/<scan>/oast-registry.json`, and `result.json.oast` accounting. CLI:
+`oast serve` (collection only) and `oast correlate` (verdict only) keep collection
+separate from interpretation; `oast listen` remains the Interactsh path.
+
+Matched callbacks are `potential`/`medium` leads naming the correlated request and
+parameter, and the evidence states that reception does not establish data access or
+exploitability. Nothing becomes `verified`. Loopback harness
+`python3 scripts/train-oast-ssrf.py` passed: positive scan
+`c29f63023d5555c01769feec` (11 requests, one matched token, one potential), control
+scan `eba01c5606b413e0ef94e748` (zero findings), standalone `oast correlate`
+reproduced the same result, registry mode 0600, no credential material in the
+collector summary. Public-provider callbacks, cross-network routing and SSRF impact
+remain unproven. The Docker labs sit on an `internal` network with no host route, so
+target-triggered evidence used the loopback fixture instead.
+
+**DOM SAST classic-script fixtures.** Four adapter tests now cover: rules still fire
+after the `sourceType: script` fallback (with script-mode line/column and no raw
+message/source in evidence or artifacts), mixed module-only syntax plus `with`
+staying partial, empty/failed/garbage fallback staying partial, and cancellation
+during the fallback stopping the run and staying a coverage gap. The real-tool
+harness gained `legacy-sink.js`/`legacy-safe.js`: scan `9a067f3b320530f7fd47e73a`
+completed four inputs with one potential on each unsafe file and none on the two
+controls.
+
+**Minified bundle parser evaluation.** Semgrep 1.183.0 fails to parse Juice Shop's
+1,242,633-byte rolldown bundle (code 3, no span, zero results; a 180 s timeout does
+not help), while the pinned ESLint DOM SAST stage parsed the same asset and produced
+seven sink leads in scan `1c4b98c9f4ee486493695a53`. A synthetic modern minified
+fixture (top-level await, private field, static block) parses cleanly in ESLint and
+yields one correct warning; Semgrep reports positioned `PartialParsing` and still
+returns one taint result, and a 1.17 MB single-line file triggers a rule timeout
+rather than a syntax error. Semgrep coverage stays `partial`; no verdict promotion.
+
+**JSON API lesson.** `scripts/train-vulnerableapp-parameter-pair.py` now asserts API
+properties on the existing positive/patched pair: scan
+`c321c5a082b19cb40724516e` produced one `verified` error-based SQLI on
+`ErrorBasedSQLInjectionVulnerability/LEVEL_2` (parameter `id`), zero SQLi on the
+`UnionBasedSQLInjectionVulnerability/LEVEL_3` prepared control, recorded
+`application/json`, and never promoted a JSON echo. New measurement: because Anubis
+sends a browser-like `Accept` header, the vulnerable endpoint answers an HTML error
+page for marker probes, so that reflection remains a `potential` lead rather than a
+JSON observation. bWAPP `sqli_1.php` at `security_level=high` is not a valid SQLi
+negative control (identical empty result for a quoted value), so it is not used.
+
+Validation: `make check` (vet + full race suite, including `internal/oast`), build,
+and the 69-case benchmark (15/0/0/38 verified, reflection 5/0/0/4, API echo 1/0/0/1,
+coverage 2/0/0/3) passed. No external target or public OAST provider was contacted.
+
 ## 2026-11-02 — handle classic-script `with` in DOM SAST
 
 Reproduced the DVWA parser failure on `dvwa/js/dvwaPage.js`: ESLint's ES-module

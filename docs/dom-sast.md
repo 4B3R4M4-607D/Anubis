@@ -83,3 +83,35 @@ coverage limits. No external target was used.
   parse errors. Keep findings `potential`.
 - Any config/package change must preserve pinned provenance and user-local install
   behavior; no sudo or automatic network scan is needed for parser regression tests.
+
+## Classic-script fixture coverage (2026-11-02)
+
+`scripts/train-dom-sast.py` now also serves a classic-script pair inside an `with`
+block (`legacy-sink.js` assigns `innerHTML`, `legacy-safe.js` assigns
+`textContent`). All four assets are analysed in one run; the module parser rejects
+the two `with` files with the strict-mode diagnostic, the classic config re-runs
+only those files, and the unsafe one still produces one `no-unsanitized/property`
+warning at its script-mode position. Scan `9a067f3b320530f7fd47e73a` completed with
+`input_count=4`, one lead on each unsafe file (`positive.js`, `legacy-sink.js`) and
+none on the two controls. No source text or raw parser message appears in the
+artifacts.
+
+Adapter tests added for: rule firing after the fallback (with script-mode
+line/column preserved), mixed module-only syntax plus `with` staying `partial`,
+empty/failed/garbage fallback output staying `partial`, and cancellation during the
+fallback stopping the run and reporting a coverage gap rather than a clean file.
+
+## Minified bundle evaluation (2026-11-02)
+
+Semgrep 1.183.0 cannot parse Juice Shop's 1,242,633-byte rolldown bundle: it returns
+`Syntax error` (code 3) with no span and zero results, and `--timeout 180` does not
+change it. The pinned ESLint stage parses the same asset and reports seven sink
+leads (scan `1c4b98c9f4ee486493695a53`), so large-bundle sink coverage exists as an
+independent signal while Semgrep stays `partial`.
+
+A synthetic minified fixture using top-level `await`, a private class field and a
+`static {}` block parses cleanly in ESLint (one correct warning) and produces a
+positioned `PartialParsing` error in Semgrep while still returning one taint result.
+A 1.17 MB single-line file produces a Semgrep rule timeout instead of a syntax
+error, so both failure modes are size/latency as well as grammar related. No
+`sourceType` guessing is introduced, and sink leads are never promoted to XSS.

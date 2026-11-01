@@ -378,6 +378,7 @@ type RequestSpec struct {
 	ParameterDiscovery  *ParameterDiscoverySpec `json:"parameter_discovery,omitempty"`
 	ParameterFuzzing    *ParameterFuzzingSpec   `json:"parameter_fuzzing,omitempty"`
 	XSSPayloadFuzzing   *XSSPayloadFuzzingSpec  `json:"xss_payload_fuzzing,omitempty"`
+	OASTProbe           *OASTProbeSpec          `json:"oast_probe,omitempty"`
 	verifyOnlyParameter string
 }
 
@@ -530,6 +531,9 @@ func validateRequest(s RequestSpec) error {
 		if s.Method != http.MethodGet || s.Body != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || !parameterFuzzNamePattern.MatchString(p.Parameter) || sensitiveInput(p.Parameter) || p.Wordlist != "xss-polyglot-ultimate" || p.Verifier != "dalfox" || p.MaxCandidates != 1 || parseErr != nil || len(values[p.Parameter]) != 1 {
 			return fmt.Errorf("XSS payload fuzzing requires one explicit scalar GET parameter, reviewed xss-polyglot-ultimate list, Dalfox verifier and max_candidates 1")
 		}
+	}
+	if err := validateOASTProbe(s); err != nil {
+		return err
 	}
 	if p := s.PathTraversal; p != nil {
 		if s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil {
@@ -1420,9 +1424,22 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			e.issue("request", spec.URL, err.Error())
 			continue
 		}
+		injected, oastToken, oastErr := e.prepareOASTProbe(contextID, spec)
+		if oastErr != nil {
+			e.issue("oast", spec.URL, oastErr.Error())
+			continue
+		}
+		spec = injected
 		r, err := e.http.request(ctx, spec, stageVerify)
 		if err != nil {
 			e.fetchIssue("request", spec.URL, err)
+			continue
+		}
+		if oastToken != nil {
+			e.registerOASTToken(*oastToken)
+			// The injected callback value is not a fuzzable input: the request that
+			// carried it is the whole test. Callback correlation is a later stage.
+			e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{Method: spec.Method, ContextID: contextID, URL: redact.URL(oastToken.URL), StatusCode: r.Status, ContentType: r.Header.Get("Content-Type"), Source: "oast-probe"})
 			continue
 		}
 		e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{Method: spec.Method, ContextID: contextID, URL: redact.URL(spec.URL), StatusCode: r.Status, ContentType: r.Header.Get("Content-Type"), Source: "request-file"})

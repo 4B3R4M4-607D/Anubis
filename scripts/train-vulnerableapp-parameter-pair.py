@@ -100,6 +100,22 @@ def main():
     assert verified_positive, 'deterministic SQLi verifier did not reproduce VulnerableApp positive'
     assert not patched_sql, f'prepared control generated SQLi lead/finding: {patched_sql}'
 
+    # Both endpoints are JSON APIs; the unsafe one answers plain text (JSON body)
+    # for valid values and an HTML error page for a SQL error, the prepared one
+    # answers application/json.
+    content_types = sorted({entry.get('content_type', '') for entry in data.get('endpoints', [])
+                            if entry.get('source') == 'request-file'})
+    assert any('json' in value.lower() for value in content_types), \
+        f'JSON API content type was not recorded: {content_types}'
+    # A reachable JSON API must never promote an echo to a vulnerability. HTML
+    # error-page reflection stays a lead, JSON echo stays an observation.
+    json_echo_promoted = [finding for finding in data.get('findings', [])
+                          if 'JSON request input reflection' == finding.get('title')
+                          and finding.get('status') != 'observation']
+    assert not json_echo_promoted, f'JSON echo was promoted beyond an observation: {json_echo_promoted}'
+    reflections = [finding for finding in data.get('findings', [])
+                   if 'reflection' in finding.get('title', '').lower()]
+
     summary = {
         'service': 'vulnerableapp', 'scan_id': scan_id, 'status': data['status'],
         'requests': data['requests'], 'requests_by_stage': data.get('requests_by_stage', {}),
@@ -107,7 +123,12 @@ def main():
         'positive_sql_findings': [{'title': f['title'], 'status': f['status'], 'parameter': f.get('parameter')}
                                   for f in verified_positive],
         'patched_sql_findings': len(patched_sql),
+        'api_content_types': content_types,
+        'api_reflection_findings': [{'title': f['title'], 'status': f['status'], 'url': f['url'][:90]}
+                                     for f in reflections],
+        'json_echo_promoted': len(json_echo_promoted),
         'control': 'LEVEL_2 raw SQL error vs UnionBasedSQLInjectionVulnerability LEVEL_3 prepared query',
+        'note': 'the unsafe endpoint answers an HTML error page for marker probes because Anubis sends a browser-like Accept header; that reflection stays a potential lead',
     }
     summary_path = run_dir / 'summary.json'
     summary_path.write_text(json.dumps(summary, indent=2) + '\n')

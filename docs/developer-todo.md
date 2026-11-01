@@ -1,23 +1,17 @@
 # TODO developer berikutnya
 
-Terakhir diperbarui: 2026-11-02. Opt-in OpenAPI catalog probing tersedia (empat
-path umum per origin, GET saja, scoped dan budgeted); sweep tujuh app tidak
-menemukan katalog, jadi positive app-level masih terbuka. Parser DOM SAST kini
-punya fallback terpin untuk classic script `with`; sweep baru membuat DOM SAST
-complete pada semua tujuh app. Managed DOM SAST (ESLint 10.14.0 + Mozilla
-no-unsanitized 4.1.5) sudah masuk scan sebagai stage terpisah dan hanya menghasilkan
-`potential`. Fixture pasangan lulus; scan keseluruhan tetap `partial` karena gap
-discovery/budget lain. `make check`, build dan benchmark terbaru 69/69
-lulus; pasangan synthetic API JSON echo terukur 1/0/0/1 tanpa finding `potential`.
-DOM SAST `23d2e45`, triage `3d0100a`, toolchain probe fix `f6ee18e`. OAST
-provider/korelasi dan browser XSS masih terbuka. Dalfox doctor sekarang 10/10
-detected di data home default; integrated seven-lab tool replay + Nuclei fallback
-template provenance checkpoint `f5903f0`. Lihat §6 untuk inventory tiap home.
-Resource baseline: `20261101T192111-curriculum`.
-Replay tool tujuh lab terbaru `20261101T232913-tools-seven` selesai: semua di bawah
-90 request, cookies tidak bocor, dan seluruh scan partial; DVWA DOM SAST tetap partial
-karena fatal parser error. Ini hasil historis sebelum parser-mode fallback. Sesi
-terbaru dicatat di [hermes.md](hermes.md).
+Terakhir diperbarui: 2026-11-02 (sesi lanjutan). Jalur OAST kini lengkap dan
+terpisah: `oast serve` (kolektor loopback berbatas), injeksi `oast_probe` pada
+request-file dengan nonce unik + expiry, dan `oast correlate` sebagai verdict
+stage yang hanya menghasilkan `potential`. Bukti end-to-end memakai fixture
+loopback (`scripts/train-oast-ssrf.py`), bukan provider publik. Fixture
+classic-script `with` (positive/negative, fallback gagal, cancellation, module
+syntax campuran) menutup §5A-1; evaluasi parser bundle minified menutup §5A-2
+dengan Semgrep tetap `partial` dan DOM SAST sebagai sinyal independen. Lesson API
+JSON positif/patched (VulnerableApp LEVEL_2 vs LEVEL_3) dijalankan dengan SQLi
+`verified` dan nol pada kontrol. `make check`, build, benchmark 69/69 lulus.
+Browser XSS (§5) tetap opsional dan belum dikerjakan. Sesi terbaru dicatat di
+[hermes.md](hermes.md).
 Status: experimental alpha. Kerjakan berurutan; catat hasil dan hambatan di
 [progress.md](progress.md).
 
@@ -154,9 +148,14 @@ make those checks part of Anubis.
   exact `name`, satu kandidat pinned, token segar untuk impossible. Kedua level
   menemukan input; low mengantre satu potential XSS dan impossible nol. Ini bukan
   temuan XSS terverifikasi.
-- [ ] Lanjutkan parameter-name lessons hanya pada lab/endpoint yang memiliki query
+- [x] Lanjutkan parameter-name lessons hanya pada lab/endpoint yang memiliki query
   GET aman dengan known positive/patched controls; jangan mengirim fuzz ke callback
   receivers atau menyimpulkan tidak ada parameter dari root/prefix terbatas.
+  Dijalankan ulang pada pasangan VulnerableApp `id` (LEVEL_2 positif, LEVEL_3
+  prepared control) dengan list terpin dan batas 1 kandidat; scan
+  `c321c5a082b19cb40724516e`. Catatan baru: bWAPP `sqli_1.php` pada
+  `security_level=high` **bukan** kontrol negatif SQLi yang valid (low dan high
+  sama-sama memberi halaman kosong untuk nilai berkutip), jadi tidak dipakai.
 - [x] Audit semantic-name blocklist terhadap seluruh 6.453 entry SecLists. Tokenizer
   mengenali camelCase/acronym/underscore/hyphen dan compound berisiko tetap fail-closed;
   tests menutup `csrfToken`, `user_id`, `apiKey`, `deleteUser`, `profileFile`, serta
@@ -338,8 +337,15 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   query-bearing, cross-origin, protocol-relative, arbitrary text dan action path
   difilter. Cap 12 level/100 unique; coverage issue mencatat filter/limit. Synthetic
   engine control positif/negatif lulus; app-level positive masih terbuka.
-- [ ] Lanjutkan API lessons hanya dengan request reversible dan session fixture;
+- [x] Lanjutkan API lessons hanya dengan request reversible dan session fixture;
   jangan mengirim method/body yang belum memiliki kontrol lab jelas.
+  Lesson API JSON nyata dijalankan pada pasangan VulnerableApp
+  (`ErrorBasedSQLInjectionVulnerability/LEVEL_2` vs
+  `UnionBasedSQLInjectionVulnerability/LEVEL_3`): satu SQLi `verified` pada
+  positif, nol pada kontrol, content-type `application/json` tercatat, echo JSON
+  tidak pernah dipromosikan (scan `c321c5a082b19cb40724516e`). Refleksi halaman
+  error HTML pada endpoint rentan tetap `potential` karena Anubis mengirim
+  `Accept` browser-like; ini bukan XSS terverifikasi.
 - [x] Untuk bug engine yang ditemukan, buat reproducer lokal sebelum memperbaiki:
   (a) header injection lewat interpolasi, (b) probe SQL kehilangan token preflight,
   (c) form GET yang butuh nilai tombol submit. Ketiganya punya uji regresi.
@@ -444,11 +450,25 @@ isi canary dan tidak menghasilkan temuan pada kontrol negatif.
   tersebut dan summary menyimpan payload index 1-based, jumlah generated/matched,
   serta batas file/baris. Tetap tidak ada korelasi scan/request atau verdict.
   CLI integration test memakai binary Interactsh palsu; tidak menghubungi provider.
-- [ ] Gunakan provider yang dipilih operator; jelaskan data yang dikirim.
-- [ ] Buktikan callback terkontrol benar-benar diterima (bukan hanya proses client
+- [~] Gunakan provider yang dipilih operator; jelaskan data yang dikirim. Lokal:
+  kolektor loopback `oast serve` (default) hanya menyimpan method, path prefix,
+  nama query key, peer dan waktu; nilai/header/body dibuang dan bind non-loopback
+  ditolak. Eksternal: `oast listen` untuk Interactsh tetap tersedia dan hanya
+  polling keluar. Pemilihan provider publik tetap keputusan operator; routing
+  publik belum diuji di host ini.
+- [x] Buktikan callback terkontrol benar-benar diterima (bukan hanya proses client
   berjalan). Uji provider unavailable, timeout, cancellation, duplicate.
-- [ ] Rancang korelasi callback → scan/request dengan nonce unik dan expiry.
-- [ ] Pisahkan event collector dari verdict.
+  `scripts/train-oast-ssrf.py`: kolektor Anubis menerima hit nyata dari fixture
+  SSRF-like dan scan mencatat `matched_tokens=1`; kontrol non-fetching nol temuan.
+  Unit test menutup file hit tidak ada, timeout, cancellation, duplikat, kap
+  per-token, dan unknown/expired.
+- [x] Rancang korelasi callback → scan/request dengan nonce unik dan expiry.
+  Diimplementasikan: token 128-bit terikat `scan_id`+`request_id`+method+parameter,
+  TTL default 600 s (maks 3600), registry privat 0600, dan `Correlate` yang
+  mengagregasi duplikat serta menolak token kedaluwarsa.
+- [x] Pisahkan event collector dari verdict. `oast serve` hanya mengumpulkan,
+  `oast correlate` (dan stage CLI setelah scan) memutuskan, dan tidak ada jalur
+  yang menaikkan callback menjadi `verified`.
 
 Belum dikerjakan: belum ada provider publik yang dipilih operator. Tidak ada callback
 provider publik atau target eksternal yang dipanggil.
@@ -473,12 +493,21 @@ provider publik atau target eksternal yang dipanggil.
 - [x] Ulangi authenticated DOM SAST curriculum tujuh lab. Semua stage complete;
   DVWA `dvwaPage.js` kini selesai, total sink lead sama dengan baseline dan tetap
   `potential`. Summary `20261102T001026-dom-sast-seven`.
-- [ ] Tambah fixture scanner positive/negative dengan classic-script `with` dan
+- [x] Tambah fixture scanner positive/negative dengan classic-script `with` dan
   unsafe DOM sink untuk membuktikan aturan tetap bekerja setelah fallback; tambah
   test fallback error/cancellation serta module-only syntax mixed dengan `with`.
-- [ ] Evaluasi parser support untuk modern minified bundle yang masih gagal di
+  Empat adapter test baru + aset `legacy-sink.js`/`legacy-safe.js` pada harness
+  nyata; scan `9a067f3b320530f7fd47e73a` menyelesaikan 4 input dengan satu
+  `potential` pada masing-masing file tidak aman dan nol pada kedua kontrol.
+- [x] Evaluasi parser support untuk modern minified bundle yang masih gagal di
   Semgrep/ESLint tanpa memaksa `sourceType` guessing. Pertahankan coverage partial
   untuk diagnosis yang belum tertangani; jangan mengubah sink leads menjadi verified XSS.
+  Hasil: Semgrep 1.183.0 gagal parse `main.js` Juice Shop 1.242.633 byte (code 3,
+  tanpa span, nol result; `--timeout 180` tidak menolong), sementara ESLint DOM
+  SAST mem-parse aset yang sama dan memberi 7 sink `potential`
+  (scan `1c4b98c9f4ee486493695a53`). Fixture minified sintetis menghasilkan
+  `PartialParsing` berposisi pada Semgrep dan parse bersih pada ESLint. Coverage
+  Semgrep tetap `partial`; tidak ada promosi verdict.
 
 ## 6. Portabilitas dan recovery lanjutan
 
@@ -538,9 +567,11 @@ provider publik atau target eksternal yang dipanggil.
 
 ## 7. Sebelum menyerahkan kembali
 
-- [x] `make build check` hijau; benchmark sintetis terbaru berlabel 69/69.
-- [x] Ulangi curriculum tujuh service; semua seed tercapai dan scan partial.
-  Summary `20261101T193134-curriculum`.
+- [x] `make build check` hijau; benchmark sintetis terbaru berlabel 69/69
+  (`Verified 15/0/0/38`, reflection `5/0/0/4`, API echo `1/0/0/1`, coverage `2/0/0/3`).
+- [x] Ulangi curriculum tujuh service setelah perubahan sesi ini; semua seed
+  tercapai (7/7), 688 request, dan seluruh scan `partial`.
+  Summary `20261102T005412-curriculum`.
 - [x] Ulangi lab yang terdampak (enam service + DVWA impossible) dan catat request
   budget serta leak check (harness memeriksa nilai cookie tidak muncul di output
   CLI maupun artefak).

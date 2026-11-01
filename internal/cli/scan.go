@@ -21,6 +21,7 @@ import (
 	"anubis/internal/config"
 	"anubis/internal/lab"
 	"anubis/internal/model"
+	"anubis/internal/oast"
 	"anubis/internal/redact"
 	"anubis/internal/report"
 	"anubis/internal/scan"
@@ -40,6 +41,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	robots := fs.Bool("robots", false, "discover scoped robots.txt paths")
 	sitemap := fs.Bool("sitemap", false, "discover scoped sitemap.xml entries")
 	apiCatalog := fs.Bool("api-catalog", false, "probe four common same-origin OpenAPI/Swagger paths using GET")
+	oastCallback := fs.String("oast-callback", "", "explicit OAST callback base URL used by request-file oast_probe entries; no target data is sent to it")
+	oastHits := fs.String("oast-hits", "", "collector hit summary to correlate with injected OAST tokens after the scan")
+	oastWait := fs.Duration("oast-wait", 0, "bounded wait for callbacks before correlating (0..120s)")
 	requestFile := fs.String("request-file", "", "private JSON array of explicitly authorized GET/POST requests")
 	var postForms values
 	fs.Var(&postForms, "post-form", "authorize one exact POST form action URL; repeatable; credential forms remain manual")
@@ -103,6 +107,15 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	if len(dalfoxTargets) > 10 || len(dalfoxTargets) > 0 && *skipDalfox {
 		return fmt.Errorf("Dalfox requires at most 10 explicit targets and cannot be combined with --skip-dalfox")
+	}
+	if *oastWait < 0 || *oastWait > 120*time.Second {
+		return fmt.Errorf("--oast-wait must be 0..120s")
+	}
+	if *oastHits != "" && *oastCallback == "" {
+		return fmt.Errorf("--oast-hits requires --oast-callback so callbacks can be bound to injected tokens")
+	}
+	if *oastCallback != "" && *resumeID != "" {
+		return fmt.Errorf("OAST callback injection cannot be combined with --resume-from")
 	}
 	includes = append(includes, fs.Args()...)
 	if *resumeID != "" {
@@ -262,7 +275,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return db.SaveResult(saveCtx, r)
-	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, APICatalog: *apiCatalog, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, ToolMaxRequests: *toolMaxRequests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, APICatalog: *apiCatalog, OASTCallback: *oastCallback, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, ToolMaxRequests: *toolMaxRequests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err
@@ -644,6 +657,42 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				result.Issues = append(result.Issues, model.Issue{Stage: "dom-sast", Reason: message})
 			}
 		}
+	}
+	// OAST: collection is a separate step from the verdict. Tokens were injected by
+	// explicit request-file probes; correlating them happens here, after all
+	// requests, and only produces potential leads.
+	if tokens := e.OASTTokens(); len(tokens) > 0 {
+		registryPath := filepath.Join(paths.Artifacts, e.ID(), "oast-registry.json")
+		if saveErr := oast.SaveRegistry(registryPath, e.OASTRegistry()); saveErr != nil {
+			message := e.Scrub(saveErr.Error())
+			fmt.Fprintln(errOut, "OAST registry could not be saved: "+message)
+			issues = append(issues, model.Issue{Stage: "oast", Reason: "callback registry could not be persisted: " + message})
+		}
+		summary := &model.OASTSummary{Callback: e.OASTRegistry().Callback, Tokens: len(tokens), Note: oast.CorrelationNote}
+		if *oastHits == "" {
+			summary.Status = "not_collected"
+			summary.Reason = "no collector hit summary was supplied; out-of-band reception is unknown"
+			issues = append(issues, model.Issue{Stage: "oast", Reason: "callback tokens were injected but no --oast-hits collector summary was supplied; callback reception remains unknown"})
+			fmt.Fprintf(out, "OAST: %d token(s) injected; private registry: %s. Supply --oast-hits to evaluate callbacks.\n", len(tokens), registryPath)
+		} else {
+			hits, hitsErr := oast.WaitForHits(ctx, *oastHits, e.OASTRegistry(), *oastWait)
+			if hitsErr != nil {
+				summary.Status = "unavailable"
+				summary.Reason = "collector hit summary could not be read: " + hitsErr.Error()
+				issues = append(issues, model.Issue{Stage: "oast", Reason: e.Scrub(summary.Reason)})
+				fmt.Fprintf(errOut, "OAST callbacks were not evaluated: %s\n", e.Scrub(hitsErr.Error()))
+			} else {
+				findings, correlated := e.CorrelateOAST(hits, time.Now().UTC())
+				result.Findings = append(result.Findings, findings...)
+				summary = &correlated
+				if len(findings) == 0 {
+					fmt.Fprintf(out, "OAST: %d token(s), %d collected hit(s), no correlated callback. Silence is not proof the target performed no out-of-band request.\n", len(tokens), len(hits.Hits))
+				} else {
+					fmt.Fprintf(out, "OAST: %d correlated callback(s) recorded as potential leads; impact is not established.\n", len(findings))
+				}
+			}
+		}
+		result.OAST = summary
 	}
 	result.Issues = append(result.Issues, issues...)
 	for name, version := range versions {

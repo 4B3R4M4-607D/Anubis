@@ -457,3 +457,50 @@ Resume restores scope into a new builtin-only run and never persists credentials
 for replay. Fair origin rotation preserves scheme/port separation. Sequential
 adapter phases share a bounded allowance and expose request counts. Optional
 static discovery cache is run-local, excludes verifiers and is invalidated by POST.
+
+## OAST boundary (collection, injection, correlation)
+
+Out-of-band testing is split into three independent steps so a received callback
+can never be mistaken for an exploitability verdict.
+
+**Collection.** `anubis oast serve --listen 127.0.0.1:0 --out hits.json` binds a
+loopback-only collector (`127.0.0.1`, `::1`, `localhost`); a public bind is refused
+with a hint to use an external provider. The handler accepts GET/POST/HEAD/PUT/
+OPTIONS on `/<token>[/prefix]`, requires a 32-hex token, and stores only method,
+path prefix (max 128 bytes), lowercased query key names (max 10), the peer host and
+a UTC timestamp. Query values, headers, bodies, cookies and user agents are
+discarded. Bounds: 4096 hits total, 64 hits per token; the summary is rewritten
+atomically with mode 0600 on every accepted hit and again on shutdown, and it sets
+`truncated` when a limit is reached. Collection duration is bounded (1 s..1 h).
+
+`anubis oast listen --server HOST` remains the Interactsh path: it polls outbound,
+keeps private session state, and matches event `full-id` values exactly against the
+payloads generated in that session. It performs no injection.
+
+**Injection.** A request-file entry may carry
+`"oast_probe": {"parameter": "url", "ttl_seconds": 120}`. Validation requires:
+GET or POST; exactly one scalar placeholder value for that parameter; a plain query
+or urlencoded field name, or an RFC 6901 JSON pointer for JSON bodies; a
+non-sensitive name; and no other wordlist-driven check on the same entry. Injection
+runs through `setRequestValue`, so the rest of the request is byte-identical and the
+request remains the operator's explicit reversible request. Each entry gets a fresh
+128-bit token bound to `scan_id`, `request_id` (`request:N`), method, redacted URL
+and parameter, with `issued`/`expires` (default 600 s, max 3600 s). Tokens are kept
+in memory and written to `artifacts/<scan>/oast-registry.json` (0600, schema 1).
+The nonce value is never fuzzed by reflection or SQLi checks. Without
+`--oast-callback`, the probe is skipped and recorded as an `oast` coverage issue.
+
+**Correlation.** `Correlate` maps hit tokens to registry entries, aggregates
+duplicate deliveries into one match (`hit_count`, `first`, `last`, methods), and
+counts `expired_tokens`, `unknown_hits`, `expired_hits`, `duplicate_hits` and
+`outside_window_hits` separately. Tokens past expiry are rejected. `--oast-hits`
+plus `--oast-wait` (0..120 s) performs the same correlation inside the scan;
+`anubis oast correlate --registry FILE --hits FILE` performs it as a standalone
+step, which also lets any collector that can emit the documented hit schema be used.
+
+**Verdict policy.** A match yields one `potential`/`medium` finding titled
+"Target-originated OAST callback", with the correlated request id and parameter and
+evidence stating that reception does not establish data access, protocol support or
+exploitability. `result.json` also carries an `oast` summary (tokens, collected
+hits, matched tokens, status, note). No OAST path can produce `verified`, and
+silence is a coverage fact, not a clean result.

@@ -1,5 +1,70 @@
 # Lab coverage matrix (2026-11-01)
 
+## OAST loopback lesson — collection separate from verdict (2026-11-02)
+
+No Docker lab app can reach a host collector (the lab network is `internal` with no
+gateway route), so the end-to-end OAST path is trained against a loopback fixture:
+`/fetch?url=` performs one server-side GET (SSRF-like), `/no-fetch?url=` ignores the
+value. Anubis injects a unique 128-bit token into `url` via `oast_probe`, the
+bundled collector records the hit, and the correlation stage maps it back.
+
+| Target | Endpoint | Scan ID | Requests | OAST tokens | Collected hits | Matched | Findings |
+|---|---|---:|---:|---:|---:|---:|---:|
+| loopback SSRF-like fixture | `/fetch?url=placeholder` | `c29f63023d5555c01769feec` | 11 | 1 | 1 | 1 | 1 `potential` |
+| loopback control (no fetch) | `/no-fetch?url=placeholder` | `eba01c5606b413e0ef94e748` | 11 | 1 | 1 (previous session) | 0 | 0 |
+
+The control scan shares the collector hit file with the positive run, so its single
+collected hit is the previous scan's token and is counted as `unknown_hits`; that is
+the intended fail-closed behaviour, not a match. `oast correlate` replayed the
+positive registry into the same one-finding result. Registry mode was 0600 and the
+collector summary contained no cookie/authorization/placeholder material. Private
+summary: `anubis-data/training/20261102T004922-oast-ssrf/summary.json`.
+
+This proves loopback collection, injection binding and correlation. It does not
+prove an external provider, public callback routing, or SSRF impact.
+
+## JSON API positive/patched lesson (2026-11-02)
+
+| App | Endpoint (positive) | Endpoint (patched) | Scan ID | Requests | Positive SQLi | Patched SQLi |
+|---|---|---|---:|---:|---|---|
+| VulnerableApp | `ErrorBasedSQLInjectionVulnerability/LEVEL_2?id=1` | `UnionBasedSQLInjectionVulnerability/LEVEL_3?id=1` | `c321c5a082b19cb40724516e` | 17 | 1 `verified` (error-based, `id`) | 0 |
+
+Both endpoints are JSON APIs (`text/plain` JSON body for the unsafe one,
+`application/json` for the prepared one). Parameter-name discovery used the pinned
+`web-parameter-names` list with `candidate_exact=id`, one candidate, 1 thread and
+2 rps. Measured nuance: Anubis sends `Accept: text/html,application/javascript,...`,
+so the vulnerable endpoint answers an **HTML error page** for the marker probe; that
+reflection is a `potential` lead (an HTML echo), not a JSON observation, and it is
+not XSS verification. JSON echo promotion stayed at zero.
+
+## DOM SAST classic-script fixture (2026-11-02)
+
+`python3 scripts/train-dom-sast.py` now serves four assets on an ephemeral loopback
+server: `positive.js` (module, innerHTML), `patched.js` (module, textContent),
+`legacy-sink.js` (classic `with` + innerHTML), `legacy-safe.js` (classic `with` +
+textContent).
+
+| Scan ID | Stage | Inputs | Positive lead | Patched lead | Legacy positive | Legacy safe |
+|---|---|---:|---:|---:|---:|---:|
+| `9a067f3b320530f7fd47e73a` | completed | 4 | 1 | 0 | 1 (line 3, col 5) | 0 |
+
+The fallback is triggered only by the strict-mode `with` diagnostic; the second
+parser run uses the separately pinned classic-script config. Findings remain sink
+patterns (`potential`), and no source text reached the artifacts.
+
+## Minified bundle parser measurement (2026-11-02)
+
+| Input | Size | Semgrep 1.183.0 | ESLint DOM SAST 10.14.0 |
+|---|---:|---|---|
+| Juice Shop `main.js` (rolldown bundle) | 1,242,633 B | `Syntax error` code 3, no span, 0 results (unchanged with `--timeout 180`) | parses; 7 sink `potential` (scan `1c4b98c9f4ee486493695a53`) |
+| synthetic minified modern syntax | ~150 B | positioned `PartialParsing` (2 spans), 1 taint result | parses; 1 warning on unsafe file, 0 on safe file |
+| synthetic 1-line 1.17 MB file | 1,177,850 B | rule timeout, not a syntax error | not run (size limit 4 MiB would accept it) |
+
+Semgrep coverage stays `partial` for the bundle; DOM SAST is the independent
+sink-pattern signal. Neither path proves taint flow, reachability or browser
+execution.
+
+
 ## DOM SAST classic-script parser fallback (2026-11-02)
 
 The ESLint module-mode parser rejected DVWA's `dvwa/js/dvwaPage.js` because a

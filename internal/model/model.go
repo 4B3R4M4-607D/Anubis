@@ -60,6 +60,7 @@ type Result struct {
 	ToolStages         []ToolStageArtifact `json:"tool_stages,omitempty"`
 	ToolRuns           []ToolRun           `json:"tool_runs,omitempty"`
 	Correlations       []Correlation       `json:"correlations,omitempty"`
+	OAST               *OASTSummary        `json:"oast,omitempty"`
 	ID                 string              `json:"id"`
 	Status             string              `json:"status"`
 	Started            time.Time           `json:"started"`
@@ -162,4 +163,23 @@ type Correlation struct {
 	ContextID   string   `json:"context_id"`
 	EvidenceIDs []string `json:"evidence_ids"`
 	Note        string   `json:"note"`
+}
+
+// OASTSummary records out-of-band callback accounting for one scan. A matched
+// callback is a lead: reception proves an out-of-band request arrived and never
+// establishes data access, protocol support or exploitability.
+type OASTSummary struct {
+	Callback      string `json:"callback,omitempty"`
+	Tokens        int    `json:"tokens"`
+	CollectedHits int    `json:"collected_hits"`
+	Matched       int    `json:"matched_tokens"`
+	ExpiredTokens int    `json:"expired_tokens,omitempty"`
+	UnknownHits   int    `json:"unknown_hits,omitempty"`
+	ExpiredHits   int    `json:"expired_hits,omitempty"`
+	DuplicateHits int    `json:"duplicate_hits,omitempty"`
+	OutsideWindow int    `json:"outside_window_hits,omitempty"`
+	Truncated     bool   `json:"truncated,omitempty"`
+	Status        string `json:"status"`
+	Reason        string `json:"reason,omitempty"`
+	Note          string `json:"note,omitempty"`
 }

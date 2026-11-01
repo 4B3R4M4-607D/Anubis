@@ -1740,3 +1740,169 @@ After the change, `make check` (vet + race), build and the synthetic benchmark
 partial; cookie leak checks passed. Summary:
 `anubis-data/training/20261101T235158-curriculum/summary.json`. No external target
 was touched. A matched JSON API pair remains absent from the seven Docker apps.
+
+## Sesi 2026-11-02 (lanjutan) — OAST end-to-end, fixture classic-script, lesson API JSON
+
+Rangkuman: Anubis sekarang punya jalur OAST lengkap tetapi tetap terpisah antara
+kolektor, injeksi, dan verdict; fixture classic-script `with` membuktikan aturan sink
+tetap bekerja setelah fallback; lesson API JSON positif/patched dijalankan pada lab;
+dan parser bundle minified diukur ulang. Semua angka di bawah berasal dari eksekusi
+nyata pada sesi ini; tidak ada target eksternal atau provider publik yang dihubungi.
+
+### 1. OAST: collect ≠ inject ≠ verdict (§4 TODO)
+
+Paket baru `internal/oast`:
+
+- `NewToken` membuat nonce 128-bit (32 hex) yang terikat ke `scan_id`,
+  `request_id` (context id engine, mis. `request:1`), method, URL yang diuji dan
+  parameter. Token punya `Issued`/`Expires` (TTL default 600 detik, batas 3600).
+- `Registry` menyimpan token (maksimum 256) dan `Lookup` membedakan *live*,
+  *expired*, dan *unknown*.
+- `Collector` hanya mau bind ke alamat loopback (`127.0.0.1`/`::1`/`localhost`);
+  bind publik ditolak dengan pesan agar operator memakai provider eksternal.
+  Ia menyimpan **hanya** method, path prefix, nama query key, peer host, dan waktu.
+  Nilai query, header, body, dan user-agent tidak pernah disimpan. Batas: 4096 hit
+  total dan 64 hit per token; ringkasan ditulis atomik dengan mode 0600 setiap hit
+  dan saat shutdown.
+- `Correlate` mengagregasi duplikat menjadi satu match (dengan `hit_count`,
+  `first`, `last`, daftar method) serta menghitung `expired_tokens`, `unknown_hits`,
+  `expired_hits`, `duplicate_hits`, dan `outside_window_hits` secara terpisah.
+  Token yang sudah lewat masa berlaku tidak pernah menjadi temuan.
+- `SaveRegistry`/`LoadRegistry`/`LoadHits` memakai schema version 1 sehingga
+  verdict bisa dijalankan sebagai proses terpisah.
+
+Integrasi engine (`internal/scan/oast.go`):
+
+- Block request-file baru `oast_probe: {"parameter": "...", "ttl_seconds": N}`.
+  Hanya untuk method GET/POST dengan tepat satu nilai skalar placeholder; menerima
+  nama query/form atau JSON Pointer (`/a/b`) kalau body JSON. Nama sensitif
+  (`password`, `token`, dst.) dan penggabungan dengan cek wordlist lain ditolak.
+- Nilai placeholder diganti `CallbackURL(base, token)` lewat `setRequestValue`,
+  sehingga tidak ada field lain yang berubah dan request tetap request yang diuji.
+  Setelah request terkirim, engine mencatat endpoint dengan source `oast-probe` dan
+  **tidak** melakukan probe reflection/SQLi pada nilai nonce tersebut.
+- Tanpa `--oast-callback`, probe dicatat sebagai issue stage `oast` (bukan klaim).
+- `CorrelateOAST` membuat temuan `potential`/`medium` "Target-originated OAST
+  callback" dengan evidence yang menyebut jumlah hit, rentang waktu, method,
+  `request_id`, dan parameter, ditambah kalimat bahwa penerimaan callback tidak
+  membuktikan akses data, dukungan protokol, atau exploitability. URL temuan adalah
+  request yang diuji (bukan URL callback), dan PoC memakai URL itu.
+
+CLI (`internal/cli/oast.go`, `internal/cli/scan.go`):
+
+- `anubis oast serve --listen 127.0.0.1:0 --duration 2m --out hits.json` — kolektor
+  murni, mencetak base URL, menulis ringkasan privat, tidak memberi verdict.
+- `anubis oast correlate --registry FILE --hits FILE [--out FILE]` — verdict
+  terpisah yang menghasilkan findings JSON mode 0600 dan mencetak batasan korelasi.
+- Flag scan baru: `--oast-callback`, `--oast-hits`, `--oast-wait` (0..120s).
+  `--oast-hits` mewajibkan `--oast-callback`; OAST tidak boleh digabung
+  `--resume-from`. Registry selalu ditulis ke
+  `artifacts/<scan>/oast-registry.json` (0600) dan ringkasan masuk `result.json`
+  pada field `oast` (`tokens`, `collected_hits`, `matched_tokens`, status, catatan).
+
+Validasi:
+- `go test ./internal/oast ./internal/scan ./internal/cli -race` lulus, termasuk
+  tes provider tidak tersedia, timeout, cancellation, duplikat, kap per-token,
+  penolakan bind non-loopback, penolakan callback dengan kredensial/query/fragment,
+  expiry, dan token tak dikenal.
+- Harness `python3 scripts/train-oast-ssrf.py` (fixture SSRF-like loopback +
+  kolektor Anubis) lulus: scan positif `c29f63023d5555c01769feec` → 11 request,
+  `matched_tokens=1`, satu temuan `potential` pada `request:1`/parameter `url`;
+  scan kontrol non-fetching `eba01c5606b413e0ef94e748` → 0 temuan, `unknown_hits=1`
+  (sisa hit sesi sebelumnya di file yang sama, bukan match). `oast correlate`
+  standalone menghasilkan hasil identik (`matched_tokens=1`), registry mode 0600,
+  dan ringkasan tidak memuat `Cookie`/`Authorization`/nilai placeholder.
+
+Batasan OAST yang belum terbukti: routing callback publik, provider eksternal,
+dan dampak SSRF. Container lab berada di network `internal` tanpa gateway sehingga
+tidak dapat menjangkau kolektor di host; itu sebabnya bukti target-triggered memakai
+fixture loopback, bukan aplikasi Docker.
+
+### 2. DOM SAST: fixture classic-script `with` dan cancellation (§5A)
+
+Adapter: empat test baru membuktikan (a) setelah fallback `sourceType: script`,
+aturan `no-unsanitized/property` tetap menghasilkan satu `potential` dengan
+line/column mode script, sementara message mentah dan source tidak masuk evidence
+atau artefak; (b) file dengan `with` **dan** `import/export` tetap `partial` tanpa
+temuan; (c) fallback kosong, non-zero exit, dan JSON rusak tetap `partial`;
+(d) cancellation saat fallback berjalan berhenti < 20 detik dan menjadi coverage
+gap, bukan hasil bersih.
+
+Harness nyata `scripts/train-dom-sast.py` kini memuat empat aset: `positive.js`,
+`patched.js`, `legacy-sink.js` (innerHTML di dalam `with`), `legacy-safe.js`
+(textContent di dalam `with`). Hasil dengan ESLint 10.14.0 + no-unsanitized 4.1.5
+terpasang: scan `9a067f3b320530f7fd47e73a`, stage `completed`, `input_count=4`,
+1 potential pada `positive.js` (line 1 col 44) dan 1 pada `legacy-sink.js`
+(line 3 col 5), 0 pada kedua kontrol, dan pemeriksaan "source tidak tersimpan di
+artefak" lulus.
+
+### 3. Evaluasi parser bundle minified modern (§5A-2)
+
+Diukur langsung di host ini:
+
+- Semgrep 1.183.0 pada `main.js` Juice Shop (1.242.633 byte, bundle rolldown)
+  mengembalikan `Syntax error` code 3 tanpa span dan **nol** result; menaikkan
+  `--timeout` ke 180 detik tidak mengubah hasil. Ini kegagalan parse, bukan timeout.
+- ESLint DOM SAST mem-parse bundle yang sama dan menyelesaikan stage: scan
+  `1c4b98c9f4ee486493695a53` (`--seed .../main.js`, 12 request) → semgrep `partial`,
+  dom-sast `completed`, 7 sink `potential` pada satu aset 1,24 MB.
+- Fixture minified sintetis (top-level `await`, private class field, `static {}`,
+  satu baris) di-parse bersih oleh ESLint dengan satu warning benar, sedangkan
+  Semgrep memberi `PartialParsing` berposisi (dua span) dan tetap mengembalikan
+  satu hasil taint. File minified 1,17 MB satu baris menghasilkan error *timeout
+  rule* pada Semgrep, bukan syntax error.
+- Bisection baris pada bundle Juice Shop tidak konklusif (prefiks terpotong dapat
+  tetap valid secara sintaksis), jadi penyebab konstruk spesifik tidak diklaim.
+
+Keputusan: coverage Semgrep untuk bundle besar tetap `partial` dan tidak pernah
+dipromosikan; ESLint DOM SAST adalah sinyal independen yang sudah tersedia dan
+kini terdokumentasi sebagai penutup gap deteksi sink (bukan taint).
+
+### 4. Lesson API JSON reversible (§3)
+
+`scripts/train-vulnerableapp-parameter-pair.py` diperluas menjadi lesson API
+eksplisit dengan pasangan nyata:
+
+- Positif: `/VulnerableApp/ErrorBasedSQLInjectionVulnerability/LEVEL_2?id=1`
+  (balasan JSON dalam `text/plain`; injeksi `'` memunculkan
+  `StatementCallback; bad SQL grammar`, jadi ini positif error-based).
+- Patched: `/VulnerableApp/UnionBasedSQLInjectionVulnerability/LEVEL_3?id=1`
+  (`application/json`, PreparedStatement).
+- Keduanya lewat `parameter_discovery` (list `web-parameter-names` terpin,
+  `candidate_exact=id`, `max_candidates=1`), 1 thread, 2 rps, batas 120 request.
+
+Hasil scan `c321c5a082b19cb40724516e`: 17 request (crawl 7, verify 10), satu
+`verified` "Error-based SQL injection" dengan parameter `id`, **nol** temuan SQLi
+pada kontrol, content-type `application/json` tercatat, dan echo JSON tidak pernah
+dipromosikan menjadi temuan. Catatan penting yang ditemukan saat sesi ini: Anubis
+mengirim `Accept: text/html,...` sehingga endpoint rentan membalas **halaman error
+HTML** untuk marker probe; refleksi itu tetap `potential` (bukan echo JSON) dan
+tidak diklaim sebagai XSS.
+
+Koreksi pengukuran: bWAPP `sqli_1.php` pada `security_level=high` **bukan** kontrol
+negatif SQLi yang valid — baik low maupun high memberi halaman kosong untuk nilai
+berkutip (escape menghilangkan hasil), jadi tidak dipakai sebagai patched control.
+
+### 5. Dokumentasi
+
+`README.md` bagian OAST ditulis ulang: tiga peran (collect/inject/correlate), kontrak
+`oast_probe`, aturan token/expiry, apa yang dikirim ke kolektor, dan penegasan bahwa
+hit OAST tidak pernah menjadi `verified`.
+
+### 6. Verifikasi
+
+- `make check` (vet + seluruh race suite, termasuk paket `internal/oast` baru) lulus.
+- `make build` lulus; benchmark sintetis tetap **69/69**
+  (`Verified 15/0/0/38`, reflection `5/0/0/4`, API echo `1/0/0/1`, coverage `2/0/0/3`).
+- Curriculum tujuh lab dijalankan ulang setelah perubahan (lihat
+  `docs/lab-coverage-matrix.md` dan `docs/progress.md`).
+
+### 7. Yang belum terbukti / jangan diklaim
+
+- OAST ke provider publik dan callback lintas jaringan belum diuji; hanya kolektor
+  loopback dan kontrak korelasinya yang tervalidasi.
+- Temuan OAST adalah lead: tidak membuktikan SSRF, akses data, atau eksekusi.
+- Semgrep tetap gagal pada bundle rolldown Juice Shop; tidak ada promosi verdict
+  dari DOM SAST.
+- Browser XSS tetap manual; §5 TODO masih opsional dan belum dikerjakan.
+- Semua scan lab tetap `partial`; tidak ada klaim kesiapan produksi dari angka lab.
