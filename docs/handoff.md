@@ -674,7 +674,8 @@ Do not reset databases, run `down -v`, prune images, or change other host servic
   Sanitized GET frontier checkpoints now support `scan --resume-from ID` into a
   new builtin-only scan. Re-supply sessions. No POST/workflow/tool-stage replay;
   see the recovery guide for caps, redacted tasks and failure semantics.
-- SQLite schema is now 3; migration preserves endpoint method/context and IDs.
+- SQLite schema is now 4; migrations preserve endpoint method/context and IDs,
+  and live progress is stored separately from result checkpoints.
   Old binaries supporting schema 2 reject this database. Back up private data
   separately before exchanging binaries.
 - Private program exports under `lab/Yeswehack/` and operator input `lab/target`

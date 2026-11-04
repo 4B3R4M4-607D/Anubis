@@ -37,7 +37,7 @@ for the review and update rules.
 | `internal/runner` | No-shell process execution, minimal environment, process groups and cancellation |
 | `internal/toolchain` | Managed binaries, Python/npm private tool environments, integrity checks, rollback, immutable per-run snapshots and templates |
 | `internal/model` | Results, findings, endpoints, input surfaces, coverage issues |
-| `internal/store` | SQLite schema 3, scan state, normalized records and full result JSON |
+| `internal/store` | SQLite schema 4, scan/progress state, normalized records and full result JSON |
 | `internal/report` | Terminal summary, three evidence Markdown files and `result.json` |
 | `internal/redact` | Generic credential/URL redaction and shell quoting |
 | `internal/webui` | Read-only HTML reader, escaped output, loopback listener |
@@ -521,7 +521,10 @@ See [the implementation guide](provenance-workflow-resume.md) for exact contract
 Workflow steps reuse the scoped HTTP boundary, with typed interpolation and no
 POST retry. Evidence indexing runs after sanitization; correlations never merge
 or promote verdicts. Endpoint uniqueness includes scan, local request context,
-method and URL. SQLite schema 3 migrates old rows transactionally.
+method and URL. SQLite schema 4 migrates old rows transactionally and stores
+live progress independently from result snapshots, so a running scan has a
+detail page before its first checkpoint. The UI refreshes every three seconds;
+the CLI prints stage/tool transitions and a five-second heartbeat.
 
 Per-batch snapshots persist sanitized pending GET tasks and visited crawl URLs.
 Resume restores scope into a new builtin-only run and never persists credentials

@@ -39,3 +39,30 @@ func TestReaderEscapesTargetContent(t *testing.T) {
 		}
 	}
 }
+
+func TestRunningScanShowsProgressBeforeFirstResult(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if err = db.CreateScan(ctx, "live", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.SetStatus(ctx, "live", "running"); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.UpdateProgress(ctx, "live", store.Progress{Stage: "katana", Message: "crawling seed", ActiveTools: []string{"katana"}, Requests: 41}); err != nil {
+		t.Fatal(err)
+	}
+	h := Handler(db)
+	for _, path := range []string{"/", "/scan/live"} {
+		r := httptest.NewRequest("GET", "http://127.0.0.1:6969"+path, nil)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), "katana") || (path == "/scan/live" && !strings.Contains(w.Body.String(), "crawling seed")) {
+			t.Fatalf("live progress missing on %s: status=%d body=%s", path, w.Code, w.Body.String())
+		}
+	}
+}

@@ -14,11 +14,28 @@ import (
 )
 
 type Store struct{ db *sql.DB }
+
+type Progress struct {
+	Stage          string         `json:"stage,omitempty"`
+	Message        string         `json:"message,omitempty"`
+	ActiveTools    []string       `json:"active_tools,omitempty"`
+	UpdatedAt      time.Time      `json:"updated_at,omitempty"`
+	Elapsed        time.Duration  `json:"elapsed_ns,omitempty"`
+	TimeRemaining  time.Duration  `json:"time_remaining_ns,omitempty"`
+	Requests       int            `json:"requests,omitempty"`
+	Retries        int            `json:"retries,omitempty"`
+	Pages          int            `json:"pages,omitempty"`
+	Endpoints      int            `json:"endpoints,omitempty"`
+	Findings       int            `json:"findings,omitempty"`
+	RequestsByTool map[string]int `json:"requests_by_tool,omitempty"`
+}
+
 type Scan struct {
 	ID        string          `json:"id"`
 	Status    string          `json:"status"`
 	Scope     json.RawMessage `json:"scope"`
 	CreatedAt string          `json:"created_at"`
+	Progress  Progress        `json:"progress"`
 }
 
 func Open(path string) (*Store, error) {
@@ -63,8 +80,8 @@ func (s *Store) migrate(ctx context.Context) error {
 	if e = tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); e != nil {
 		return e
 	}
-	if version > 3 {
-		return fmt.Errorf("database schema %d is newer than supported schema 3", version)
+	if version > 4 {
+		return fmt.Errorf("database schema %d is newer than supported schema 4", version)
 	}
 	if version == 0 {
 		_, e = tx.ExecContext(ctx, `
@@ -124,6 +141,11 @@ PRAGMA user_version=1;
 			return e
 		}
 	}
+	if version < 4 {
+		if _, e = tx.ExecContext(ctx, `ALTER TABLE scans ADD COLUMN progress_json TEXT NOT NULL DEFAULT '{}'; PRAGMA user_version=4;`); e != nil {
+			return e
+		}
+	}
 	return tx.Commit()
 }
 
@@ -175,6 +197,16 @@ func (s *Store) SetStatus(ctx context.Context, id, status string) error {
 	return e
 }
 
+func (s *Store) UpdateProgress(ctx context.Context, id string, progress Progress) error {
+	progress.UpdatedAt = time.Now().UTC()
+	b, err := json.Marshal(progress)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, "UPDATE scans SET progress_json=? WHERE id=?", string(b), id)
+	return err
+}
+
 // Call only while holding the per-home exclusive scan lock.
 func (s *Store) RecoverInterrupted(ctx context.Context) error {
 	_, e := s.db.ExecContext(ctx, "UPDATE scans SET status='interrupted' WHERE status IN ('created','running')")
@@ -191,12 +223,12 @@ func (s *Store) CreateScan(ctx context.Context, id string, scope any) error {
 	if e != nil {
 		return e
 	}
-	_, e = s.db.ExecContext(ctx, "INSERT INTO scans(id,status,scope_json,created_at) VALUES(?, 'created', ?, ?)", id, string(b), time.Now().UTC().Format(time.RFC3339Nano))
+	_, e = s.db.ExecContext(ctx, "INSERT INTO scans(id,status,scope_json,created_at,progress_json) VALUES(?, 'created', ?, ?, '{}')", id, string(b), time.Now().UTC().Format(time.RFC3339Nano))
 	return e
 }
 
 func (s *Store) ListScans(ctx context.Context) ([]Scan, error) {
-	rows, e := s.db.QueryContext(ctx, "SELECT id,status,scope_json,created_at FROM scans ORDER BY created_at DESC")
+	rows, e := s.db.QueryContext(ctx, "SELECT id,status,scope_json,created_at,progress_json FROM scans ORDER BY created_at DESC")
 	if e != nil {
 		return nil, e
 	}
@@ -204,14 +236,29 @@ func (s *Store) ListScans(ctx context.Context) ([]Scan, error) {
 	result := []Scan{}
 	for rows.Next() {
 		var scan Scan
-		var scope string
-		if e = rows.Scan(&scan.ID, &scan.Status, &scope, &scan.CreatedAt); e != nil {
+		var scope, progress string
+		if e = rows.Scan(&scan.ID, &scan.Status, &scope, &scan.CreatedAt, &progress); e != nil {
 			return nil, e
 		}
 		scan.Scope = json.RawMessage(scope)
+		_ = json.Unmarshal([]byte(progress), &scan.Progress)
 		result = append(result, scan)
 	}
 	return result, rows.Err()
+}
+
+func (s *Store) Scan(ctx context.Context, id string) (Scan, error) {
+	var scan Scan
+	var scope, progress string
+	err := s.db.QueryRowContext(ctx, "SELECT id,status,scope_json,created_at,progress_json FROM scans WHERE id=?", id).Scan(&scan.ID, &scan.Status, &scope, &scan.CreatedAt, &progress)
+	if err != nil {
+		return scan, err
+	}
+	scan.Scope = json.RawMessage(scope)
+	if err = json.Unmarshal([]byte(progress), &scan.Progress); err != nil {
+		return scan, err
+	}
+	return scan, nil
 }
 
 func endpointMethod(method string) string {

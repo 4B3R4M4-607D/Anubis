@@ -1,5 +1,33 @@
 # Current progress
 
+## 2026-11-04 — live scan visibility and local storage audit
+
+Running scans now persist a separate progress record, so `anubis serve` can
+open the scan detail page before the first result checkpoint exists. The list
+refreshes every three seconds; detail shows stage, active tools, elapsed time,
+explicit duration remaining (when `--duration` was set), request/retry totals,
+pages, endpoints, findings and per-tool request counts. It does not invent an
+ETA for unbounded runs. CLI output announces toolchain/template preparation,
+wildcard discovery, Katana crawl, built-in crawl/checks, deterministic verifier
+work, SAST and completion; a five-second heartbeat reports current counters.
+Crawl URLs are redacted before display and persistence. Focused tests cover the
+running-without-result UI path and progress URL redaction. `go test ./...` and
+`make verify` passed, including build, vet/race, labelled corpus, release,
+checkpoint/resume, DOM SAST and OAST gates. A live Docker-backed UI scan smoke
+test remains open.
+
+Storage audit: `/home/aberama/.local/share/anubis` measured about 950 MiB; the
+`tools/` subtree was 687 MiB, led by Semgrep (375 MiB), Nuclei binary (137 MiB),
+Nuclei templates (73 MiB), Katana (65 MiB), WPScan (54 MiB), SQLMap (42 MiB),
+and supporting tools/data. Artifacts were 261 MiB and the SQLite DB 2 MiB.
+Per-scan executable snapshots are hard links, not copies: the central Nuclei
+binary and one artifact path had the same inode and link count 10. Multiple
+`find` paths therefore do not mean multiple 143 MiB Nuclei binaries. The larger
+space use is the managed tool/dependency set plus actual scan evidence. No files
+were deleted or altered during the audit.
+
+## 2026-11-02 — external audit triage
+
 ## 2026-11-02 — external audit triage
 
 Reviewed `anubis-review.md` against source. Fixed the confirmed unlimited-mode
@@ -1069,7 +1097,7 @@ own source versions and must not override this board.
   VulnNodeApp controls reconfirmed; seven-app replay retained Juice Shop `q` positive.
   Summary paths and IDs: [lab matrix](lab-coverage-matrix.md).
 
-- Local deterministic Go CLI, SQLite schema 3, Markdown/JSON evidence and read-only
+- Local deterministic Go CLI, SQLite schema 4, Markdown/JSON evidence and read-only
   localhost reader. Runtime has no LLM dependency.
 - Scope/OOS, DNS pinning, exact-origin sessions, rate/concurrency limits, bounded
   retries and total request budget with verifier reserve and per-stage/tool counts.

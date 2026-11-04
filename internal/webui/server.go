@@ -11,11 +11,23 @@ import (
 	"strings"
 	"time"
 
+	"anubis/internal/model"
 	"anubis/internal/store"
 )
 
+type scanPage struct {
+	Scan      store.Scan
+	Result    model.Result
+	HasResult bool
+}
+
 func Handler(db *store.Store) http.Handler {
-	t := template.Must(template.New("index").Parse(page))
+	t := template.Must(template.New("index").Funcs(template.FuncMap{"duration": func(d time.Duration) string {
+		if d == 0 {
+			return "0s"
+		}
+		return d.Round(time.Second).String()
+	}}).Parse(page))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -53,7 +65,7 @@ func Handler(db *store.Store) http.Handler {
 		}
 		if strings.HasPrefix(r.URL.Path, "/scan/") {
 			id := strings.TrimPrefix(r.URL.Path, "/scan/")
-			result, e := db.Result(r.Context(), id)
+			scan, e := db.Scan(r.Context(), id)
 			if errors.Is(e, sql.ErrNoRows) {
 				http.NotFound(w, r)
 				return
@@ -62,8 +74,14 @@ func Handler(db *store.Store) http.Handler {
 				http.Error(w, "database error", 500)
 				return
 			}
+			result, resultErr := db.Result(r.Context(), id)
+			hasResult := resultErr == nil
+			if resultErr != nil && !errors.Is(resultErr, sql.ErrNoRows) {
+				http.Error(w, "database error", 500)
+				return
+			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_ = t.ExecuteTemplate(w, "scan", result)
+			_ = t.ExecuteTemplate(w, "scan", scanPage{Scan: scan, Result: result, HasResult: hasResult})
 			return
 		}
 		http.NotFound(w, r)
@@ -106,6 +124,6 @@ func ServeHandler(ctx context.Context, addr string, handler http.Handler) error 
 	return e
 }
 
-const page = `{{define "style"}}<meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{font:16px system-ui;max-width:1100px;margin:3rem auto;padding:0 1rem;background:#121619;color:#e1e8ec}a{color:#73d8b8}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.8rem;border-bottom:1px solid #364048}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#20282d}article{border-top:1px solid #364048;padding:1rem 0}small{color:#aab9c1}</style>{{end}}
-{{define "index"}}<!doctype html><html lang="en"><head><title>Anubis scans</title>{{template "style"}}</head><body><h1>Anubis</h1><p>Local report reader. Refresh to see completed scans.</p><table><thead><tr><th>Scan</th><th>Status</th><th>Started</th></tr></thead><tbody>{{range .}}<tr><td><a href="/scan/{{.ID}}">{{.ID}}</a></td><td>{{.Status}}</td><td>{{.CreatedAt}}</td></tr>{{else}}<tr><td colspan="3">No scans yet.</td></tr>{{end}}</tbody></table></body></html>{{end}}
-{{define "scan"}}<!doctype html><html lang="en"><head><title>Anubis scan {{.ID}}</title>{{template "style"}}</head><body><a href="/">All scans</a><h1>Scan {{.ID}}</h1><p>{{.Status}} · {{.Duration}} · {{.Requests}} requests · {{len .Endpoints}} endpoints</p><h2>Findings</h2>{{range .Findings}}<article><h3>{{.Title}}</h3><p>{{.Status}} · {{.Severity}} · {{.Tool}}</p><pre>{{.URL}}</pre><p>Evidence</p><pre>{{.Evidence}}</pre><p>Reproduction</p><pre>{{.PoC}}</pre></article>{{else}}<p>No findings. See coverage gaps before drawing conclusions.</p>{{end}}<h2>Coverage gaps and errors</h2>{{range .Issues}}<pre>{{.Stage}}: {{.URL}} {{.Reason}}</pre>{{else}}<p>None recorded within this scan profile.</p>{{end}}<h2>Endpoints</h2>{{range .Endpoints}}<pre>{{.StatusCode}} {{.URL}}</pre>{{end}}</body></html>{{end}}`
+const page = `{{define "style"}}<meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{font:16px system-ui;max-width:1100px;margin:3rem auto;padding:0 1rem;background:#121619;color:#e1e8ec}a{color:#73d8b8}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.8rem;border-bottom:1px solid #364048}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#20282d}article{border-top:1px solid #364048;padding:1rem 0}small{color:#aab9c1}.progress{padding:1rem;background:#20282d;border-left:4px solid #73d8b8}</style>{{end}}
+{{define "index"}}<!doctype html><html lang="en"><head><title>Anubis scans</title>{{template "style"}}<meta http-equiv="refresh" content="3"></head><body><h1>Anubis</h1><p>Scan status refreshes every 3 seconds.</p><table><thead><tr><th>Scan</th><th>Status</th><th>Stage</th><th>Activity</th><th>Started</th></tr></thead><tbody>{{range .}}<tr><td><a href="/scan/{{.ID}}">{{.ID}}</a></td><td>{{.Status}}</td><td>{{.Progress.Stage}}</td><td>{{if .Progress.ActiveTools}}{{range .Progress.ActiveTools}}{{.}} {{end}}{{else}}{{.Progress.Message}}{{end}}</td><td>{{.CreatedAt}}</td></tr>{{else}}<tr><td colspan="5">No scans yet.</td></tr>{{end}}</tbody></table></body></html>{{end}}
+{{define "scan"}}<!doctype html><html lang="en"><head><title>Anubis scan {{.Scan.ID}}</title>{{template "style"}}{{if eq .Scan.Status "running"}}<meta http-equiv="refresh" content="3">{{end}}</head><body><a href="/">All scans</a><h1>Scan {{.Scan.ID}}</h1><p>Status: {{.Scan.Status}}</p><section class="progress"><h2>Live progress</h2><p>Stage: {{or .Scan.Progress.Stage "Starting"}}</p><p>{{.Scan.Progress.Message}}</p><p>Elapsed: {{duration .Scan.Progress.Elapsed}}{{if gt .Scan.Progress.TimeRemaining 0}} · time limit remaining: {{duration .Scan.Progress.TimeRemaining}}{{end}}</p><p>Requests: {{.Scan.Progress.Requests}} · Retries: {{.Scan.Progress.Retries}} · Pages fetched: {{.Scan.Progress.Pages}} · Endpoints: {{.Scan.Progress.Endpoints}} · Findings: {{.Scan.Progress.Findings}}</p><p>Active tools: {{if .Scan.Progress.ActiveTools}}{{range .Scan.Progress.ActiveTools}}{{.}} {{end}}{{else}}none{{end}}</p>{{if .Scan.Progress.RequestsByTool}}<p>Tool requests: {{range $name,$count := .Scan.Progress.RequestsByTool}}{{$name}}={{$count}} {{end}}</p>{{end}}<small>Updated {{.Scan.Progress.UpdatedAt}}</small></section>{{if .HasResult}}<h2>Findings</h2>{{range .Result.Findings}}<article><h3>{{.Title}}</h3><p>{{.Status}} · {{.Severity}} · {{.Tool}}</p><pre>{{.URL}}</pre><p>Evidence</p><pre>{{.Evidence}}</pre><p>Reproduction</p><pre>{{.PoC}}</pre></article>{{else}}<p>No findings in the current checkpoint. See coverage gaps before drawing conclusions.</p>{{end}}<h2>Coverage gaps and errors</h2>{{range .Result.Issues}}<pre>{{.Stage}}: {{.URL}} {{.Reason}}</pre>{{else}}<p>None recorded in the current checkpoint.</p>{{end}}<h2>Endpoints</h2>{{range .Result.Endpoints}}<pre>{{.StatusCode}} {{.URL}}</pre>{{end}}{{else}}<p>Scan results are not available yet. Live progress is shown above.</p>{{end}}</body></html>{{end}}`

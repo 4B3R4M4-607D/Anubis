@@ -1,5 +1,22 @@
 # TODO developer berikutnya
 
+## Live operations visibility and storage audit — 2026-11-04
+
+- [x] Add schema-v4 scan progress records separate from result checkpoints.
+- [x] Let `anubis serve` render running scans before their first result exists;
+  refresh scan list and details while running.
+- [x] Add CLI stage/tool announcements and five-second progress heartbeat with
+  counters; redact query secrets before logging/persisting crawl URLs.
+- [x] Confirm per-scan binaries are hard links to managed installs; do not purge
+  artifacts or tool versions automatically.
+- [x] Run focused Go tests and full `make verify` (build, vet/race, 69-case corpus,
+  toolchain inventory, release, checkpoint/resume, DOM SAST and OAST gates).
+- [ ] Exercise a short localhost lab scan and confirm live UI + CLI transitions.
+- [ ] Consider an operator-invoked `anubis storage` inventory/prune workflow;
+  pruning must be explicit, preserve reports and active scan snapshots, and show
+  estimated freed space before deletion.
+- Current storage measurements and progress behavior are in [progress](progress.md).
+
 ## Audit review follow-up — 2026-11-02
 
 - [x] Fix SQLi default-unlimited budget short-circuit and add end-to-end regression.
@@ -129,7 +146,7 @@ sebagian, `[ ]` belum.
   image (login tetap berfungsi).
 - [x] Baseline dijalankan dan cocok dengan harapan (corpus 48/48, verified
   11/0/0/23, reflection 5/0/0/4, coverage 2/0/0/3, kill/restart lolos).
-- [ ] Pindah mesin: evidence/database harus dipindah privat; schema 3 tidak dibaca
+- [ ] Pindah mesin: evidence/database harus dipindah privat; schema 4 tidak dibaca
   binary schema 2. (Tidak berlaku untuk sesi ini.)
 - [x] Tambah pemeriksaan batch URL offline untuk persiapan pilot: `scope check`
   menerima `--check-file` dan `--require-all`, mencetak satu JSON verdict per URL,

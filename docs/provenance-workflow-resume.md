@@ -89,7 +89,8 @@ after gateway rejection.
 
 ## Checkpoints and schema compatibility
 
-SQLite schema 3 preserves endpoint method and local request context. Migration
+SQLite schema 4 preserves endpoint method and local request context and stores
+live progress separately from result snapshots. Migration
 from schema 2 preserves IDs and existing records transactionally. Older binaries
 supporting schema 2 reject the upgraded database. Back up private data separately;
 a source Git checkpoint does not back up scan databases or sessions.

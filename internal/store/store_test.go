@@ -42,7 +42,7 @@ func TestSchemaTwoMigrationPreservesRowsAndSeparatesContexts(t *testing.T) {
 	if err = s.CreateScan(ctx, "legacy", nil); err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.db.Exec(`DROP TABLE endpoints;CREATE TABLE endpoints(id INTEGER PRIMARY KEY,scan_id TEXT NOT NULL REFERENCES scans(id),method TEXT NOT NULL,url TEXT NOT NULL,source TEXT NOT NULL,UNIQUE(scan_id,method,url));INSERT INTO endpoints VALUES(19,'legacy','POST','http://lab.example/','legacy-source');PRAGMA user_version=2;`)
+	_, err = s.db.Exec(`ALTER TABLE scans DROP COLUMN progress_json;DROP TABLE endpoints;CREATE TABLE endpoints(id INTEGER PRIMARY KEY,scan_id TEXT NOT NULL REFERENCES scans(id),method TEXT NOT NULL,url TEXT NOT NULL,source TEXT NOT NULL,UNIQUE(scan_id,method,url));INSERT INTO endpoints VALUES(19,'legacy','POST','http://lab.example/','legacy-source');PRAGMA user_version=2;`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +63,35 @@ func TestSchemaTwoMigrationPreservesRowsAndSeparatesContexts(t *testing.T) {
 	var count int
 	if err = s.db.QueryRow("SELECT COUNT(*) FROM endpoints WHERE scan_id='legacy'").Scan(&count); err != nil || count != 3 {
 		t.Fatal("request contexts collapsed", count, err)
+	}
+}
+
+func TestProgressPersistsWithoutResult(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "progress.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	if err = s.CreateScan(ctx, "live", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.SetStatus(ctx, "live", "running"); err != nil {
+		t.Fatal(err)
+	}
+	want := Progress{Stage: "crawl", Message: "fetching routes", ActiveTools: []string{"katana"}, Requests: 12, Endpoints: 7}
+	if err = s.UpdateProgress(ctx, "live", want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Scan(ctx, "live")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != "running" || got.Progress.Stage != want.Stage || got.Progress.Message != want.Message || got.Progress.Requests != 12 || got.Progress.Endpoints != 7 || len(got.Progress.ActiveTools) != 1 {
+		t.Fatalf("progress not persisted: %+v", got)
+	}
+	if _, err = s.Result(ctx, "live"); err == nil {
+		t.Fatal("unexpected result snapshot")
 	}
 }
 

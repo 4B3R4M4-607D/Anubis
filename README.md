@@ -841,7 +841,9 @@ A failed step stops that workflow. Cookie acquisition/renewal remains manual.
 builtin-only scan, restoring scope and requiring session inputs again. It does
 not replay workflows, explicit request files, POSTs or external tools. Redacted
 URLs cannot auto-resume; frontier omissions are reported. SQLite upgrades to
-schema 3; older schema-2 binaries reject that database.
+schema 4; older binaries reject newer databases. Running scans expose persisted
+stage progress in `anubis serve` and periodic CLI status without requiring an
+initial result checkpoint.
 
 For a completed anonymous crawl, add `--resume-semgrep` to re-fetch the parent's
 queryless JavaScript assets and reuse Semgrep only when scope, asset bytes, managed

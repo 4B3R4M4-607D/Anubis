@@ -345,11 +345,21 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if *wpscanAPIKey != "" {
 		runtimeSecrets = append(runtimeSecrets, *wpscanAPIKey)
 	}
+	var progress *scanProgress
 	opts := scan.Options{RuntimeSecrets: runtimeSecrets, ResumeCursor: parent.CrawlCursor, ResumeIncomplete: resumeIncomplete, DiscoveryCache: *discoveryCache, ResumeFrom: *resumeID, ResumeTasks: parent.Frontier, Visited: visited, Checkpoint: func(r model.Result) error {
+		if progress != nil {
+			progress.SetCounts(r.Requests, r.Retries, 0, len(r.Endpoints), len(r.Findings), r.RequestsByTool)
+		}
 		saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return db.SaveResult(saveCtx, r)
-	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, APICatalog: *apiCatalog, OASTCallback: *oastCallback, TLSCAFile: *tlsCA, TLSInsecure: *tlsInsecure, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) { fmt.Fprintln(out, "[fetch]", s) }}
+	}, Workflows: workflows, PostForms: postForms, Requests: specs, WordlistsDir: paths.Wordlists, Include: includes, Exclude: excludes, Seeds: initialSeeds, Cookies: cookies, Robots: *robots, Sitemap: *sitemap, APICatalog: *apiCatalog, OASTCallback: *oastCallback, TLSCAFile: *tlsCA, TLSInsecure: *tlsInsecure, Headers: headers, Threads: *threads, Rate: *rate, MaxPages: *pages, MaxDepth: *depth, MaxRequests: *requests, AllowPrivate: *private, Progress: func(s string) {
+		if progress != nil {
+			progress.Page(s)
+		} else {
+			fmt.Fprintln(out, "[fetch]", s)
+		}
+	}}
 	e, err := scan.New(opts)
 	if err != nil {
 		return err
@@ -376,6 +386,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if err = db.SetStatus(ctx, e.ID(), "running"); err != nil {
 		return err
 	}
+	progress = newScanProgress(db, e.ID(), out, time.Now(), *duration)
+	progress.SetSampler(func() (int, int, map[string]int) { req, retries := e.HTTPStats(); return req, retries, e.ToolStats() })
+	stopProgress := progress.StartHeartbeat(ctx)
+	defer stopProgress()
+	progress.SetStage("prepare", "Preparing managed tools and scan inputs")
 	defer func() {
 		cleanupCtx, cancelCleanup := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancelCleanup()
@@ -413,6 +428,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			break
 		}
 		t := registry[name]
+		progress.SetStage("toolchain", "Checking "+name)
 		if !*noUpdate && !*builtinOnly {
 			updateCtx, cancelUpdate := context.WithTimeout(ctx, 90*time.Second)
 			_, updateErr := m.Install(updateCtx, t.Name)
@@ -425,6 +441,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		}
 		if lock, _, snapshotErr := m.Snapshot(name); snapshotErr == nil {
 			versions[name] = lock.Version + " sha256:" + lock.SHA256
+			progress.SetStage("toolchain", "Ready "+name+" "+lock.Version)
 		} else {
 			message := fmt.Sprintf("required tool unavailable (%s); install it with `anubis tools install %s` or rerun without --no-update", name, name)
 			issues = append(issues, model.Issue{Stage: "toolchain", Reason: e.Scrub(message + ": " + snapshotErr.Error())})
@@ -432,6 +449,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	if !*noUpdate && !*builtinOnly && !*skipNuclei {
 		if _, _, snapshotErr := m.Snapshot("nuclei"); snapshotErr == nil {
+			progress.SetStage("templates", "Updating Nuclei templates")
 			updateCtx, cancelTemplates := context.WithTimeout(ctx, 3*time.Minute)
 			_, templateErr := m.UpdateTemplates(updateCtx)
 			cancelTemplates()
@@ -486,6 +504,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		if !rule.Wildcard {
 			continue
 		}
+		progress.SetStage("discovery", "Discovering wildcard scope with Subfinder")
+		progress.StartTool("subfinder", "Discovering subdomains for "+rule.Host)
 		discovery := adapters.NetworkOptions{Manager: m, Threads: *threads, Rate: *rate, Policy: e.Policy(), Scratch: filepath.Join(paths.Artifacts, e.ID()), Scrub: e.Scrub}
 		found, discoveryErr := discovery.Subfinder(ctx, rule.Host)
 		if discoveryErr == nil {
@@ -498,6 +518,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			fmt.Fprintln(errOut, message)
 			issues = append(issues, model.Issue{Stage: "subfinder", Reason: message})
 		}
+		progress.FinishTool("subfinder", fmt.Sprintf("discovered %d in-scope seeds for %s", len(found), rule.Host))
 	}
 	if !*builtinOnly && ctx.Err() == nil {
 		gateway, err = e.StartGateway(ctx, paths.Artifacts)
@@ -507,9 +528,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			issues = append(issues, model.Issue{Stage: "gateway", Reason: message})
 		} else {
 			defer gateway.Close()
+			progress.SetStage("crawl", "Starting Katana and authenticated endpoint crawling")
 			network = adapters.NetworkOptions{Manager: m, Proxy: gateway.URL, CAFile: gateway.CAFile, Scratch: filepath.Join(paths.Artifacts, e.ID()), Threads: *threads, Rate: *rate, Depth: *depth, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub}
 			if _, _, err = m.Snapshot("katana"); err == nil && !*skipKatana {
 				e.SetToolPhase("katana")
+				progress.StartTool("katana", fmt.Sprintf("Crawling %d seed(s)", len(seeds)))
 				started := time.Now()
 				before := e.ToolStats()["katana"]
 				toolCtx, finishTool := gateway.ToolContext(ctx)
@@ -522,6 +545,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 					fmt.Fprintln(errOut, message)
 					issues = append(issues, model.Issue{Stage: "katana", Reason: message})
 				}
+				progress.FinishTool("katana", fmt.Sprintf("finished; discovered %d URL(s)", len(discovered)))
 			} else if !*skipKatana {
 				issues = append(issues, model.Issue{Stage: "katana", Reason: "managed Katana unavailable"})
 			}
@@ -552,11 +576,13 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	e.SetConcurrentToolPlan(parallelPlan)
 	var wpScanDone chan wpScanCompletion
 	if gateway != nil && len(wpScanTargets) > 0 && ctx.Err() == nil {
+		progress.SetStage("discovery", "Running WordPress scan alongside crawl")
 		wpGateway, startErr := e.StartToolGateway(ctx, paths.Artifacts, "wpscan")
 		wpScanDone = make(chan wpScanCompletion, 1)
 		if startErr != nil {
 			wpScanDone <- wpScanCompletion{err: startErr, allowance: e.ToolRequestLimits()["wpscan"]}
 		} else {
+			progress.StartTool("wpscan", fmt.Sprintf("Scanning %d WordPress target(s)", len(wpScanTargets)))
 			wpNetwork := network
 			wpNetwork.Proxy, wpNetwork.CAFile = wpGateway.URL, wpGateway.CAFile
 			before := e.ToolStats()["wpscan"]
@@ -577,11 +603,14 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 					}
 				}
 				toolIssues := wpGateway.Issues()
+				progress.FinishTool("wpscan", fmt.Sprintf("finished with %d finding(s)", len(findings)))
 				wpScanDone <- wpScanCompletion{findings: findings, issues: toolIssues, err: runErr, before: before, allowance: allowance, duration: time.Since(started)}
 			}()
 		}
 	}
+	progress.SetStage("crawl", "Running crawl, endpoint checks, forms and built-in verification")
 	result := e.Run(ctx)
+	progress.SetStage("verification", "Crawl checkpoint complete; preparing deterministic verifiers")
 	if *sqlmapAuto && ctx.Err() == nil {
 		if target, parameter, ok := selectSQLMapTarget(result.Endpoints, e.Policy()); ok {
 			sqlmapTargets = append(sqlmapTargets, target)
@@ -643,6 +672,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 10"})
 		}
 		toolPlan := postCrawlToolPlan(len(targets), len(dalfoxCandidates), len(sqlmapTargets) > 0, *skipNuclei)
+		if len(toolPlan) > 0 {
+			progress.SetStage("verification", fmt.Sprintf("Running deterministic verifiers against %d discovered URL(s)", len(targets)))
+		}
 		if templateDir == "" && !*skipNuclei {
 			filtered := toolPlan[:0]
 			for _, tool := range toolPlan {
@@ -671,8 +703,10 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			go func() {
 				started := time.Now()
 				before := e.ToolStats()[tool]
+				progress.StartTool(tool, fmt.Sprintf("Running against %d eligible target(s)", len(targets)))
 				childGateway, gatewayErr := e.StartToolGateway(ctx, paths.Artifacts, tool)
 				if gatewayErr != nil {
+					progress.FinishTool(tool, "could not start: "+e.Scrub(gatewayErr.Error()))
 					results <- concurrentToolResult{name: tool, err: gatewayErr, before: before, allowance: e.ToolRequestLimits()[tool], duration: time.Since(started)}
 					return
 				}
@@ -710,6 +744,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 					finishTool()
 				}
 				issuesForTool := childGateway.Issues()
+				toolMessage := fmt.Sprintf("finished with %d finding(s)", len(findings))
+				if runErr != nil {
+					toolMessage = "finished with error: " + e.Scrub(runErr.Error())
+				}
+				progress.FinishTool(tool, toolMessage)
 				templateHash := ""
 				if tool == "nuclei" {
 					templateHash = templateLock.SHA256
@@ -739,6 +778,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	var staticFindings []model.Finding
 	var staticErr error
 	if !*builtinOnly || *resumeSemgrep {
+		progress.SetStage("sast", fmt.Sprintf("Analyzing %d JavaScript asset(s) with Semgrep", len(e.JavaScript)))
 		fingerprint, inputCount, fingerprintErr := semgrepStageFingerprint(m, e, e.JavaScript, *private)
 		var reused bool
 		if *resumeSemgrep && fingerprintErr == nil {
@@ -795,7 +835,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			}
 		}
 		if !reused {
+			progress.StartTool("semgrep", fmt.Sprintf("Analyzing %d JavaScript asset(s)", len(e.JavaScript)))
 			staticFindings, staticErr = adapters.Semgrep(ctx, m, e.JavaScript, filepath.Join(paths.Artifacts, e.ID()), e.Scrub)
+			progress.FinishTool("semgrep", fmt.Sprintf("finished with %d finding(s)", len(staticFindings)))
 			artifact := model.ToolStageArtifact{SchemaVersion: stagecache.SchemaVersion, Name: "semgrep", Status: semgrepStageStatus(staticErr, ctx.Err() != nil), InputCount: inputCount}
 			if fingerprintErr == nil {
 				artifact.Fingerprint = fingerprint
@@ -825,8 +867,10 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			result.Issues = append(result.Issues, model.Issue{Stage: "dom-sast", Reason: reason})
 		} else {
 			domFingerprint, domInputCount, domFingerprintErr := domSASTStageFingerprint(m, e, e.JavaScript, *private)
+			progress.StartTool("dom-sast", fmt.Sprintf("Analyzing %d JavaScript asset(s)", len(e.JavaScript)))
 			domStarted := time.Now()
 			domFindings, domErr := adapters.DOMSAST(ctx, m, e.JavaScript, filepath.Join(paths.Artifacts, e.ID()), e.Scrub)
+			progress.FinishTool("dom-sast", fmt.Sprintf("finished with %d finding(s)", len(domFindings)))
 			domStatus := semgrepStageStatus(domErr, ctx.Err() != nil)
 			domStage := model.ToolStageArtifact{SchemaVersion: stagecache.SchemaVersion, Name: "dom-sast", Status: domStatus, InputCount: domInputCount}
 			if domFingerprintErr == nil {
@@ -856,6 +900,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	// explicit request-file probes; correlating them happens here, after all
 	// requests, and only produces potential leads.
 	if tokens := e.OASTTokens(); len(tokens) > 0 {
+		progress.SetStage("oast", "Correlating out-of-band callback evidence")
 		registryPath := filepath.Join(paths.Artifacts, e.ID(), "oast-registry.json")
 		if saveErr := oast.SaveRegistry(registryPath, e.OASTRegistry()); saveErr != nil {
 			message := e.Scrub(saveErr.Error())
@@ -926,6 +971,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if err := persistResult(db, paths, result, out); err != nil {
 		return err
 	}
+	progress.SetCounts(result.Requests, result.Retries, 0, len(result.Endpoints), len(result.Findings), result.RequestsByTool)
+	progress.SetStage("complete", fmt.Sprintf("Scan %s; %d finding(s), %d endpoint(s)", result.Status, len(result.Findings), len(result.Endpoints)))
 	return failOnThreshold(*failOn, result)
 }
 
