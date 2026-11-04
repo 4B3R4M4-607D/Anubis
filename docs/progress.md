@@ -26,6 +26,30 @@ binary and one artifact path had the same inode and link count 10. Multiple
 space use is the managed tool/dependency set plus actual scan evidence. No files
 were deleted or altered during the audit.
 
+## 2026-11-04 — shared toolchain across data homes
+
+Corrected the isolation design. `ANUBIS_HOME` now selects engagement state only;
+the default managed tool store is `$XDG_DATA_HOME/anubis/tools` or
+`~/.local/share/anubis/tools`, independent of that data home. `ANUBIS_TOOL_HOME`
+is an absolute-path override. Scans no longer create per-scan executable hard
+links: they resolve each selected tool to its immutable version directory, pin
+that version in memory for the run, verify its manifest/hash, and record version
+plus digest in result provenance. Templates and managed language dependencies
+also live in the shared tool home. Old `<ANUBIS_HOME>/tools` trees are not used or
+deleted automatically. Artifacts, reports, logs, wordlists and databases remain
+isolated under each selected data home.
+
+Audit correction: the 65-link Nuclei group is one 137 MiB inode, but Nuclei was
+physically installed in four data homes (`~/.local/share/anubis`,
+`./anubis-data`, `./anubis-data/managed-lab`, and
+`./anubis-data/training/clean-install-20261101`). Their hashes match, while their
+inode IDs differ: four real copies, about 548 MiB total. No copies were removed.
+Config, tool pinning and no-artifact-snapshot regression tests pass. The first
+full readiness run exposed that the removed snapshot had also created the scan
+scratch directory; scan startup now creates that workspace explicitly. The
+rerun of `make verify` passed: build, vet/race, corpus 69/69, shared toolchain
+inventory, release, checkpoint/resume, DOM SAST and OAST.
+
 ## 2026-11-02 — external audit triage
 
 ## 2026-11-02 — external audit triage

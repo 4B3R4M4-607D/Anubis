@@ -61,6 +61,15 @@ Without `--home`, Anubis uses `ANUBIS_HOME`, then
 command. Directories use private permissions when created; existing directory
 permissions are not changed.
 
+Engagement data (database, reports, logs and wordlists) follows `--home` or
+`ANUBIS_HOME`. Managed executables, language environments and Nuclei templates
+are shared across those data homes at `$XDG_DATA_HOME/anubis/tools` (default
+`~/.local/share/anubis/tools`). Set `ANUBIS_TOOL_HOME` to an absolute path to
+choose a different shared store. Scans pin the installed version and digest, then
+execute directly from its immutable version directory; they do not create a
+per-scan binary snapshot. Existing tool directories inside custom data homes are
+left untouched and are no longer selected by default.
+
 ### Operational readiness gate
 
 ```sh
@@ -735,7 +744,7 @@ its Chromium path constructs a separate context without the Anubis proxy allocat
 Operator browser reproduction remains the supported path until browser egress,
 session and scope controls are independently validated.
 
-`doctor` inspects only `<data>/tools/<name>/current/<name>`, avoiding collisions
+`doctor` inspects only `<shared-tools>/<name>/current/<name>`, avoiding collisions
 with unrelated executables on `PATH`. A successful version probe means
 **detected**, not verified compatibility. `doctor --json` provides structured results.
 
@@ -749,22 +758,24 @@ with unrelated executables on `PATH`. A successful version probe means
 ```
 
 Normal scans derive dependencies from the enabled stages: builtin-only needs no
-external binary; skipped tools are not installed, updated, or frozen; Subfinder is
+external binary; skipped tools are not installed or updated; Subfinder is
 needed only for wildcard scope; sqlmap is needed only for `--sqlmap-target` or
 `--sqlmap-auto`.
 Semgrep is used for ordinary external-mode scans. Nuclei templates update only when
 Nuclei is enabled. `--no-update` disables downloads/updates and reports missing
 required tools. Release binaries need official published checksums; Semgrep uses a
 private Python venv and wheel-only installation from PyPI. JavaScript DOM sink SAST
-uses pinned ESLint and Mozilla `eslint-plugin-no-unsanitized` packages in a private
-data-home directory. It requires Node.js 20.19+, 22.13+, or 24+ and npm, runs without
+uses pinned ESLint and Mozilla `eslint-plugin-no-unsanitized` packages in the shared
+tool home. It requires Node.js 20.19+, 22.13+, or 24+ and npm, runs without
 sudo, and disables npm lifecycle scripts. Download checksum
 integrity is not a substitute for independent publisher-signature trust. Failed
-updates retain the previous active version. Each scan freezes only the selected
-tool versions and, when used, pins a content-addressed template snapshot.
-On a fresh data home, a normal scan installs only the tools required by its plan
-and updates the Nuclei template snapshot when Nuclei is enabled. If the snapshot
-is absent (for example, with `--no-update` on a fresh home), Nuclei is skipped
+updates retain the previous active version. Each scan pins selected tools to
+immutable version paths and records their version/hash; no executable snapshot is
+created under artifacts. The content-addressed Nuclei template snapshot is shared.
+If a required tool is absent from the shared tool home, a normal scan installs only
+the tools required by its plan and updates the Nuclei template snapshot when enabled.
+If the template snapshot is absent (for example, with `--no-update` on a fresh
+shared tool home), Nuclei is skipped
 with a coverage issue rather than silently running one fallback template. Run
 `anubis templates update` to prepare it. This path needs network access for the
 selected tool and template registries. See the recorded [first-run lab check](docs/lab-coverage-matrix.md#fresh-home-first-scan).

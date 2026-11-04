@@ -695,6 +695,17 @@ nothing.
 
 ## How to continue
 
+### Shared tools (2026-11-04)
+
+`ANUBIS_HOME` now isolates assessment data only. Managed binaries, templates and
+language dependencies resolve from the shared user tool home
+`$XDG_DATA_HOME/anubis/tools` (default `~/.local/share/anubis/tools`), overridable
+with absolute `ANUBIS_TOOL_HOME`. Scans pin immutable version paths in memory,
+validate hashes and record provenance; they do not create per-scan binary links
+or copies. Existing tool directories under custom homes are ignored and left
+untouched. Do not delete those or artifacts until their contents are inventoried
+and the operator explicitly chooses cleanup.
+
 Follow the next tasks in [progress](progress.md), keeping positive and patched
 controls for every detector change. Run bounded lab checks; HTTP 200 alone does
 not establish a valid login or even a working app (bWAPP returned a DB error with

@@ -6,7 +6,8 @@ import (
 	"path/filepath"
 )
 
-// Paths keeps Anubis state separate from tools installed by the operator.
+// Paths keeps engagement data local while sharing the managed toolchain across
+// data homes for the same user.
 type Paths struct {
 	Root, Tools, Wordlists, Artifacts, Logs, Database string
 }
@@ -33,7 +34,30 @@ func Resolve(root string) (Paths, error) {
 	if err != nil {
 		return Paths{}, err
 	}
-	return Paths{Root: root, Tools: filepath.Join(root, "tools"), Wordlists: filepath.Join(root, "wordlists"), Artifacts: filepath.Join(root, "artifacts"), Logs: filepath.Join(root, "logs"), Database: filepath.Join(root, "anubis.db")}, nil
+	toolRoot := os.Getenv("ANUBIS_TOOL_HOME")
+	if toolRoot != "" {
+		if !filepath.IsAbs(toolRoot) {
+			return Paths{}, fmt.Errorf("ANUBIS_TOOL_HOME must be absolute")
+		}
+	} else {
+		base := os.Getenv("XDG_DATA_HOME")
+		if base == "" {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				return Paths{}, homeErr
+			}
+			base = filepath.Join(home, ".local", "share")
+		}
+		if !filepath.IsAbs(base) {
+			return Paths{}, fmt.Errorf("XDG_DATA_HOME must be absolute")
+		}
+		toolRoot = filepath.Join(base, "anubis", "tools")
+	}
+	toolRoot, err = filepath.Abs(toolRoot)
+	if err != nil {
+		return Paths{}, err
+	}
+	return Paths{Root: root, Tools: toolRoot, Wordlists: filepath.Join(root, "wordlists"), Artifacts: filepath.Join(root, "artifacts"), Logs: filepath.Join(root, "logs"), Database: filepath.Join(root, "anubis.db")}, nil
 }
 
 func (p Paths) Ensure() error {

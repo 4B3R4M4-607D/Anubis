@@ -37,8 +37,12 @@ anubis tools install all      # user-local, no sudo; needs registry/release acce
 anubis templates update       # pinned Nuclei snapshot with recorded digest
 ```
 
-Keep one home per engagement when evidence must stay separated. `anubis-data/` in
-this repository is a development lab home, not an engagement home.
+Keep one data home per engagement when evidence must stay separated. Managed
+tools and their language dependencies are shared across those homes from
+`$XDG_DATA_HOME/anubis/tools` (override with absolute `ANUBIS_TOOL_HOME`). The
+`anubis-data/` directory in this repository is a development lab home, not an
+engagement home. Existing `<ANUBIS_HOME>/tools` directories are not automatically
+deleted or migrated.
 
 ## 3. Sessions and TLS
 

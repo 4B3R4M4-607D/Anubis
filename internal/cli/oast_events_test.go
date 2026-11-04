@@ -65,6 +65,7 @@ func TestCorrelateInteractshEventsToGeneratedPayloadsExactly(t *testing.T) {
 }
 
 func TestOASTListenWritesBoundedSanitizedSummary(t *testing.T) {
+	t.Setenv("ANUBIS_TOOL_HOME", filepath.Join(t.TempDir(), "shared-tools"))
 	paths, err := config.Resolve(filepath.Join(t.TempDir(), "home"))
 	if err != nil {
 		t.Fatal(err)

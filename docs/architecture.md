@@ -4,7 +4,7 @@ Anubis is an experimental Go scanner orchestrator. The CLI owns lifecycle and
 persistence; the HTTP engine owns scope, request execution and built-in checks.
 
 ```text
-CLI -> scope/config -> tool snapshot -> discovery -> Engine.Run
+CLI -> scope/config -> shared tool version pin -> discovery -> Engine.Run
                                           |             |
                                      HTTP gateway <-> guarded fetcher
                                           |
@@ -35,13 +35,25 @@ for the review and update rules.
 | `internal/scan` | Guarded DNS/dialing, global limiter/budgets, crawler, forms/JS discovery, header injection, proxy, built-in detection |
 | `internal/adapters` | Tool arguments, bounded output parsing, execution audit, candidate normalization |
 | `internal/runner` | No-shell process execution, minimal environment, process groups and cancellation |
-| `internal/toolchain` | Managed binaries, Python/npm private tool environments, integrity checks, rollback, immutable per-run snapshots and templates |
+| `internal/toolchain` | Shared managed binaries, Python/npm environments, integrity checks, rollback, version pinning and templates |
 | `internal/model` | Results, findings, endpoints, input surfaces, coverage issues |
 | `internal/store` | SQLite schema 4, scan/progress state, normalized records and full result JSON |
 | `internal/report` | Terminal summary, three evidence Markdown files and `result.json` |
 | `internal/redact` | Generic credential/URL redaction and shell quoting |
 | `internal/webui` | Read-only HTML reader, escaped output, loopback listener |
 | `internal/lab` | In-memory vulnerable/patched fixtures and labelled detector benchmark |
+
+## Data homes and shared toolchain
+
+`ANUBIS_HOME` isolates engagement state: the database, logs, artifacts and
+wordlists remain there. Managed executables, Python/npm dependencies and Nuclei
+templates are shared across data homes at `$XDG_DATA_HOME/anubis/tools` (default
+`~/.local/share/anubis/tools`). `ANUBIS_TOOL_HOME` can select another absolute
+shared path. This avoids reinstalling the same large tools for each lab or
+engagement. Scans resolve the selected tools to immutable version directories,
+verify their manifests and hashes, and record version/hash provenance in the
+result. They do not create per-scan executable hard links or copies. Old
+`<ANUBIS_HOME>/tools` directories are ignored by default but left untouched.
 
 ## Request boundary
 
@@ -104,7 +116,7 @@ WPScan is an optional, operator-enabled WordPress stage. The CLI selects at most
 five concrete origins from non-wildcard include rules; it does not infer a
 WordPress installation from a banner and launch scans automatically. It can start
 from the explicit in-scope root while crawling is still running.
-The official Ruby gem and database are kept under Anubis's user data home,
+The official Ruby gem and database are kept under the shared tool home,
 installed without sudo, version-probed and package-hash checked. Ruby >= 3.3 and
 RubyGems remain host prerequisites. During scans WPScan receives private
 output/cache paths, one thread, target gateway proxying, and bounded timeouts and
@@ -175,19 +187,22 @@ same-origin URL. The browser is not launched by Anubis.
 
 ### Tool lifecycle by scan plan
 
-The CLI derives a per-scan dependency set before installation and snapshotting.
+The CLI derives a per-scan dependency set before installation and version pinning
+from the shared tool home.
 `--builtin-only` needs no external binaries. A normal scan uses Semgrep, the
 parser-based DOM sink analyzer, and enabled Katana/Nuclei/Dalfox phases. WPScan is
-installed, updated and frozen only when `--wpscan` is selected. Subfinder
+installed and updated only when `--wpscan` is selected. Subfinder
 is needed only for wildcard scope, and sqlmap only for `--sqlmap-target` or
-`--sqlmap-auto`. Skipped tools are not installed, updated, or frozen. `--no-update`
+`--sqlmap-auto`. Skipped tools are not installed or updated. `--no-update`
 suppresses automatic installation/update and leaves missing
 tools visible as stage issues. `tools install all` remains an explicit operator
 choice; `oast listen` uses the separately managed Interactsh client. The DOM sink
 analyzer installs user-locally from a hash-pinned npm lockfile with
 `npm ci --ignore-scripts`; it requires supported Node.js and npm, uses no sudo, and
-is frozen with the other per-scan tools. Its rules emit only `potential` sink-pattern
-leads, not taint or runtime verdicts. If no JavaScript input is discovered the stage
+is stored in the shared tool home. Scans pin each selected version and execute
+directly from that immutable version directory; artifacts record version/hash
+provenance without linking binaries into each scan. Its rules emit only
+`potential` sink-pattern leads, not taint or runtime verdicts. If no JavaScript input is discovered the stage
 is `skipped`; parser errors or size caps leave it `partial`.
 The listener records bounded event summaries and exact-matches event full IDs to
 the locally generated payload file. It does not correlate a payload to a scan or

@@ -26,6 +26,7 @@ import (
 type Manager struct {
 	Dir    string
 	Client *http.Client
+	Pinned map[string]Lock
 }
 type Asset struct {
 	Name string `json:"name"`
@@ -377,9 +378,22 @@ func (m Manager) Snapshot(name string) (Lock, string, error) {
 	if _, e := findTool(name); e != nil {
 		return Lock{}, "", e
 	}
-	dir, e := filepath.EvalSymlinks(filepath.Join(m.Dir, name, "current"))
-	if e != nil {
-		return Lock{}, "", e
+	dir := ""
+	var e error
+	pinned, isPinned := m.Pinned[name]
+	if isPinned {
+		if !versionPattern.MatchString(pinned.Version) {
+			return Lock{}, "", fmt.Errorf("invalid pinned tool version")
+		}
+		dir, e = filepath.EvalSymlinks(filepath.Join(m.Dir, name, pinned.Version))
+		if e != nil {
+			return Lock{}, "", e
+		}
+	} else {
+		dir, e = filepath.EvalSymlinks(filepath.Join(m.Dir, name, "current"))
+		if e != nil {
+			return Lock{}, "", e
+		}
 	}
 	root, e := filepath.Abs(m.Dir)
 	if e != nil {
@@ -400,6 +414,9 @@ func (m Manager) Snapshot(name string) (Lock, string, error) {
 	if lock.Name != name || lock.Version != rel {
 		return Lock{}, "", fmt.Errorf("tool identity mismatch")
 	}
+	if isPinned && lock != pinned {
+		return Lock{}, "", fmt.Errorf("pinned tool manifest mismatch")
+	}
 	file := filepath.Join(dir, name)
 	data, e = os.ReadFile(file)
 	if e != nil {
@@ -416,6 +433,24 @@ func (m Manager) Snapshot(name string) (Lock, string, error) {
 		}
 	}
 	return lock, file, nil
+}
+
+// PinSelected captures each installed version as a direct immutable version
+// path. It creates no per-scan binary copies or hard links, so callers can share
+// one tool store while still remaining stable if its current symlink changes.
+func (m Manager) PinSelected(names []string) (Manager, map[string]string) {
+	pinned := make(map[string]Lock, len(names))
+	versions := make(map[string]string, len(names))
+	for _, name := range names {
+		lock, _, err := m.Snapshot(name)
+		if err != nil {
+			continue
+		}
+		pinned[name] = lock
+		versions[name] = lock.Version + " sha256:" + lock.SHA256
+	}
+	m.Pinned = pinned
+	return m, versions
 }
 
 func extractBinary(data []byte, archive, name, dest string) error {

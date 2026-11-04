@@ -17,9 +17,15 @@ func TestHomePrecedenceAndPermissions(t *testing.T) {
 	if p.Root != filepath.Join(root, "explicit") {
 		t.Fatal(p)
 	}
+	if p.Tools != filepath.Join(root, "xdg", "anubis", "tools") {
+		t.Fatalf("explicit data home isolated shared tools: %+v", p)
+	}
 	p, e = Resolve("")
 	if e != nil || p.Root != filepath.Join(root, "env") {
 		t.Fatal(p, e)
+	}
+	if p.Tools != filepath.Join(root, "xdg", "anubis", "tools") {
+		t.Fatalf("ANUBIS_HOME isolated shared tools: %+v", p)
 	}
 	t.Setenv("ANUBIS_HOME", "")
 	p, e = Resolve("")
@@ -34,5 +40,30 @@ func TestHomePrecedenceAndPermissions(t *testing.T) {
 		if e != nil || info.Mode().Perm() != 0700 {
 			t.Fatal(dir, e)
 		}
+	}
+}
+
+func TestToolHomeOverrideMustBeAbsolute(t *testing.T) {
+	t.Setenv("ANUBIS_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("ANUBIS_TOOL_HOME", "relative/tools")
+	if _, err := Resolve(""); err == nil {
+		t.Fatal("relative ANUBIS_TOOL_HOME accepted")
+	}
+}
+
+func TestToolHomeOverrideSharedAcrossEngagementHomes(t *testing.T) {
+	shared := filepath.Join(t.TempDir(), "tool-home")
+	t.Setenv("ANUBIS_TOOL_HOME", shared)
+	one, err := Resolve(filepath.Join(t.TempDir(), "engagement-a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := Resolve(filepath.Join(t.TempDir(), "engagement-b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if one.Root == two.Root || one.Tools != shared || two.Tools != shared {
+		t.Fatalf("toolchain was not shared independently of data roots: one=%+v two=%+v", one, two)
 	}
 }

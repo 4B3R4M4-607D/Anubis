@@ -80,29 +80,31 @@ func TestOfficialInstallChecksumSnapshotAndRollback(t *testing.T) {
 	}
 }
 
-func TestFreezeSelectedIncludesOnlyRequestedTools(t *testing.T) {
-	m := Manager{Dir: t.TempDir()}
-	if _, err := m.Import(context.Background(), "nuclei", "/bin/echo"); err != nil {
+func TestPinSelectedUsesSharedVersionPathAndSurvivesCurrentUpdate(t *testing.T) {
+	dir := t.TempDir()
+	m := Manager{Dir: dir}
+	firstBinary := filepath.Join(t.TempDir(), "nuclei-first")
+	secondBinary := filepath.Join(t.TempDir(), "nuclei-second")
+	if err := os.WriteFile(firstBinary, []byte("#!/bin/sh\necho nuclei-first\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	emptyDir := filepath.Join(t.TempDir(), "empty")
-	_, versions, err := m.FreezeSelected(emptyDir, []string{})
-	if err != nil || len(versions) != 0 {
-		t.Fatalf("empty selection versions=%v err=%v", versions, err)
+	if err := os.WriteFile(secondBinary, []byte("#!/bin/sh\necho nuclei-second\n"), 0700); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(emptyDir, "nuclei")); !os.IsNotExist(err) {
-		t.Fatalf("unselected tool exists in empty snapshot: %v", err)
+	first, err := m.Import(context.Background(), "nuclei", firstBinary)
+	if err != nil {
+		t.Fatal(err)
 	}
-	selectedDir := filepath.Join(t.TempDir(), "selected")
-	frozen, versions, err := m.FreezeSelected(selectedDir, []string{"nuclei"})
-	if err != nil || len(versions) != 1 {
-		t.Fatalf("selected versions=%v err=%v", versions, err)
+	pinned, versions := m.PinSelected([]string{"nuclei"})
+	if pinned.Dir != dir || pinned.Pinned["nuclei"] != first || versions["nuclei"] == "" {
+		t.Fatalf("unexpected pin: dir=%q pins=%+v versions=%v", pinned.Dir, pinned.Pinned, versions)
 	}
-	if _, _, err := frozen.Snapshot("nuclei"); err != nil {
-		t.Fatalf("selected snapshot unavailable: %v", err)
+	if _, err = m.Import(context.Background(), "nuclei", secondBinary); err != nil {
+		t.Fatal(err)
 	}
-	if _, _, err := frozen.Snapshot("dalfox"); err == nil {
-		t.Fatal("unselected tool unexpectedly available")
+	lock, path, err := pinned.Snapshot("nuclei")
+	if err != nil || lock != first || filepath.Base(filepath.Dir(path)) != first.Version {
+		t.Fatalf("pinned path moved with current symlink: lock=%+v path=%s err=%v", lock, path, err)
 	}
 }
 

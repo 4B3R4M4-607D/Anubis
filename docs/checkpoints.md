@@ -1,5 +1,19 @@
 # Development checkpoints
 
+## 2026-11-04 — shared toolchain, version-pinned scans
+
+Changed `ANUBIS_HOME` to select assessment data only. Managed binaries, language
+dependencies and Nuclei templates now use the shared per-user
+`$XDG_DATA_HOME/anubis/tools` path, with an absolute `ANUBIS_TOOL_HOME` override.
+Scan startup pins selected immutable version directories, validates manifest and
+hash, and records version/digest in result provenance. Removed the per-scan
+hard-link snapshot code and create the scan artifact workspace explicitly.
+Existing custom-home tool stores/artifacts were not changed or deleted. Four
+separate physical Nuclei installs with identical SHA-256 were identified; this
+change directs future scans to the shared store but does not reclaim those old
+copies. `go test ./...` and full `make verify` pass, including DOM SAST/OAST.
+Recorded as a local Git checkpoint; not pushed.
+
 ## 2026-11-02 — request-count cap is opt-in
 
 Default `--max-requests` is now unlimited; removed `--tool-max-requests` so there

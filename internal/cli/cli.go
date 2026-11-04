@@ -30,7 +30,7 @@ var (
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	global := flag.NewFlagSet("anubis", flag.ContinueOnError)
 	global.SetOutput(errOut)
-	home := global.String("home", "", "private data directory (or ANUBIS_HOME)")
+	home := global.String("home", "", "private engagement data directory (or ANUBIS_HOME); managed tools are shared")
 	global.Usage = func() { fmt.Fprintln(out, usage) }
 	if e := global.Parse(args); e != nil {
 		if errors.Is(e, flag.ErrHelp) {
@@ -109,6 +109,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return webui.Serve(ctx, *addr, db)
 	case "init":
 		fmt.Fprintf(out, "Anubis initialized\nData: %s\nDatabase: %s\n", paths.Root, paths.Database)
+		fmt.Fprintf(out, "Shared toolchain: %s\n", paths.Tools)
 		return nil
 	case "doctor":
 		fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
@@ -124,7 +125,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		if *jsonOut {
 			return json.NewEncoder(out).Encode(statuses)
 		}
-		fmt.Fprintf(out, "Data: %s\nSQLite: ready\n", paths.Root)
+		fmt.Fprintf(out, "Data: %s\nShared toolchain: %s\nSQLite: ready\n", paths.Root, paths.Tools)
 		for _, s := range statuses {
 			fmt.Fprintf(out, "%-12s %s\n", s.Name, s.State)
 			if s.Error != "" {

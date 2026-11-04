@@ -396,6 +396,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		defer cancelCleanup()
 		_ = db.FailRunning(cleanupCtx, e.ID())
 	}()
+	if err = os.MkdirAll(filepath.Join(paths.Artifacts, e.ID()), 0700); err != nil {
+		return fmt.Errorf("create scan artifact workspace: %w", err)
+	}
 	if *resumeID != "" {
 		fmt.Fprintf(out, "Read-only continuation of %s with a new run budget; old findings remain in the parent result.\n", *resumeID)
 	}
@@ -471,12 +474,10 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			issues = append(issues, model.Issue{Stage: "templates", Reason: message})
 		}
 	}
-	frozen, frozenVersions, freezeErr := m.FreezeSelected(filepath.Join(paths.Artifacts, e.ID(), "toolchain"), requiredTools)
-	if freezeErr != nil {
-		return freezeErr
-	}
-	m = frozen
-	versions = frozenVersions
+	// Pin exact installed versions by immutable versioned paths. The managed
+	// tool store is shared between data homes; scans record hashes rather than
+	// creating another hard-linked executable path under every artifact.
+	m, versions = m.PinSelected(requiredTools)
 	if templateDir != "" {
 		versions["nuclei-templates"] = "sha256:" + templateLock.SHA256
 	}

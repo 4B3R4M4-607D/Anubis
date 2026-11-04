@@ -7,8 +7,8 @@
   refresh scan list and details while running.
 - [x] Add CLI stage/tool announcements and five-second progress heartbeat with
   counters; redact query secrets before logging/persisting crawl URLs.
-- [x] Confirm per-scan binaries are hard links to managed installs; do not purge
-  artifacts or tool versions automatically.
+- [x] Audit hard-link behavior and identify real duplicate tool installations
+  across separate data homes; leave all user files untouched.
 - [x] Run focused Go tests and full `make verify` (build, vet/race, 69-case corpus,
   toolchain inventory, release, checkpoint/resume, DOM SAST and OAST gates).
 - [ ] Exercise a short localhost lab scan and confirm live UI + CLI transitions.
@@ -16,6 +16,19 @@
   pruning must be explicit, preserve reports and active scan snapshots, and show
   estimated freed space before deletion.
 - Current storage measurements and progress behavior are in [progress](progress.md).
+
+## Shared toolchain architecture — 2026-11-04
+
+- [x] Resolve managed tools/templates through one per-user shared tool home,
+  independent of `ANUBIS_HOME`; allow an absolute `ANUBIS_TOOL_HOME` override.
+- [x] Remove per-scan executable hard-link snapshots. Pin direct immutable
+  version paths and verify binary/package hashes; store provenance in results.
+- [x] Preserve engagement isolation for databases, logs, artifacts and wordlists.
+- [x] Document old custom-home tool directories as unused and retained; never
+  migrate/delete user files implicitly.
+- [ ] Operator cleanup: compare old tool-home manifests/hashes, then explicitly
+  remove only confirmed redundant tool directories after backup. Do not delete
+  scan artifacts or reports as part of tool cleanup.
 
 ## Audit review follow-up — 2026-11-02
 
@@ -683,10 +696,11 @@ mencapai collector lokal; tidak memblokir supervised scan biasa tanpa OAST.
   changes, unsafe URLs dan auth/stateful contexts ditolak di unit tests. Lihat
   [tool-stage-resume.md](tool-stage-resume.md). Large/partial Semgrep stages tidak
   reusable.
-- [x] Per-scan dependency plan: builtin-only freezes zero external tools; normal
+- [x] Per-scan dependency plan: builtin-only pins zero external tools; normal
   scans select Semgrep plus enabled Katana/Nuclei/Dalfox, Subfinder for wildcard
-  scope, and sqlmap for explicit SQLmap targets. `FreezeSelected` limits snapshots;
-  skipped tools and Nuclei templates are not updated. Tests/race pass, seven-app
+  scope, and sqlmap for explicit SQLmap targets. The 2026-11-04 shared-toolchain
+  design replaces the historical per-scan snapshots with version pins; skipped
+  tools and Nuclei templates are not updated. Tests/race pass, seven-app
   curriculum `20261101T200259-curriculum` reaches 7/7 seeds (688 requests, all
   partial). A normal local scan with only Semgrep enabled recorded only Semgrep in
   `toolchain` and its scan snapshot (`3672b379aa1dd639d2424500`).

@@ -30,6 +30,11 @@ optional during scans. You can omit `tools install all` and allow enabled tools 
 be managed during a normal scan instead. Install `web-content-common` only if you
 plan to use `--content-discovery`.
 
+Tool binaries and dependencies are shared between data homes. The default shared
+store is `$XDG_DATA_HOME/anubis/tools` (`~/.local/share/anubis/tools`); override
+it with an absolute `ANUBIS_TOOL_HOME`. Reports and databases remain under the
+selected `ANUBIS_HOME`.
+
 Request count is unlimited by default. `--max-requests N` is the only request
 count cap; when supplied, it applies across crawling, tools, retries and built-in
 verification. Duration, crawler page count and link depth are also unlimited by
