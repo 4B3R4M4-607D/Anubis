@@ -26,9 +26,9 @@
 - [x] Preserve engagement isolation for databases, logs, artifacts and wordlists.
 - [x] Document old custom-home tool directories as unused and retained; never
   migrate/delete user files implicitly.
-- [ ] Operator cleanup: compare old tool-home manifests/hashes, then explicitly
-  remove only confirmed redundant tool directories after backup. Do not delete
-  scan artifacts or reports as part of tool cleanup.
+- [x] After operator authorization, remove the three unused per-home tool stores
+  and 818 legacy artifact `toolchain/` snapshots; retain every report and all
+  other artifact files. Doctor confirms all 11 shared tools remain available.
 
 ## Audit review follow-up — 2026-11-02
 

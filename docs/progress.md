@@ -50,6 +50,15 @@ scratch directory; scan startup now creates that workspace explicitly. The
 rerun of `make verify` passed: build, vet/race, corpus 69/69, shared toolchain
 inventory, release, checkpoint/resume, DOM SAST and OAST.
 
+After operator authorization, removed the three unused per-home tool stores
+(`anubis-data/tools`, `anubis-data/managed-lab/tools`, and
+`anubis-data/training/clean-install-20261101/tools`) plus 818 old artifact
+`toolchain/` snapshot directories. Preserved all 819 `result.json` reports and
+all other artifact contents; the shared tool home was untouched. `anubis-data`
+fell from 2.7 GiB to 170 MiB, and filesystem free space rose from 70 GiB to
+72 GiB. `doctor` still detects all 11 shared tools and no legacy artifact
+toolchain directories remain under the checked homes.
+
 ## 2026-11-02 — external audit triage
 
 ## 2026-11-02 — external audit triage

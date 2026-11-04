@@ -702,9 +702,12 @@ language dependencies resolve from the shared user tool home
 `$XDG_DATA_HOME/anubis/tools` (default `~/.local/share/anubis/tools`), overridable
 with absolute `ANUBIS_TOOL_HOME`. Scans pin immutable version paths in memory,
 validate hashes and record provenance; they do not create per-scan binary links
-or copies. Existing tool directories under custom homes are ignored and left
-untouched. Do not delete those or artifacts until their contents are inventoried
-and the operator explicitly chooses cleanup.
+or copies. Existing tool directories under custom homes are ignored by the code.
+After operator authorization, the unused stores at `anubis-data/tools`,
+`anubis-data/managed-lab/tools` and
+`anubis-data/training/clean-install-20261101/tools` plus all 818 legacy artifact
+toolchain snapshots were removed. Reports and other artifact content were
+preserved; the shared tool home remains at `~/.local/share/anubis/tools`.
 
 Follow the next tasks in [progress](progress.md), keeping positive and patched
 controls for every detector change. Run bounded lab checks; HTTP 200 alone does
