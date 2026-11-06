@@ -2,7 +2,9 @@ package webui
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"html/template"
@@ -19,6 +21,12 @@ type scanPage struct {
 	Scan      store.Scan
 	Result    model.Result
 	HasResult bool
+	Nonce     string
+}
+
+type indexPage struct {
+	Scans []store.Scan
+	Nonce string
 }
 
 func Handler(db *store.Store) http.Handler {
@@ -29,9 +37,6 @@ func Handler(db *store.Store) http.Handler {
 		return d.Round(time.Second).String()
 	}}).Parse(page))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Cache-Control", "no-store")
 		host := r.Host
 		if h, _, e := net.SplitHostPort(host); e == nil {
 			host = h
@@ -53,6 +58,15 @@ func Handler(db *store.Store) http.Handler {
 			http.Error(w, "cross-site request denied", 403)
 			return
 		}
+		var nonceBytes [18]byte
+		if _, err := rand.Read(nonceBytes[:]); err != nil {
+			http.Error(w, "request initialization failed", 500)
+			return
+		}
+		nonce := hex.EncodeToString(nonceBytes[:])
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-store")
 		if r.URL.Path == "/" {
 			scans, e := db.ListScans(r.Context())
 			if e != nil {
@@ -60,7 +74,7 @@ func Handler(db *store.Store) http.Handler {
 				return
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_ = t.ExecuteTemplate(w, "index", scans)
+			_ = t.ExecuteTemplate(w, "index", indexPage{Scans: scans, Nonce: nonce})
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/scan/") {
@@ -81,7 +95,7 @@ func Handler(db *store.Store) http.Handler {
 				return
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_ = t.ExecuteTemplate(w, "scan", scanPage{Scan: scan, Result: result, HasResult: hasResult})
+			_ = t.ExecuteTemplate(w, "scan", scanPage{Scan: scan, Result: result, HasResult: hasResult, Nonce: nonce})
 			return
 		}
 		http.NotFound(w, r)
@@ -125,5 +139,6 @@ func ServeHandler(ctx context.Context, addr string, handler http.Handler) error 
 }
 
 const page = `{{define "style"}}<meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{font:16px system-ui;max-width:1100px;margin:3rem auto;padding:0 1rem;background:#121619;color:#e1e8ec}a{color:#73d8b8}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.8rem;border-bottom:1px solid #364048}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#20282d}article{border-top:1px solid #364048;padding:1rem 0}small{color:#aab9c1}.progress{padding:1rem;background:#20282d;border-left:4px solid #73d8b8}details{margin:1rem 0;border:1px solid #364048;border-radius:6px;background:#171d21}summary{cursor:pointer;padding:1rem;font-weight:650}details[open]>:not(summary){margin-left:1rem;margin-right:1rem}summary:hover{color:#73d8b8}</style>{{end}}
-{{define "index"}}<!doctype html><html lang="en"><head><title>Anubis scans</title>{{template "style"}}<meta http-equiv="refresh" content="3"></head><body><h1>Anubis</h1><p>Scan status refreshes every 3 seconds.</p><details open><summary>Scans ({{len .}})</summary><table><thead><tr><th>Scan</th><th>Status</th><th>Stage</th><th>Activity</th><th>Started</th></tr></thead><tbody>{{range .}}<tr><td><a href="/scan/{{.ID}}">{{.ID}}</a></td><td>{{.Status}}</td><td>{{.Progress.Stage}}</td><td>{{if .Progress.ActiveTools}}{{range .Progress.ActiveTools}}{{.}} {{end}}{{else}}{{.Progress.Message}}{{end}}</td><td>{{.CreatedAt}}</td></tr>{{else}}<tr><td colspan="5">No scans yet.</td></tr>{{end}}</tbody></table></details></body></html>{{end}}
-{{define "scan"}}<!doctype html><html lang="en"><head><title>Anubis scan {{.Scan.ID}}</title>{{template "style"}}{{if eq .Scan.Status "running"}}<meta http-equiv="refresh" content="3">{{end}}</head><body><a href="/">All scans</a><h1>Scan {{.Scan.ID}}</h1><p>Status: {{.Scan.Status}}</p><details open><summary>Live progress</summary><section class="progress"><p>Stage: {{or .Scan.Progress.Stage "Starting"}}</p><p>{{.Scan.Progress.Message}}</p><p>Elapsed: {{duration .Scan.Progress.Elapsed}}{{if gt .Scan.Progress.TimeRemaining 0}} · time limit remaining: {{duration .Scan.Progress.TimeRemaining}}{{end}}</p><p>Requests: {{.Scan.Progress.Requests}} · Retries: {{.Scan.Progress.Retries}} · Pages fetched: {{.Scan.Progress.Pages}} · Endpoints: {{.Scan.Progress.Endpoints}} · Findings: {{.Scan.Progress.Findings}}</p><p>Active tools: {{if .Scan.Progress.ActiveTools}}{{range .Scan.Progress.ActiveTools}}{{.}} {{end}}{{else}}none{{end}}</p>{{if .Scan.Progress.RequestsByTool}}<p>Tool requests: {{range $name,$count := .Scan.Progress.RequestsByTool}}{{$name}}={{$count}} {{end}}</p>{{end}}<small>Updated {{.Scan.Progress.UpdatedAt}}</small></section></details>{{if .HasResult}}<details><summary>Findings ({{len .Result.Findings}})</summary>{{range .Result.Findings}}<article><h3>{{.Title}}</h3><p>{{.Status}} · {{.Severity}} · {{.Tool}}</p><pre>{{.URL}}</pre><p>Evidence</p><pre>{{.Evidence}}</pre><p>Reproduction</p><pre>{{.PoC}}</pre></article>{{else}}<p>No findings in the current checkpoint. See coverage gaps before drawing conclusions.</p>{{end}}</details><details><summary>Coverage gaps and errors ({{len .Result.Issues}})</summary>{{range .Result.Issues}}<pre>{{.Stage}}: {{.URL}} {{.Reason}}</pre>{{else}}<p>None recorded in the current checkpoint.</p>{{end}}</details><details><summary>Endpoints ({{len .Result.Endpoints}})</summary>{{range .Result.Endpoints}}<pre>{{.StatusCode}} {{.URL}}</pre>{{else}}<p>None recorded in the current checkpoint.</p>{{end}}</details>{{else}}<p>Scan results are not available yet. Live progress is shown above.</p>{{end}}</body></html>{{end}}`
+{{define "section-state"}}<script nonce="{{.Nonce}}">(()=>{const items=[...document.querySelectorAll("details")],key="anubis:sections:"+location.pathname;let state;try{state=JSON.parse(sessionStorage.getItem(key)||"null")}catch{}if(Array.isArray(state)&&state.length===items.length)items.forEach((item,i)=>item.open=!!state[i]);const save=()=>{try{sessionStorage.setItem(key,JSON.stringify(items.map(item=>item.open)))}catch{}};items.forEach(item=>item.addEventListener("toggle",save));window.addEventListener("pagehide",save)})();</script>{{end}}
+{{define "index"}}<!doctype html><html lang="en"><head><title>Anubis scans</title>{{template "style"}}<meta http-equiv="refresh" content="3"></head><body><h1>Anubis</h1><p>Scan status refreshes every 3 seconds.</p><details open><summary>Scans ({{len .Scans}})</summary><table><thead><tr><th>Scan</th><th>Status</th><th>Stage</th><th>Activity</th><th>Started</th></tr></thead><tbody>{{range .Scans}}<tr><td><a href="/scan/{{.ID}}">{{.ID}}</a></td><td>{{.Status}}</td><td>{{.Progress.Stage}}</td><td>{{if .Progress.ActiveTools}}{{range .Progress.ActiveTools}}{{.}} {{end}}{{else}}{{.Progress.Message}}{{end}}</td><td>{{.CreatedAt}}</td></tr>{{else}}<tr><td colspan="5">No scans yet.</td></tr>{{end}}</tbody></table></details>{{template "section-state" .}}</body></html>{{end}}
+{{define "scan"}}<!doctype html><html lang="en"><head><title>Anubis scan {{.Scan.ID}}</title>{{template "style"}}{{if eq .Scan.Status "running"}}<meta http-equiv="refresh" content="3">{{end}}</head><body><a href="/">All scans</a><h1>Scan {{.Scan.ID}}</h1><p>Status: {{.Scan.Status}}</p><details open><summary>Live progress</summary><section class="progress"><p>Stage: {{or .Scan.Progress.Stage "Starting"}}</p><p>{{.Scan.Progress.Message}}</p><p>Elapsed: {{duration .Scan.Progress.Elapsed}}{{if gt .Scan.Progress.TimeRemaining 0}} · time limit remaining: {{duration .Scan.Progress.TimeRemaining}}{{end}}</p><p>Requests: {{.Scan.Progress.Requests}} · Retries: {{.Scan.Progress.Retries}} · Pages fetched: {{.Scan.Progress.Pages}} · Endpoints: {{.Scan.Progress.Endpoints}} · Findings: {{.Scan.Progress.Findings}}</p><p>Active tools: {{if .Scan.Progress.ActiveTools}}{{range .Scan.Progress.ActiveTools}}{{.}} {{end}}{{else}}none{{end}}</p>{{if .Scan.Progress.RequestsByTool}}<p>Tool requests: {{range $name,$count := .Scan.Progress.RequestsByTool}}{{$name}}={{$count}} {{end}}</p>{{end}}<small>Updated {{.Scan.Progress.UpdatedAt}}</small></section></details>{{if .HasResult}}<details><summary>Findings ({{len .Result.Findings}})</summary>{{range .Result.Findings}}<article><h3>{{.Title}}</h3><p>{{.Status}} · {{.Severity}} · {{.Tool}}</p><pre>{{.URL}}</pre><p>Evidence</p><pre>{{.Evidence}}</pre><p>Reproduction</p><pre>{{.PoC}}</pre></article>{{else}}<p>No findings in the current checkpoint. See coverage gaps before drawing conclusions.</p>{{end}}</details><details><summary>Coverage gaps and errors ({{len .Result.Issues}})</summary>{{range .Result.Issues}}<pre>{{.Stage}}: {{.URL}} {{.Reason}}</pre>{{else}}<p>None recorded in the current checkpoint.</p>{{end}}</details><details><summary>Endpoints ({{len .Result.Endpoints}})</summary>{{range .Result.Endpoints}}<pre>{{.StatusCode}} {{.URL}}</pre>{{else}}<p>None recorded in the current checkpoint.</p>{{end}}</details>{{else}}<p>Scan results are not available yet. Live progress is shown above.</p>{{end}}{{template "section-state" .}}</body></html>{{end}}`

@@ -93,6 +93,15 @@ func TestScanResultSectionsAreCollapsible(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
+	csp := w.Header().Get("Content-Security-Policy")
+	parts := strings.Split(csp, "script-src 'nonce-")
+	if len(parts) != 2 {
+		t.Fatalf("script nonce missing from CSP: %s", csp)
+	}
+	nonce := strings.SplitN(parts[1], "'", 2)[0]
+	if nonce == "" || !strings.Contains(w.Body.String(), `nonce="`+nonce+`"`) || !strings.Contains(w.Body.String(), "sessionStorage") {
+		t.Fatal("section state persistence script is missing its CSP nonce or storage logic")
+	}
 	for _, section := range []string{"Findings (0)", "Coverage gaps and errors (0)", "Endpoints (0)"} {
 		if !strings.Contains(w.Body.String(), section) {
 			t.Errorf("collapsible section %q missing", section)
