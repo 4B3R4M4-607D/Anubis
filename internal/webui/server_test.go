@@ -64,5 +64,38 @@ func TestRunningScanShowsProgressBeforeFirstResult(t *testing.T) {
 		if w.Code != 200 || !strings.Contains(w.Body.String(), "katana") || (path == "/scan/live" && !strings.Contains(w.Body.String(), "crawling seed")) {
 			t.Fatalf("live progress missing on %s: status=%d body=%s", path, w.Code, w.Body.String())
 		}
+		if path == "/scan/live" {
+			for _, section := range []string{"<details", "Live progress"} {
+				if !strings.Contains(w.Body.String(), section) {
+					t.Errorf("collapsible section %q missing from scan page", section)
+				}
+			}
+		}
+	}
+}
+
+func TestScanResultSectionsAreCollapsible(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if err = db.CreateScan(ctx, "sections", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.SaveResult(ctx, model.Result{ID: "sections", Status: "partial"}); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", "http://127.0.0.1:6969/scan/sections", nil)
+	w := httptest.NewRecorder()
+	Handler(db).ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+	for _, section := range []string{"Findings (0)", "Coverage gaps and errors (0)", "Endpoints (0)"} {
+		if !strings.Contains(w.Body.String(), section) {
+			t.Errorf("collapsible section %q missing", section)
+		}
 	}
 }

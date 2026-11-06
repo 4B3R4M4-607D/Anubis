@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -76,7 +77,9 @@ func (o NetworkOptions) Katana(ctx context.Context, seeds []string) ([]string, e
 		if ok, _ := o.Policy.Allows(seed); !ok {
 			continue
 		}
-		r, _, err := o.execute(ctx, "katana", katanaArguments(seed, o.Proxy, o.Threads, o.Rate, o.Depth))
+		args := katanaArguments(seed, o.Proxy, o.Threads, o.Rate, o.Depth)
+		args = append(args, katanaScopeArgs(o.Policy)...)
+		r, _, err := o.execute(ctx, "katana", args)
 		if err != nil {
 			return urls, err
 		}
@@ -110,6 +113,46 @@ func katanaArguments(seed, proxy string, threads, rate, depth int) []string {
 		depth = int(^uint(0) >> 1) // Katana requires an integer; this represents no practical depth ceiling.
 	}
 	return []string{"-u", seed, "-d", strconv.Itoa(depth), "-c", strconv.Itoa(threads), "-rl", strconv.Itoa(rate), "-proxy", proxy, "-duc", "-jsonl", "-silent", "-nc", "-dr", "-omit-raw", "-omit-body"}
+}
+
+// katanaScopeArgs constrains Katana's own frontier to Anubis policy before a
+// candidate reaches the shared proxy. The gateway and parser scope checks stay
+// in place as independent enforcement layers.
+func katanaScopeArgs(policy scope.Policy) []string {
+	if len(policy.Include) == 0 {
+		return nil
+	}
+	args := []string{"-ns"}
+	for _, rule := range policy.Include {
+		args = append(args, "-cs", katanaRulePattern(rule))
+	}
+	for _, rule := range policy.Exclude {
+		args = append(args, "-cos", katanaRulePattern(rule))
+	}
+	return args
+}
+
+func katanaRulePattern(rule scope.Rule) string {
+	host := regexp.QuoteMeta(rule.Host)
+	if rule.Wildcard {
+		host = `(?:[a-z0-9-]+\.)*` + host
+	}
+	scheme := `https?`
+	if rule.Scheme != "" {
+		scheme = regexp.QuoteMeta(rule.Scheme)
+	}
+	port := `(?::[0-9]+)?`
+	if rule.Port != "" {
+		port = `:` + regexp.QuoteMeta(rule.Port)
+		if rule.Scheme == "https" && rule.Port == "443" || rule.Scheme == "http" && rule.Port == "80" {
+			port = `(?::` + regexp.QuoteMeta(rule.Port) + `)?`
+		}
+	}
+	path := `(?:/|[?#]|$)`
+	if rule.Path != "" {
+		path = regexp.QuoteMeta(rule.Path) + `(?:/|[?#]|$)`
+	}
+	return `(?i)^` + scheme + `://` + host + port + path
 }
 
 func (o NetworkOptions) Nuclei(ctx context.Context, targets, templateIDs []string) ([]model.Finding, error) {

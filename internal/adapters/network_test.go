@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,6 +23,45 @@ func TestNucleiParseIsNotVerification(t *testing.T) {
 	findings, e = parseNuclei(`{"template-id":"x","matched-at":"https://outside.example/","info":{}}`, "test", p)
 	if e != nil || len(findings) != 0 {
 		t.Fatal(findings, e)
+	}
+}
+
+func TestKatanaReceivesExplicitIncludeAndExcludeScope(t *testing.T) {
+	policy, err := scope.New([]string{"*.instadeep.com"}, []string{"https://private.instadeep.com/admin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := katanaScopeArgs(policy)
+	if len(args) == 0 || args[0] != "-ns" {
+		t.Fatalf("Katana default registered-domain scope was not replaced by explicit policy scope: %v", args)
+	}
+	var include, exclude *regexp.Regexp
+	for i := 0; i < len(args); i++ {
+		if args[i] == "-cs" && i+1 < len(args) {
+			include, err = regexp.Compile(args[i+1])
+		}
+		if args[i] == "-cos" && i+1 < len(args) {
+			exclude, err = regexp.Compile(args[i+1])
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if include == nil || exclude == nil {
+		t.Fatalf("missing Katana include/exclude regexes: %v", args)
+	}
+	for _, raw := range []string{"https://instadeep.com/", "http://portal.instadeep.com/path", "https://foo.bar.instadeep.com:8443/"} {
+		if !include.MatchString(raw) {
+			t.Errorf("in-scope URL did not match Katana scope: %s pattern=%s", raw, include)
+		}
+	}
+	for _, raw := range []string{"https://youtube.com/", "https://notinstadeep.com/", "https://instadeep.com.evil.test/"} {
+		if include.MatchString(raw) {
+			t.Errorf("external URL matched Katana scope: %s pattern=%s", raw, include)
+		}
+	}
+	if !exclude.MatchString("https://private.instadeep.com/admin/users") || exclude.MatchString("https://private.instadeep.com/admin-tools") {
+		t.Fatalf("Katana exclude regex does not respect path boundary: %s", exclude)
 	}
 }
 
