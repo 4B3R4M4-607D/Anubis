@@ -56,7 +56,7 @@ Juice Shop scan with managed Katana v1.8.0 completed crawling (10 proxied reques
 the explicitly supplied 60-second duration during SAST, so this only validates
 the crawler/scope regression. `go test ./internal/cli ./internal/scan`, the
 targeted run, and full `make verify` passed after the CLI wiring change. No
-external assessment was performed; the private InstaDeep snapshot remains stale.
+external assessment was performed; the private program snapshot remains stale.
 
 ## 2026-11-04 — shared toolchain, version-pinned scans
 
@@ -117,7 +117,7 @@ The narrow template-ID selector remains opt-in.
 
 Removed a silent one-template Git HEAD fallback when no managed snapshot exists.
 Anubis now records a coverage issue and skips Nuclei, with instructions to update
-the snapshot. The supplied Instadeep output's template hash (`ed8b…`) is not the old
+the snapshot. The supplied private program output's template hash (`ed8b…`) is not the old
 fallback hash (`a3cee0…`), so it used the managed corpus, but Nuclei was stopped at
 its old 55-request quota. Focused adapter/CLI tests and `make verify` passed; no
 external targets were contacted.
@@ -164,7 +164,7 @@ Implementation checkpoint: `a29c33a`.
 candidate fails the include/OOS policy; no network requests are made. CLI tests
 cover an allowed origin, an explicit exclusion and an outside hostname. Added a
 private-program scope review and first-pilot procedure. Corrected the Hermes
-snapshot count: main local InstaDeep HTML has nine rendered entries, but it is
+snapshot count: main local private program HTML has nine rendered entries, but it is
 dated 2025-10-01 and is not live authorization evidence. `make verify` passed after
 the code/doc changes. No external target was scanned.
 
@@ -1481,7 +1481,7 @@ DVWA impossible, VulnNodeApp, bWAPP) with per-module expected/observed in
 Juice Shop, DVWA low and VulnNodeApp, and none on DVWA impossible (negative
 control). WebGoat/WebWolf were not exercised (operator session not supplied).
 
-Real-target integration check on one explicitly scoped InstaDeep wildcard: GET-only,
+Real-target integration check on one explicitly scoped private program wildcard: GET-only,
 1 rps, 45 requests, 39 out-of-scope URLs refused without a request leaving scope,
 0 verified/potential findings. Apex inclusion came from the operator's wildcard and
 still needs confirmation against the full 9-entry scope list.

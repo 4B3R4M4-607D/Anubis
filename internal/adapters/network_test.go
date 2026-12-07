@@ -60,7 +60,7 @@ func TestNucleiParseIsNotVerification(t *testing.T) {
 }
 
 func TestKatanaReceivesExplicitIncludeAndExcludeScope(t *testing.T) {
-	policy, err := scope.New([]string{"*.instadeep.com"}, []string{"https://private.instadeep.com/admin"})
+	policy, err := scope.New([]string{"*.example.test"}, []string{"https://private.example.test/admin"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,17 +83,17 @@ func TestKatanaReceivesExplicitIncludeAndExcludeScope(t *testing.T) {
 	if include == nil || exclude == nil {
 		t.Fatalf("missing Katana include/exclude regexes: %v", args)
 	}
-	for _, raw := range []string{"https://instadeep.com/", "http://portal.instadeep.com/path", "https://foo.bar.instadeep.com:8443/"} {
+	for _, raw := range []string{"https://example.test/", "http://portal.example.test/path", "https://foo.bar.example.test:8443/"} {
 		if !include.MatchString(raw) {
 			t.Errorf("in-scope URL did not match Katana scope: %s pattern=%s", raw, include)
 		}
 	}
-	for _, raw := range []string{"https://youtube.com/", "https://notinstadeep.com/", "https://instadeep.com.evil.test/"} {
+	for _, raw := range []string{"https://youtube.com/", "https://notexample.test/", "https://example.test.evil.test/"} {
 		if include.MatchString(raw) {
 			t.Errorf("external URL matched Katana scope: %s pattern=%s", raw, include)
 		}
 	}
-	if !exclude.MatchString("https://private.instadeep.com/admin/users") || exclude.MatchString("https://private.instadeep.com/admin-tools") {
+	if !exclude.MatchString("https://private.example.test/admin/users") || exclude.MatchString("https://private.example.test/admin-tools") {
 		t.Fatalf("Katana exclude regex does not respect path boundary: %s", exclude)
 	}
 }

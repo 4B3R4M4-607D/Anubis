@@ -40,7 +40,6 @@ node_modules/
 *.swp
 *.swo
 *~
-/lab/Yeswehack/
 /lab/target
 /lab/docker/sources/
 /lab/docker/results/

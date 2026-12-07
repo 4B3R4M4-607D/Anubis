@@ -5,9 +5,9 @@ does not grant scope by itself. Do not start an external scan until the exact
 program scope, exclusions, current rules, and allowed request rate are checked
 against the live program or a current program export.
 
-## InstaDeep snapshot status
+## Private program snapshot status
 
-The local private snapshot at `lab/Yeswehack/Instadeep/index.html` contains nine
+An operator-held local HTML snapshot contains nine
 rendered scope entries. A prior Hermes entry incorrectly said only 4/9 were
 rendered; that count came from a separate saved inner-page file, which is not the
 scope table in the main snapshot. This corrects the count only. The snapshot says
@@ -15,9 +15,8 @@ last updated 2025-10-01, so it does **not** verify current program scope or rule
 The scope values remain in the private lab directory and are deliberately not
 copied into tracked documentation or a source-controlled target file.
 
-The [YesWeHack API documentation](https://apps.yeswehack.com/doc) describes
-program-scope retrieval as OAuth-authenticated. A public page/search result or this
-old snapshot is not enough to attest the user's current private program scope. The
+Program scope must be checked through the authenticated program interface. A public
+page/search result or this old snapshot is not enough to attest current scope. The
 operator must verify the live program while logged into the account, or export the
 current scope from the authorized program UI.
 
@@ -40,18 +39,18 @@ rules.
 
 Prepare private files, one rule or URL per line:
 
-- `private/instadeep-in-scope.txt`: exact confirmed in-scope URL/origin rules;
-- `private/instadeep-out-of-scope.txt`: exclusions and third-party boundaries;
-- `private/instadeep-candidates.txt`: exact first-pilot URLs chosen from confirmed
+- `private/program-in-scope.txt`: exact confirmed in-scope URL/origin rules;
+- `private/program-out-of-scope.txt`: exclusions and third-party boundaries;
+- `private/program-candidates.txt`: exact first-pilot URLs chosen from confirmed
   assets.
 
 Check the candidate batch without sending network requests:
 
 ```sh
 ./bin/anubis scope check \
-  --targets-file private/instadeep-in-scope.txt \
-  --oos-file private/instadeep-out-of-scope.txt \
-  --check-file private/instadeep-candidates.txt --require-all
+  --targets-file private/program-in-scope.txt \
+  --oos-file private/program-out-of-scope.txt \
+  --check-file private/program-candidates.txt --require-all
 ```
 
 The command prints one JSON decision per candidate and exits non-zero if any URL
@@ -74,8 +73,8 @@ Example shape (replace the seed only with a privately validated URL):
 
 ```sh
 ./bin/anubis --home "$ANUBIS_HOME" scan \
-  --targets-file private/instadeep-in-scope.txt \
-  --oos-file private/instadeep-out-of-scope.txt \
+  --targets-file private/program-in-scope.txt \
+  --oos-file private/program-out-of-scope.txt \
   --seed 'https://CONFIRMED-HOST/' \
   --builtin-only --no-update --threads 1 --rate 1 \
   --max-pages 10 --depth 1 --max-requests 45 --duration 10m \

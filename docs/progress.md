@@ -143,7 +143,7 @@ off-scope URLs still follow normal scope denial. Source: [Katana proxy setup]
 and [Burp detection helper]
 (https://github.com/projectdiscovery/utils/blob/v0.11.6/proxy/burp.go). This does
 not imply arbitrary tools cannot attempt out-of-scope requests; Anubis's gateway
-remains the enforcement layer. No external target was assessed. The InstaDeep
+remains the enforcement layer. No external target was assessed. The private program
 snapshot is stale and is not current authorization evidence.
 
 Integration exposed and fixed a wiring oversight: the primary crawl gateway was
@@ -280,7 +280,7 @@ template coverage issue, skips Nuclei, and tells the operator to run
 selection and missing-snapshot behavior. Focused tests and `make verify` passed,
 including race suite and all readiness gates. No external target was contacted.
 
-The supplied Instadeep command did not include `--nuclei-template-id`; its output
+The supplied private program command did not include `--nuclei-template-id`; its output
 shows a managed template digest and 55/55 Nuclei requests under the old per-tool
 quota. That is an incomplete broad-corpus run, not a technology-selected scan.
 
@@ -341,7 +341,7 @@ Added `scope check --check-file FILE --require-all` to validate a complete
 candidate URL batch offline against the same include/OOS policy used by scans. It
 prints one JSON decision per URL, and strict mode exits non-zero if any is denied.
 CLI tests cover include, exclusion, and out-of-scope candidates; no network code is
-called. Corrected the prior Hermes count: the local private InstaDeep main snapshot
+called. Corrected the prior Hermes count: the operator-held main HTML snapshot
 contains nine rendered scope entries, but is dated 2025-10-01 and does not prove
 current scope. Live program scope/rules still need operator confirmation before any
 external scan. Added [scope validation procedure](scope-validation.md) and aligned
@@ -1378,7 +1378,7 @@ and scan IDs: [lab coverage matrix](lab-coverage-matrix.md). Latest raw summary 
 under ignored `anubis-data/training/20261101T041050-curriculum/`. The dedicated
 DVWA impossible control remains from `20261101T014128-curriculum/`.
 
-Historical real-target integration check (InstaDeep) is not current readiness
+Historical real-target integration check (private program) is not current readiness
 evidence: it used an incomplete wildcard scope and the operator's full 9-entry
 scope list is still unverified. Do not resume external assessment until that list
 is explicitly checked and recorded.
@@ -1440,7 +1440,7 @@ checkpoints: `cb92a72`, `76b7db5`, `189c4a5`, `7f04a75`, `f50bce1`.
 
 ## Next work and acceptance gates
 
-1. Confirm the full InstaDeep scope list, then rerun the integration check with an
+1. Confirm the full private program scope list, then rerun the integration check with an
    explicit `--targets-file` rather than a wildcard, and keep 1 rps.
 2. Exercise real outbound OAST events with an operator-selected provider and add
    request correlation before claiming SSRF or blind-injection verification.

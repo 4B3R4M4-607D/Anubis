@@ -31,7 +31,7 @@ The CLI now names the primary crawl gateway as Katana; a real local Juice Shop
 run completed the Katana stage (10 proxied requests, 9 URLs) without the probe
 appearing as a scope issue. Its overall 60-second bounded scan was cancelled in
 SAST, so treat it as a focused regression check. `make verify` passed after this
-wiring fix. No external assessment was run; the saved InstaDeep snapshot is stale
+wiring fix. No external assessment was run; the saved private program snapshot is stale
 and cannot be used as scope authorization.
 
 ## Request-count behavior — 2026-11-02
@@ -49,7 +49,7 @@ verification result in `docs/progress.md` before using a handoff build.
 
 Anubis does not tech-filter Nuclei. Without explicit `--nuclei-template-id`, it
 passes the whole managed HTTP template snapshot; generic/CVE HTTP templates are
-included. The Instadeep log's template hash is not the historical one-template
+included. The private program log's template hash is not the historical one-template
 fallback hash, confirming that run had the broad snapshot but was stopped at the
 old 55-request per-tool quota. Current code removes that quota. It still limits
 Nuclei to HTTP, disables OAST, and excludes `dos`, `fuzz`, `bruteforce`, and
@@ -101,7 +101,7 @@ Implementation checkpoint: `a29c33a`.
 
 ## Current checkpoint — 2026-11-02 (distribution + operating readiness)
 
-Scope correction and pilot gate: local private main InstaDeep snapshot contains
+Scope correction and pilot gate: the operator-held main HTML snapshot contains
 nine rendered scope entries (the earlier 4/9 count in Hermes was wrong), but the
 snapshot is dated 2025-10-01 and is not current authorization evidence. The live
 program must be checked by the operator before external scanning. `scope check`
@@ -508,7 +508,7 @@ seconds; a fresh-home Juice Shop run completed with no rule timeout, and a
 synthetic source-to-sink positive/patched fixture passed. One >1 MiB bundle remains
 skipped. The earlier SQL
 injection verifier, disclosure probes, workflow/form hardening and historical
-InstaDeep integration remain in that log.
+private program integration remain in that log.
 [.env retrieval](architecture.md) is now classified as an info observation until
 the operator confirms sensitive live values. Latest seven-app curriculum after
 that change: `anubis-data/training/20261101T052309-curriculum/summary.json`; 67-case
@@ -611,7 +611,7 @@ The scan must remain partial when coverage issues exist. Wordlist jobs now use
 round-robin scheduling. Latest verifier changes and remaining gaps are listed in
 [progress](progress.md) and the [developer TODO](developer-todo.md). In particular,
 Dalfox output stays potential pending pentester reproduction; no browser was run.
-Do not run the external InstaDeep check until the full current program scope has been
+Do not run the external program check until the full current program scope has been
 explicitly verified; the prior wildcard measurement is historical only.
 
 ## Product contract
@@ -712,8 +712,9 @@ Do not reset databases, run `down -v`, prune images, or change other host servic
   and live progress is stored separately from result checkpoints.
   Old binaries supporting schema 2 reject this database. Back up private data
   separately before exchanging binaries.
-- Private program exports under `lab/Yeswehack/` and operator input `lab/target`
-  are excluded from Git. No live bug-bounty assessment is a default lab step.
+- Private program exports are excluded through local Git configuration; operator
+  input under `lab/target` is ignored by the repository. No live bug-bounty
+  assessment is a default lab step.
 
 ## Verdict discipline
 

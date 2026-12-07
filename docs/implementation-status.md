@@ -156,7 +156,7 @@ The corpus now includes 28 independent labelled applications plus the initial
 vulnerable/patched lab, with JSON benchmark artifacts and per-detector confusion
 matrices. Docker Compose for the six apps in `lab/target` is prepared; deployment
 is pending host execution because Docker socket access is denied in this session.
-See `docs/docker-lab-todo.md`. No live InstaDeep assessment has been started.
+See `docs/docker-lab-todo.md`. No live private program assessment has been started.
 
 This is an experimental alpha, not a completed V0 release. Synthetic-corpus
 success does not establish real-world recall or readiness for unattended scanning.

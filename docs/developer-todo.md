@@ -79,7 +79,7 @@ syntax campuran) menutup §5A-1; evaluasi parser bundle minified menutup §5A-2
 dengan Semgrep tetap `partial` dan DOM SAST sebagai sinyal independen. Lesson API
 JSON positif/patched (VulnerableApp LEVEL_2 vs LEVEL_3) dijalankan dengan SQLi
 `verified` dan nol pada kontrol. `make check`, build, benchmark 69/69 lulus.
-Browser XSS (§5) tetap opsional dan belum dikerjakan. Assessment InstaDeep tetap
+Browser XSS (§5) tetap opsional dan belum dikerjakan. Assessment private program tetap
 ditahan: snapshot lokal 2025 berisi 9 baris scope, tetapi belum dibandingkan dengan
 policy live. Sesi terbaru dicatat di
 [hermes.md](hermes.md).
@@ -136,7 +136,7 @@ cap and verifier reserve. Scope, rate, duration and crawler bounds still apply.
 Status: supervised beta bersyarat; kerjakan berurutan dan catat hasil di
 [progress.md](progress.md).
 
-Gate sebelum assessment eksternal: scope InstaDeep belum live-verified. Snapshot
+Gate sebelum assessment eksternal: scope private program belum live-verified. Snapshot
 private main page menunjukkan 9 entri, tetapi bertanggal 2025-10-01; daftar current
 harus dicocokkan operator terhadap program live. Batch preflight offline tersedia:
 `scope check --targets-file ... --oos-file ... --check-file ... --require-all`.

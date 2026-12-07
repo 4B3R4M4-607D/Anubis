@@ -8,7 +8,7 @@ resetting dropdown state. Seven-app builtin and tool-enabled replays also reache
 all seven lab seeds; the tool-enabled scans were bounded and all remained
 `partial`. This increases confidence in local orchestration and UI behavior only.
 It does not change the verdict below: external production coverage and FP/FN rates
-remain unmeasured, and the saved InstaDeep scope snapshot is stale. Do not assess
+remain unmeasured, and the saved private program scope snapshot is stale. Do not assess
 that target until the operator supplies current explicit scope and rules.
 
 **Verdict (2026-11-02): conditionally ready for supervised, authorized greybox web
@@ -76,7 +76,7 @@ applications; that requires engagements, not labs.
 
 Before an external run, verify the current program scope/rules while authenticated
 to the program, keep the export private, and offline-check every proposed candidate
-with `scope check --check-file ... --require-all`. The local InstaDeep snapshot is
+with `scope check --check-file ... --require-all`. The local private program snapshot is
 dated 2025-10-01 and is not a substitute for current rules. See
 [scope-validation](scope-validation.md).
 

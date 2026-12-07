@@ -41,15 +41,14 @@ the actual scan path. A managed Katana run against local Juice Shop completed th
 crawl (10 proxied requests, 9 discovered URLs) without a Burp-probe issue; the
 overall run hit its explicit 60-second duration during SAST. `make verify` passed
 after the wiring fix. The gateway remains the policy boundary for arbitrary
-crawler candidates. No external target assessment was done. The saved InstaDeep
+crawler candidates. No external target assessment was done. The saved private
 program snapshot is stale and does not authorize a scan.
 
-## Correction — InstaDeep saved scope count and current gate (2026-11-02)
+## Correction — private program saved scope count and current gate (2026-11-02)
 
 The earlier 2026-11-01 statement that only 4 of 9 scope rows were rendered is
-incorrect. A read-only parse of the main private snapshot
-`lab/Yeswehack/Instadeep/index.html` finds nine rendered scope spans. The other
-saved file `index_files/instadeep-wildcards-program.html` is not the scope table.
+incorrect. A read-only parse of the operator-held main HTML snapshot finds nine
+rendered scope spans. A separate saved inner page is not the scope table.
 This corrects only the local snapshot count: that snapshot says last update
 2025-10-01 and does not establish current scope/rules. No live scope API data was
 available in this session, and no external scan was run. Current gate and offline
@@ -693,7 +692,7 @@ potential. No external target was contacted.
 Next local curriculum gap: Juice Shop write/API routes remain outside the GET
 profile. Explore one reversible, fixture-controlled request with explicit method,
 body and session semantics before adding any automated write-route discovery. The
-InstaDeep scope list remains unverified, so do not resume external assessment.
+private program scope list remains unverified, so do not resume external assessment.
 
 Nuclei vulnerability-template control pair: exact pinned template ID `git-config`
 was run against a temporary loopback HTTP fixture via Anubis's proxy gateway. The
@@ -952,7 +951,7 @@ untuk source version masing-masing.
 Baseline masuk: commit `05d7dec` + dokumen `88c5829`, working tree bersih.
 Sasaran sesi: mengambil alih engine, menutup prioritas TODO §2, menambah
 kemampuan deteksi yang benar-benar dibutuhkan scanner siap pakai, melatih pada
-tujuh service lab, lalu menguji ke target nyata dari program InstaDeep.
+tujuh service lab, lalu menguji ke target nyata dari program privat.
 
 ## Ringkasan lintas sesi
 
@@ -1180,10 +1179,9 @@ dijadwalkan), page budget (bWAPP berhenti sebelum modul SQLi), sesi operator
 masih token-unaware. VulnerableApp hanya mendapat 9 request verify karena
 rute-nya berbasis path dengan body POST/JSON.
 
-## 6. Uji integrasi target nyata (InstaDeep, YesWeHack)
+## 6. Uji integrasi target nyata (private program, private platform)
 
-Sumber scope: snapshot lokal `lab/Yeswehack/Instadeep/index.html` (program
-"Instadeep - wildcards program", update terakhir 2025-10-01). Entri yang terbaca
+Sumber scope: snapshot lokal program privat, update terakhir 2025-10-01. Entri yang terbaca
 dari snapshot mencakup 9 scope entries. Program hostnames sengaja tidak diulang di
 riwayat tracked ini karena snapshot program privat. Koreksi 2026-11-02: pernyataan
 lama bahwa hanya 4/9 baris ter-render itu keliru; parser memeriksa file inner-page,
@@ -1271,7 +1269,7 @@ python3 scripts/test-checkpoint-resume.py
 curriculum 6 service + DVWA impossible
                                    -> semua scan 0 error, artefak berisi hasil
                                       parsial dengan gap yang dijelaskan
-instadeep (2 percobaan)            -> tercatat di atas
+private program (2 percobaan)            -> tercatat di atas
 ```
 
 ## 9. Yang belum terbukti (jangan diklaim)
@@ -1285,12 +1283,12 @@ instadeep (2 percobaan)            -> tercatat di atas
   di parameter yang sama.
 - WebGoat/WebWolf belum dijalankan (sesi operator belum diberikan).
 - Target nyata: 2 scan, 41 request total, 0 temuan. Itu bukan bukti target aman.
-- Scope InstaDeep live belum diverifikasi. The 4/9 local-render count was corrected
+- Scope private program live belum diverifikasi. The 4/9 local-render count was corrected
   later: the main snapshot contains nine entries, but is stale (2025-10-01).
 
 ## 10. Langkah berikutnya
 
-1. Konfirmasi 9 entri scope InstaDeep ke program, lalu ulangi integrasi dengan
+1. Konfirmasi 9 entri scope private program ke program, lalu ulangi integrasi dengan
    `--targets-file` eksplisit (bukan wildcard) dan `--robots`.
 2. OAST: at that archived point, correlation was not implemented. It has since
    been added and verified against a loopback fixture; a public provider is still
