@@ -1,5 +1,16 @@
 # Current progress
 
+## 2026-12-07 — subprocess integration evidence for partial discovery
+
+Added a regression using imported local fixture executables through the real
+managed-tool runner and audit path. Both Katana and Subfinder fixtures emit a
+complete in-scope record, an off-scope record, an unfinished tail, stderr, then
+exit 7. The adapters retain only complete scoped discovery while propagating the
+failure; saved execution JSON retains exit code and stderr. The focused test and
+adapter race suite passed. This validates failed subprocess output handling
+without a network dependency; it does not establish recovery of bytes never
+captured or behavior after a host hard kill.
+
 ## 2026-12-07 — retain partial external discovery
 
 Katana and Subfinder adapters no longer discard all stdout from the current
