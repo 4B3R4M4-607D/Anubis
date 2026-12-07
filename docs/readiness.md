@@ -43,7 +43,7 @@ applications; that requires engagements, not labs.
 | Budget integrity | crawl/verify/tool classes, reserved verifier tail, `verify=0` detection, tool cap clamping | Long-running engagements need per-target tuning |
 | Secret handling | Header/cookie scrubbing, curl placeholders, artifact leak checks in every harness | Operator-supplied request files can contain secrets; they are their responsibility |
 | TLS trust decisions | default fails closed; `--tls-ca` replaces roots; `--tls-insecure` is explicit and recorded | TLS 1.0/1.1-only targets are refused (deliberate) |
-| Hostile-network behaviour | 302 chains, out-of-scope redirects, 429 + `Retry-After`, 2 MiB truncation, gzip, WAF 403, hanging handler bounded by deadline (tests in `internal/scan/realism_test.go`) | No HTTP/2-specific or proxy-auth scenarios |
+| Hostile-network behaviour | 302 chains, out-of-scope redirects, 429 + `Retry-After`, 2 MiB truncation, gzip, WAF 403, hanging handler bounded by deadline, and scoped HTTP/2 over custom CA (tests in `internal/scan/realism_test.go`) | No proxy-auth scenario or large HTTP/2 deployment measurement |
 | OAST pipeline | loopback collect/inject/correlate end-to-end, duplicate/expired/unknown accounting | Public provider, cross-network callback routing unproven |
 | DOM sink SAST | managed ESLint + no-unsanitized, classic-script fallback fixtures, 7 leads on a 1.24 MB bundle Semgrep cannot parse | Sink patterns, not taint; no browser execution |
 | Resume / interruption | sanitized GET frontier, hard-kill recovery, no POST/root replay | Tool-stage reuse limited to anonymous Semgrep |

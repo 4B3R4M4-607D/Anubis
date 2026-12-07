@@ -1,5 +1,23 @@
 # Current progress
 
+## 2026-12-08 — persistent multi-origin frontier and HTTP/2
+
+The crawler now retains per-origin queue heads across batches while preserving
+the previous FIFO and origin-rotation order. A deterministic 1,000-step
+push/take comparison and a 5,000-page compaction check cover ordering and pending
+work. The 10,000-page mixed-origin batch microbenchmark fell from about 8 ms
+to about 67 microseconds. Fast crawls now persist the initial checkpoint, the
+first completed batch, and then at most every 25 batches or one second, plus a
+final crawl checkpoint. A 100-page local fixture checks that all pages and the
+final frontier survive with a bounded number of snapshots. In-flight GETs may
+be replayed after a hard kill between checkpoints; no POST is resumed.
+
+The guarded transport now attempts HTTP/2 even with its custom DNS-pinning
+dialer and TLS configuration. A local HTTP/2 TLS server with an explicit CA
+confirmed protocol negotiation through the scanner. Proxy authentication and
+large-site end-to-end capacity are still unmeasured. These changes do not alter
+the supervised-beta readiness verdict.
+
 ## 2026-12-08 — checkpoint and single-origin crawl performance
 
 Profiling found two costs that grow with a large crawl: each batch checkpoint

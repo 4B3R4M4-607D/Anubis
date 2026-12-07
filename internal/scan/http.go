@@ -90,7 +90,7 @@ func publicIP(ip netip.Addr) bool {
 // Resolve, validate and dial the same IP. No second resolver pass is allowed.
 // tlsConfig may be nil (system roots, verification on).
 func safeTransport(allowPrivate bool, tlsConfig *tls.Config) *http.Transport {
-	return &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, MaxIdleConns: 20, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 15 * time.Second,
+	return &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, ForceAttemptHTTP2: true, MaxIdleConns: 20, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 15 * time.Second,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			host, port, e := net.SplitHostPort(address)
 			if e != nil {

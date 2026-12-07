@@ -107,6 +107,26 @@ func TestTLSSelfSignedTrustIsExplicitAndRecorded(t *testing.T) {
 	}
 }
 
+func TestScopedTransportUsesHTTP2WithCustomCA(t *testing.T) {
+	var protocol atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		protocol.Store(int32(r.ProtoMajor))
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, "ok")
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+	e, err := New(Options{Include: []string{server.URL}, AllowPrivate: true, TLSCAFile: writeServerCAPEM(t, server), Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := e.Run(context.Background())
+	if len(result.Endpoints) != 1 || result.Endpoints[0].StatusCode != http.StatusOK || protocol.Load() != 2 {
+		t.Fatalf("scoped HTTP/2 target was not reached through the trusted transport: endpoints=%+v proto=%d issues=%+v", result.Endpoints, protocol.Load(), result.Issues)
+	}
+}
+
 func TestTLSConfigRejectsUnusableInput(t *testing.T) {
 	dir := t.TempDir()
 	empty := filepath.Join(dir, "empty.pem")

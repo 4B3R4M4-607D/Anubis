@@ -3,8 +3,10 @@ package scan
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -47,6 +49,43 @@ func TestReadOnlyFrontierContinuesWithoutReplayingCompletedRoot(t *testing.T) {
 	result := second.Run(context.Background())
 	if roots != 1 || len(result.Frontier) != 0 || result.ResumeOf != r.ID {
 		t.Fatal("resume replayed root or lost lineage", roots, result)
+	}
+}
+
+func TestLargeFastCrawlCheckpointsInBoundedBatches(t *testing.T) {
+	snapshots := []model.Result{}
+	transport := roundTrip(func(r *http.Request) (*http.Response, error) {
+		index := 0
+		if r.URL.Path != "/" {
+			parsed, err := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/"))
+			if err != nil || parsed < 1 || parsed > 99 {
+				return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{"Content-Type": []string{"text/plain"}}, Body: io.NopCloser(strings.NewReader("missing"))}, nil
+			}
+			index = parsed
+		}
+		body := "done"
+		if index < 99 {
+			body = fmt.Sprintf(`<a href="/%d">next</a>`, index+1)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 100, Transport: transport, Checkpoint: func(r model.Result) error {
+		snapshots = append(snapshots, r)
+		return nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(r.Endpoints) != 100 {
+		t.Fatalf("large crawl did not reach all pages: got %d endpoints", len(r.Endpoints))
+	}
+	if len(snapshots) < 5 || len(snapshots) > 8 {
+		t.Fatalf("expected bounded checkpoint cadence, got %d for 100 pages", len(snapshots))
+	}
+	last := snapshots[len(snapshots)-1]
+	if len(last.Endpoints) != 100 || len(last.Frontier) != 0 {
+		t.Fatalf("final checkpoint lost progress: endpoints=%d frontier=%d", len(last.Endpoints), len(last.Frontier))
 	}
 }
 

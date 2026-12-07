@@ -355,9 +355,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	e.runRequests(ctx)
 	e.options.Requests = requestSpecs
 	e.result.CrawlCursor = e.options.ResumeCursor
-	queue := []page{}
-	queueOrigin := ""
-	multipleOrigins := false
+	frontier := newCrawlFrontier()
 	seen := map[string]bool{}
 	for _, raw := range e.options.Visited {
 		seen[raw] = true
@@ -382,12 +380,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 		}
 		if !seen[raw] {
 			seen[raw] = true
-			if key := origin(raw); queueOrigin == "" {
-				queueOrigin = key
-			} else if key != queueOrigin {
-				multipleOrigins = true
-			}
-			queue = append(queue, page{raw, source, depth})
+			frontier.push(page{raw, source, depth})
 		}
 	}
 	if e.options.Robots || e.options.Sitemap {
@@ -431,7 +424,10 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	for _, seed := range e.options.Seeds {
 		push(seed, "external-discovery", 0)
 	}
-	e.checkpoint(queue)
+	e.checkpoint(frontier.snapshot())
+	lastCheckpoint := time.Now()
+	batchesSinceCheckpoint := 0
+	firstBatch := true
 	contentResults := make(chan model.Result, len(automaticContent))
 	scanID := e.result.ID
 	for i, spec := range automaticContent {
@@ -446,13 +442,13 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	tested := 0
 	// crawlBudget stops queueing new pages once only the verifier reserve remains.
 	crawlBudget := false
-	for len(queue) > 0 && ctx.Err() == nil && !crawlBudget && (e.options.MaxPages == 0 || tested < e.options.MaxPages) {
-		n := min(len(queue), e.options.Threads)
+	for frontier.len() > 0 && ctx.Err() == nil && !crawlBudget && (e.options.MaxPages == 0 || tested < e.options.MaxPages) {
+		n := min(frontier.len(), e.options.Threads)
 		if e.options.MaxPages > 0 {
 			n = min(n, e.options.MaxPages-tested)
 		}
-		var batch []page
-		batch, queue, e.result.CrawlCursor = takeCrawlBatch(queue, n, e.result.CrawlCursor, !multipleOrigins)
+		batch, cursor := frontier.take(n, e.result.CrawlCursor)
+		e.result.CrawlCursor = cursor
 		type outcome struct {
 			p   page
 			r   response
@@ -640,7 +636,16 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 			}
 			e.parameters(ctx, o.p.url, o.r)
 		}
-		e.checkpoint(queue)
+		batchesSinceCheckpoint++
+		if firstBatch || batchesSinceCheckpoint >= 25 || time.Since(lastCheckpoint) >= time.Second {
+			e.checkpoint(frontier.snapshot())
+			lastCheckpoint = time.Now()
+			batchesSinceCheckpoint = 0
+			firstBatch = false
+		}
+	}
+	if batchesSinceCheckpoint > 0 {
+		e.checkpoint(frontier.snapshot())
 	}
 	for range automaticContent {
 		content := <-contentResults
@@ -648,6 +653,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 		e.result.WordlistRuns = append(e.result.WordlistRuns, content.WordlistRuns...)
 		e.result.Issues = append(e.result.Issues, content.Issues...)
 	}
+	queue := frontier.snapshot()
 	e.captureFrontier(queue)
 	if len(queue) > 0 {
 		reason := "scan stopped before queued URLs were fetched"
