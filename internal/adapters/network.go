@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -80,32 +81,49 @@ func (o NetworkOptions) Katana(ctx context.Context, seeds []string) ([]string, e
 		args := katanaArguments(seed, o.Proxy, o.Threads, o.Rate, o.Depth)
 		args = append(args, katanaScopeArgs(o.Policy)...)
 		r, _, err := o.execute(ctx, "katana", args)
-		if err != nil {
-			return urls, err
-		}
-		s := bufio.NewScanner(strings.NewReader(r.Stdout))
-		s.Buffer(make([]byte, 4096), 2<<20)
-		for s.Scan() {
-			var row struct {
-				Request struct {
-					Endpoint string `json:"endpoint"`
-				} `json:"request"`
-			}
-			if err = json.Unmarshal(s.Bytes(), &row); err != nil {
-				return urls, fmt.Errorf("katana OUTPUT_SCHEMA_MISMATCH: %w", err)
-			}
-			if row.Request.Endpoint != "" {
-				if ok, _ := o.Policy.Allows(row.Request.Endpoint); ok && !seen[row.Request.Endpoint] {
-					seen[row.Request.Endpoint] = true
-					urls = append(urls, row.Request.Endpoint)
-				}
+		found, parseErr := parseKatanaOutput(r.Stdout, err, o.Policy)
+		for _, raw := range found {
+			if !seen[raw] {
+				seen[raw] = true
+				urls = append(urls, raw)
 			}
 		}
-		if err = s.Err(); err != nil {
-			return urls, err
+		if parseErr != nil {
+			return urls, parseErr
 		}
 	}
 	return urls, nil
+}
+
+// Failed subprocess output may end mid-record. Only complete lines are reusable.
+func completeOutputLines(stdout string) string {
+	return stdout[:strings.LastIndex(stdout, "\n")+1]
+}
+
+func parseKatanaOutput(stdout string, runErr error, policy scope.Policy) ([]string, error) {
+	if runErr != nil {
+		stdout = completeOutputLines(stdout)
+	}
+	urls := []string{}
+	seen := map[string]bool{}
+	s := bufio.NewScanner(strings.NewReader(stdout))
+	s.Buffer(make([]byte, 4096), 2<<20)
+	for s.Scan() {
+		var row struct {
+			Request struct {
+				Endpoint string `json:"endpoint"`
+			} `json:"request"`
+		}
+		if err := json.Unmarshal(s.Bytes(), &row); err != nil {
+			return urls, errors.Join(runErr, fmt.Errorf("katana OUTPUT_SCHEMA_MISMATCH: %w", err))
+		}
+		raw := row.Request.Endpoint
+		if ok, _ := policy.Allows(raw); raw != "" && ok && !seen[raw] {
+			seen[raw] = true
+			urls = append(urls, raw)
+		}
+	}
+	return urls, errors.Join(runErr, s.Err())
 }
 
 func katanaArguments(seed, proxy string, threads, rate, depth int) []string {

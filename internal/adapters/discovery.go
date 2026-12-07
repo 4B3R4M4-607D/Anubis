@@ -13,10 +13,10 @@ import (
 func (o NetworkOptions) Subfinder(ctx context.Context, domain string) ([]string, error) {
 	r, _, e := o.execute(ctx, "subfinder", []string{"-d", domain, "-silent", "-duc", "-rl", strconv.Itoa(o.Rate)})
 	if e != nil {
-		return nil, fmt.Errorf("subfinder: %v\nstderr: %s", e, o.clean(r.Stderr))
+		return parseSubfinderOutput(completeOutputLines(r.Stdout), domain, o.Policy), fmt.Errorf("subfinder: %w\nstderr: %s", e, o.clean(r.Stderr))
 	}
 	if r.Truncated {
-		return nil, fmt.Errorf("Subfinder output truncated")
+		return parseSubfinderOutput(completeOutputLines(r.Stdout), domain, o.Policy), fmt.Errorf("Subfinder output truncated")
 	}
 	return parseSubfinderOutput(r.Stdout, domain, o.Policy), nil
 }

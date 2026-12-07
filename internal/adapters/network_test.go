@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -10,6 +11,38 @@ import (
 
 	"anubis/internal/scope"
 )
+
+func TestCancelledKatanaRetainsCompleteScopedRecords(t *testing.T) {
+	policy, _ := scope.New([]string{"https://lab.example"}, nil)
+	stdout := "{\"request\":{\"endpoint\":\"https://lab.example/a\"}}\n" +
+		"{\"request\":{\"endpoint\":\"https://outside.example/\"}}\n" +
+		"{\"request\":{\"endpoint\":\"https://lab.example/a\"}}\n" +
+		"{\"request\":{\"endpoint\":\"https://lab.example/incomplete"
+	urls, err := parseKatanaOutput(stdout, context.Canceled, policy)
+	if !errors.Is(err, context.Canceled) || len(urls) != 1 || urls[0] != "https://lab.example/a" {
+		t.Fatalf("partial discovery lost or escaped scope: %v %v", urls, err)
+	}
+	// Completed tools may emit a valid final record without a newline.
+	urls, err = parseKatanaOutput(`{"request":{"endpoint":"https://lab.example/final"}}`, nil, policy)
+	if err != nil || len(urls) != 1 {
+		t.Fatalf("completed final record lost: %v %v", urls, err)
+	}
+	_, err = parseKatanaOutput("invalid json\n", context.Canceled, policy)
+	if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "OUTPUT_SCHEMA_MISMATCH") {
+		t.Fatalf("diagnostics lost: %v", err)
+	}
+}
+
+func TestInterruptedSubfinderDoesNotInventTrailingHost(t *testing.T) {
+	policy, _ := scope.New([]string{"*.example.com"}, nil)
+	urls := parseSubfinderOutput(completeOutputLines("a.example.com\noutside.invalid\nb.example.com"), "example.com", policy)
+	if len(urls) != 2 || strings.Contains(strings.Join(urls, ","), "b.example.com") {
+		t.Fatalf("incomplete host accepted: %v", urls)
+	}
+	if completeOutputLines("unfinished") != "" {
+		t.Fatal("partial first line retained")
+	}
+}
 
 func TestNucleiParseIsNotVerification(t *testing.T) {
 	p, _ := scope.New([]string{"https://lab.example"}, nil)

@@ -1,5 +1,17 @@
 # Current progress
 
+## 2026-12-07 — retain partial external discovery
+
+Katana and Subfinder adapters no longer discard all stdout from the current
+invocation when it exits with an error. Complete captured records are parsed,
+scope-filtered and deduplicated, while the original execution error still reaches
+the scan's coverage reporting. A trailing unterminated line is discarded on an
+unsuccessful run to avoid inventing truncated URLs/hosts. Successful Katana output
+still accepts a complete final JSON record without a newline. Regression tests
+cover cancellation, off-scope records, duplicate records, malformed JSON with
+preserved cancellation identity, and truncated Subfinder hosts. Output that was
+never captured cannot be recovered; tool completion is not implied by reuse.
+
 ## 2026-12-07 — request-header hints in SQL curl reproduction
 
 SQL findings now retain `required_headers` as names only. Sanitization adds the
