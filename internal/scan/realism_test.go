@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -264,6 +265,45 @@ func TestOversizeBodyTruncatedAndRecorded(t *testing.T) {
 	}
 	if !truncated {
 		t.Fatalf("body truncation was not recorded: %#v", result.Issues)
+	}
+}
+
+func TestJavaScriptUsesLargerBoundedBodyLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/app.js" {
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		} else if r.URL.Path == "/legacy.js" {
+			w.Header().Set("Content-Type", "text/ecmascript; charset=utf-8")
+		} else {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		}
+		size := 3 << 20
+		if r.URL.Path == "/too-big.js" {
+			w.Header().Set("Content-Type", "application/javascript")
+			size = maxJavaScriptBody + 1
+		}
+		_, _ = io.WriteString(w, strings.Repeat("x", size))
+	}))
+	defer server.Close()
+	e, err := New(Options{Include: []string{server.URL}, AllowPrivate: true, Threads: 1, Rate: 1000, MaxRequests: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, err := e.http.get(context.Background(), server.URL+"/app.js")
+	if err != nil || script.Truncated || len(script.Body) != 3<<20 || script.BodyLimit != maxJavaScriptBody {
+		t.Fatalf("JavaScript body was unexpectedly truncated: len=%d limit=%d truncated=%v err=%v", len(script.Body), script.BodyLimit, script.Truncated, err)
+	}
+	legacy, err := e.http.get(context.Background(), server.URL+"/legacy.js")
+	if err != nil || legacy.Truncated || len(legacy.Body) != 3<<20 || legacy.BodyLimit != maxJavaScriptBody {
+		t.Fatalf("ECMAScript body was unexpectedly truncated: len=%d limit=%d truncated=%v err=%v", len(legacy.Body), legacy.BodyLimit, legacy.Truncated, err)
+	}
+	oversize, err := e.http.get(context.Background(), server.URL+"/too-big.js")
+	if err != nil || !oversize.Truncated || len(oversize.Body) != maxJavaScriptBody || oversize.BodyLimit != maxJavaScriptBody {
+		t.Fatalf("JavaScript body cap was not enforced: len=%d limit=%d truncated=%v err=%v", len(oversize.Body), oversize.BodyLimit, oversize.Truncated, err)
+	}
+	html, err := e.http.get(context.Background(), server.URL+"/page")
+	if err != nil || !html.Truncated || len(html.Body) != maxBody || html.BodyLimit != maxBody {
+		t.Fatalf("HTML body limit changed: len=%d limit=%d truncated=%v err=%v", len(html.Body), html.BodyLimit, html.Truncated, err)
 	}
 }
 

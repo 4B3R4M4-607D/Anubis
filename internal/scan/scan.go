@@ -484,7 +484,11 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 			}
 			e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{URL: redact.URL(o.p.url), Cached: o.r.Cached, StatusCode: o.r.Status, ContentType: o.r.Header.Get("Content-Type"), Source: o.p.source})
 			if o.r.Truncated {
-				e.issue("coverage", o.p.url, "body truncated at 2 MiB")
+				limit := o.r.BodyLimit
+				if limit == 0 {
+					limit = maxBody
+				}
+				e.issue("coverage", o.p.url, fmt.Sprintf("body truncated at %d MiB", limit>>20))
 			}
 			if o.r.Status >= 300 && o.r.Status < 400 {
 				e.parameters(ctx, o.p.url, o.r)
@@ -619,7 +623,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 					e.exposures(ctx, o.p.url)
 				}
 			}
-			if strings.Contains(ct, "javascript") {
+			if isJavaScriptContentType(ct) {
 				e.staticJS(o.p.url, string(o.r.Body))
 				bases := []string{}
 				for base := range e.scriptBases[o.p.url] {

@@ -55,7 +55,7 @@ func (f *fetcher) cachePut(raw string, r response) {
 		return
 	}
 	ct := strings.ToLower(r.Header.Get("Content-Type"))
-	if !strings.Contains(ct, "javascript") && !strings.Contains(ct, "text/css") {
+	if !isJavaScriptContentType(ct) && !strings.Contains(ct, "text/css") {
 		return
 	}
 	f.mu.Lock()

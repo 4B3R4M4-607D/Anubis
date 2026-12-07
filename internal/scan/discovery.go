@@ -283,7 +283,11 @@ func (e *Engine) scriptBase(script, base string) {
 }
 
 func (e *Engine) scriptReferences(source, body string, bases []string, depth int, push func(string, string, int)) {
-	for _, ref := range discoverJS(body) {
+	refs, limited := discoverJSWithCoverage(body)
+	if limited {
+		e.issue("coverage", source, "JavaScript literal discovery stopped after 250000 tokens")
+	}
+	for _, ref := range refs {
 		contexts := bases
 		if ref.Kind == "js-module" {
 			contexts = []string{source}

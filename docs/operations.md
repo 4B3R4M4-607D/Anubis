@@ -85,8 +85,10 @@ anubis scan --target https://app.example.com \
   --skip-dalfox` remove those stages and leave requests for enabled stages.
 - 429/503 responses are retried with a bounded backoff that honours
   `Retry-After` (max 60 s, max 3 attempts, GET only).
-- Responses are capped at 2 MiB and recorded as truncated; larger pages lose
-  discovery coverage, not correctness.
+- HTML and other non-JavaScript responses are capped at 2 MiB; recognized
+  JavaScript responses are capped at 8 MiB. Truncation is recorded as a coverage
+  issue. Semgrep and DOM SAST still cap individual JavaScript inputs at 4 MiB,
+  so fetching a larger bundle does not make those stages complete.
 
 ## 5. Choosing checks
 

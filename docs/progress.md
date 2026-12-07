@@ -1,5 +1,17 @@
 # Current progress
 
+## 2026-12-08 — large JavaScript response coverage
+
+A supervised, exact-origin pilot exposed a JavaScript body larger than the old
+2 MiB response cap. The scanner now accepts up to 8 MiB only for recognized
+JavaScript content types; HTML and other responses keep the 2 MiB bound. A local
+fixture proves that a URL literal after byte 2 MiB is discovered. If literal
+tokenization reaches its 250,000-token safety cap, the scan records a coverage
+issue instead of silently treating the remaining source as analyzed. Semgrep and
+DOM SAST retain separate 4 MiB per-file limits and can still report partial
+coverage on larger bundles. No real-target vulnerability claim follows from the
+pilot; private target details remain outside this repository.
+
 ## 2026-12-08 — persistent multi-origin frontier and HTTP/2
 
 The crawler now retains per-origin queue heads across batches while preserving

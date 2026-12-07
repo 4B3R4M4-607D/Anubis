@@ -14,9 +14,12 @@ type jsToken struct {
 }
 type jsReference struct{ Value, Method, Kind string }
 
-func jsTokens(source string) []jsToken {
+func jsTokens(source string) ([]jsToken, bool) {
 	tokens := []jsToken{}
-	for i := 0; i < len(source) && len(tokens) < 250000; {
+	for i := 0; i < len(source); {
+		if len(tokens) >= 250000 {
+			return tokens, true
+		}
 		c := source[i]
 		if c == ' ' || c == '\r' || c == '\n' || c == '\t' {
 			i++
@@ -138,11 +141,16 @@ func jsTokens(source string) []jsToken {
 		tokens = append(tokens, jsToken{value: string(c)})
 		i++
 	}
-	return tokens
+	return tokens, false
 }
 
 func discoverJS(source string) []jsReference {
-	t := jsTokens(source)
+	refs, _ := discoverJSWithCoverage(source)
+	return refs
+}
+
+func discoverJSWithCoverage(source string) ([]jsReference, bool) {
+	t, limited := jsTokens(source)
 	result := []jsReference{}
 	seen := map[string]bool{}
 	add := func(value, method, kind string) {
@@ -220,5 +228,5 @@ func discoverJS(source string) []jsReference {
 			add(t[i+4].value, strings.ToUpper(t[i+2].value), "js-open-candidate")
 		}
 	}
-	return result
+	return result, limited
 }

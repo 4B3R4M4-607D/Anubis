@@ -18,6 +18,12 @@ import (
 )
 
 const maxBody = 2 << 20
+const maxJavaScriptBody = 8 << 20
+
+func isJavaScriptContentType(contentType string) bool {
+	contentType = strings.ToLower(contentType)
+	return strings.Contains(contentType, "javascript") || strings.Contains(contentType, "ecmascript")
+}
 
 // Budget outcomes are distinguishable: a reserved-budget denial means crawl or
 // tool traffic stopped early so deterministic verifiers still had room to run.
@@ -50,6 +56,7 @@ type response struct {
 	Status    int
 	Header    http.Header
 	Body      []byte
+	BodyLimit int
 	Truncated bool
 }
 type fetcher struct {
@@ -281,14 +288,18 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string, t
 			}
 			continue
 		}
-		body, readErr := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+		bodyLimit := maxBody
+		if isJavaScriptContentType(r.Header.Get("Content-Type")) {
+			bodyLimit = maxJavaScriptBody
+		}
+		body, readErr := io.ReadAll(io.LimitReader(r.Body, int64(bodyLimit+1)))
 		r.Body.Close()
 		if readErr != nil {
 			return response{}, readErr
 		}
-		truncated := len(body) > maxBody
+		truncated := len(body) > bodyLimit
 		if truncated {
-			body = body[:maxBody]
+			body = body[:bodyLimit]
 		}
 		if r.StatusCode == 429 || r.StatusCode == 503 {
 			if spec.Method != "GET" || attempt == 2 {
@@ -305,7 +316,7 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string, t
 			f.mu.Unlock()
 			continue
 		}
-		value := response{Status: r.StatusCode, Header: r.Header, Body: body, Truncated: truncated}
+		value := response{Status: r.StatusCode, Header: r.Header, Body: body, BodyLimit: bodyLimit, Truncated: truncated}
 		if cacheable {
 			f.cachePut(raw, value)
 		}
