@@ -12,12 +12,15 @@ advanced from `running` to `partial`), and `make verify`.
 The seven-app builtin and tool-enabled replay summaries are documented in
 [lab coverage](lab-coverage-matrix.md). The tool-enabled profile was bounded and
 all seven scan results are `partial`; never present these as exhaustive target
-coverage. A local Katana scope probe also logged a denied `http://burpsuite/`
-candidate absent from the fixture HTML. Anubis's gateway blocked it before
-outbound contact, but the candidate's origin remains an open investigation. Use
-only the fake-proxy/loopback reproduction until its source is understood. No
-external assessment was run; the saved InstaDeep snapshot is stale and cannot be
-used as scope authorization.
+coverage. Katana v1.8.0's Burp-detection helper sends an exact
+`GET http://burpsuite/` through its configured proxy. Anubis now intercepts this
+known Katana-only preflight locally and does not report it as a scope/coverage
+issue. A regression test checks that no upstream request occurs and that ordinary
+off-scope requests still get denied. See the tagged
+[Katana client source](https://github.com/projectdiscovery/katana/blob/v1.8.0/pkg/engine/common/http.go)
+and [proxy helper](https://github.com/projectdiscovery/utils/blob/v0.11.6/proxy/burp.go).
+No external assessment was run; the saved InstaDeep snapshot is stale and cannot
+be used as scope authorization.
 
 ## Request-count behavior — 2026-11-02
 

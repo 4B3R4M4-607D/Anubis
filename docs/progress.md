@@ -23,13 +23,19 @@ the profile's shared request cap. This is integration evidence, not a claim of
 exhaustive coverage or real-world FN/FP rates.
 
 `make verify` passed after the UI changes: 69-case benchmark, race suite,
-distribution/checkpoint gates, DOM SAST fixture and OAST fixture. During local
-scope-gateway testing, a Katana run produced a denied `http://burpsuite/` candidate
-even though it did not appear in the target HTML. The gateway denied it before any
-outbound request. Its source is still unresolved; keep this as an investigation
-item and do not describe Katana as incapable of attempting off-scope URLs. No
-external target was assessed. The InstaDeep snapshot is stale and is not current
-authorization evidence.
+distribution/checkpoint gates, DOM SAST fixture and OAST fixture. Local source
+review resolved the denied `http://burpsuite/` candidate: Katana v1.8.0 checks
+whether its configured proxy is Burp by issuing that exact request through the
+proxy. The Anubis gateway now intercepts this exact Katana-only preflight locally,
+without forwarding it or recording a target scope/coverage issue. A regression
+test confirms the upstream transport is never called and similar non-probe
+off-scope URLs still follow normal scope denial. Source: [Katana proxy setup]
+(https://github.com/projectdiscovery/katana/blob/v1.8.0/pkg/engine/common/http.go)
+and [Burp detection helper]
+(https://github.com/projectdiscovery/utils/blob/v0.11.6/proxy/burp.go). This does
+not imply arbitrary tools cannot attempt out-of-scope requests; Anubis's gateway
+remains the enforcement layer. No external target was assessed. The InstaDeep
+snapshot is stale and is not current authorization evidence.
 
 ## 2026-11-04 — live scan visibility and local storage audit
 

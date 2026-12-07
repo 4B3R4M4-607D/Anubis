@@ -23,6 +23,17 @@ The lab replay confirmed orchestration and positive canary paths but did not
 measure production FP/FN, demonstrate maximum unbounded scan coverage, or justify
 external use. Keep interpreting `partial` and the recorded issues per scan.
 
+### Katana proxy-preflight scope noise
+
+Katana v1.8.0's Burp detection helper sends `GET http://burpsuite/` through the
+configured proxy. As Anubis supplies its guarded gateway as that proxy, this
+probe was previously recorded as a denied off-scope gateway issue even though it
+was not discovered from target content. Anubis now intercepts this exact
+Katana-only URL locally before the guarded fetcher. A gateway regression test
+confirms zero upstream calls and confirms a similar but non-exact off-scope URL
+still gets normal scope denial. This interception is not a general relaxation
+of scope policy.
+
 ## OAST loopback lesson — collection separate from verdict (2026-11-02)
 
 No Docker lab app can reach a host collector (the lab network is `internal` with no

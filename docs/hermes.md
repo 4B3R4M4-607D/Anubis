@@ -15,12 +15,17 @@ intentionally bounded. The harness summaries and positive canaries are recorded
 in the matrix; do not treat them as an exhaustive scan or real-world accuracy
 measurement. The Docker apps are still running on their loopback-published ports.
 
-Open investigation: a scope-gateway regression probe saw Katana submit a denied
-`http://burpsuite/` candidate in a local fixture where that string was not in the
-served HTML. The Anubis gateway blocked it before outbound network access. The
-origin of the candidate is not yet known; investigate on an isolated fake-proxy
-fixture before changing crawler policy. No external target assessment was done.
-The saved InstaDeep program snapshot is stale and does not authorize a scan.
+Resolved the `http://burpsuite/` scope noise. Katana v1.8.0 uses its configured
+proxy to request this exact URL when checking whether the proxy is Burp; it is a
+tool preflight, not a target-derived link. Anubis now intercepts that exact
+Katana-only request locally, before the shared fetcher, and does not record it as
+a scope/coverage issue. A regression test verifies no upstream request; other
+out-of-scope requests keep standard denial behavior. See the tagged
+[Katana source](https://github.com/projectdiscovery/katana/blob/v1.8.0/pkg/engine/common/http.go)
+and [proxy helper](https://github.com/projectdiscovery/utils/blob/v0.11.6/proxy/burp.go).
+The gateway remains the policy boundary for arbitrary crawler candidates. No
+external target assessment was done. The saved InstaDeep program snapshot is stale
+and does not authorize a scan.
 
 ## Correction — InstaDeep saved scope count and current gate (2026-11-02)
 

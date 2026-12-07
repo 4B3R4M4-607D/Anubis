@@ -21,10 +21,15 @@ artifacts remain under ignored `anubis-data/`. All integrated tool runs were
 production FP/FN or maximum-scan coverage.
 
 An isolated scope-gateway probe recorded Katana attempting a denied
-`http://burpsuite/` URL that was absent from the local fixture HTML. The gateway
-blocked it before outbound access. Cause unresolved; retain as a crawler/scope
-investigation, reproduce only with loopback and a fake proxy. The private
-InstaDeep snapshot remains stale, and no external assessment was performed.
+`http://burpsuite/` URL absent from fixture HTML. Source review found Katana
+v1.8.0 calls its proxy helper to detect Burp, which sends that exact URL through
+the configured proxy. The gateway now intercepts this exact Katana-only
+preflight locally, without upstream access or target scope/coverage issue. A
+regression test checks that the upstream transport is untouched and that
+near-matching off-scope URLs retain ordinary denial behavior. See the tagged
+[Katana source](https://github.com/projectdiscovery/katana/blob/v1.8.0/pkg/engine/common/http.go)
+and [proxy helper](https://github.com/projectdiscovery/utils/blob/v0.11.6/proxy/burp.go).
+No external assessment was performed; the private InstaDeep snapshot remains stale.
 
 ## 2026-11-04 — shared toolchain, version-pinned scans
 
