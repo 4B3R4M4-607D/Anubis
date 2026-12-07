@@ -1,5 +1,35 @@
 # Lab coverage matrix (2026-11-01)
 
+## Verifier regression replay — 2026-12-07, build 5e4104f
+
+After the GET-header and SQL control fixes, `scripts/train-seven.py` completed on
+all seven local apps with fixture authentication where required. Every seed was
+reached; all verdict counts equal the earlier `20261207T204555-curriculum` replay.
+Total HTTP requests were 687 (DVWA used one fewer request). Raw summaries remain
+private in `anubis-data/training/20261207T214321-curriculum/summary.json`.
+
+| App | Scan ID | Requests | Verified / potential / observation |
+| --- | --- | ---: | --- |
+| Juice Shop | `509770b8a79fa6c1f7dbebac` | 67 | 1 / 0 / 10 |
+| DVWA low | `566c05cf46ccd0f0b880ca68` | 116 | 2 / 1 / 56 |
+| VulnerableApp | `8b42c4daf043a6f287d40749` | 69 | 0 / 0 / 4 |
+| WebGoat | `0fd757cdf96169bd42264491` | 38 | 0 / 0 / 7 |
+| WebWolf | `71712bfaec46e6115827fe7a` | 38 | 0 / 0 / 9 |
+| bWAPP | `a78f0673ea4ca0f6234126ad` | 101 | 0 / 4 / 21 |
+| VulnNodeApp | `1edf7018464b9346f91e35fa` | 258 | 2 / 2 / 58 |
+
+The separate `ANUBIS_TRAIN_ONLY=dvwa ANUBIS_DVWA_SECURITY=impossible` replay
+(`1210470cfe7e2203c01c46fe`, 113 requests) produced zero verified findings and zero
+reflection candidates, versus one reflection candidate at low security. Both
+nonce workflow steps passed; the fresh-token escaped-response assertion passed.
+Evidence: `anubis-data/training/20261207T214445-curriculum/summary.json`.
+Cookie/canary leak assertions passed in both runs.
+
+All results remain `partial`. This replay validates the existing builtin lessons
+and selected control paths; it neither repeats external-tool coverage nor proves
+every lesson in these apps was assessed. Ordinary crawling remains token-unaware;
+the explicit DVWA control workflow supplies fresh tokens.
+
 ## Seven-app curriculum and integrated tool replay (2026-12-07)
 
 Both current harnesses were replayed against the seven loopback apps after the

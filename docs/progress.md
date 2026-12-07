@@ -1,5 +1,16 @@
 # Current progress
 
+## 2026-12-07 — seven-app verifier regression and DVWA control
+
+Replayed the builtin curriculum on build `5e4104f` after the request-header and
+SQL-control changes. Seven seeds reached, 687 requests, verdict counts unchanged
+against the earlier same-day baseline. The DVWA impossible replay separately
+passed fresh-token workflow assertions and yielded zero reflection candidates
+and zero verified findings. All scans remain partial. Full scan IDs, counts and
+private summary paths are in [lab coverage](lab-coverage-matrix.md). This is
+regression evidence for existing lessons, not exhaustive app coverage. No
+external assessment was performed and no lab database reset was needed.
+
 ## 2026-12-07 — SQL comparison controls reject incomplete evidence
 
 Error-based SQL verification now requires a complete successful baseline and
