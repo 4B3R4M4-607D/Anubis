@@ -13,6 +13,20 @@ import (
 	"anubis/internal/model"
 )
 
+func TestRequiredHeadersSurviveAuthenticatedPoCRebuild(t *testing.T) {
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, Headers: http.Header{"Authorization": {"Bearer fixture-secret"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := model.Result{Findings: []model.Finding{{URL: "http://lab.example/?id=1", PoC: e.CurlPoC("http://lab.example/?id=1"), RequiredHeaders: []string{"Authorization", "X-Tenant"}}}}
+	e.SanitizeResult(&r)
+	first := r.Findings[0].PoC
+	e.SanitizeResult(&r)
+	if first != r.Findings[0].PoC || strings.Count(first, "Authorization: [REDACTED]") != 1 || strings.Count(first, "X-Tenant: [REDACTED]") != 1 || strings.Contains(first, "fixture-secret") {
+		t.Fatalf("header placeholders are not stable: %s", r.Findings[0].PoC)
+	}
+}
+
 func TestHeaderValidation(t *testing.T) {
 	for _, line := range []string{"no-colon", "Bad Name: value", "X: secret\r\nInjected: yes", "X: secret\x00", "Host: evil.example", "Connection: close", "Proxy-Authorization: secret", "Content-Length: 5", "Accept-Encoding: br"} {
 		if _, err := ParseHeaders([]string{line}); err == nil || strings.Contains(err.Error(), "secret") {

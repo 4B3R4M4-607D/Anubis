@@ -3,19 +3,20 @@ package model
 import "time"
 
 type Finding struct {
-	ContextID     string `json:"context_id,omitempty"`
-	Method        string `json:"method,omitempty"`
-	EvidenceID    string `json:"evidence_id,omitempty"`
-	CorrelationID string `json:"correlation_id,omitempty"`
-	ID            string `json:"id"`
-	Status        string `json:"status"`
-	Severity      string `json:"severity"`
-	Title         string `json:"title"`
-	URL           string `json:"url"`
-	Parameter     string `json:"parameter,omitempty"`
-	Tool          string `json:"tool"`
-	Evidence      string `json:"evidence"`
-	PoC           string `json:"poc"`
+	RequiredHeaders []string `json:"required_headers,omitempty"` // Names only; operator supplies values for reproduction.
+	ContextID       string   `json:"context_id,omitempty"`
+	Method          string   `json:"method,omitempty"`
+	EvidenceID      string   `json:"evidence_id,omitempty"`
+	CorrelationID   string   `json:"correlation_id,omitempty"`
+	ID              string   `json:"id"`
+	Status          string   `json:"status"`
+	Severity        string   `json:"severity"`
+	Title           string   `json:"title"`
+	URL             string   `json:"url"`
+	Parameter       string   `json:"parameter,omitempty"`
+	Tool            string   `json:"tool"`
+	Evidence        string   `json:"evidence"`
+	PoC             string   `json:"poc"`
 }
 
 type Endpoint struct {

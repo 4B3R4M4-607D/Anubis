@@ -178,6 +178,24 @@ func (e *Engine) SanitizeResult(r *model.Result) {
 		if len(e.headerNames(p.URL)) > 0 && !strings.Contains(p.PoC, "--request POST") {
 			p.PoC = e.CurlPoC(p.URL)
 		}
+		// Preserve request-specific context after rebuilding global auth hints.
+		// Values never enter the finding; the operator supplies them at replay.
+		if len(p.RequiredHeaders) > 0 {
+			base, target, ok := strings.Cut(p.PoC, " -- ")
+			if ok {
+				for _, name := range p.RequiredHeaders {
+					if !headerName.MatchString(name) {
+						continue
+					}
+					needle := " -h " + strings.ToLower(redact.Shell(name+": "))
+					needle = strings.TrimSuffix(needle, "'")
+					if !strings.Contains(strings.ToLower(base), needle) {
+						base += " -H " + redact.Shell(name+": [REDACTED]")
+					}
+				}
+				p.PoC = base + " -- " + target
+			}
+		}
 		p.Title = e.Scrub(p.Title)
 		p.URL = e.Scrub(redact.URL(p.URL))
 		p.Parameter = e.Scrub(p.Parameter)

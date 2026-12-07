@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 
 	"anubis/internal/redact"
@@ -326,7 +327,15 @@ func (e *Engine) sqlBooleanDifferential(ctx context.Context, t sqlTarget, origin
 func (e *Engine) addSQLFinding(t sqlTarget, status, severity, title, target, payload, evidence string) {
 	before := len(e.result.Findings)
 	e.addContext(t.ContextID, status, severity, title, target, t.Key, evidence)
-	if len(e.result.Findings) == before || t.Method != "POST" {
+	if len(e.result.Findings) == before {
+		return
+	}
+	f := &e.result.Findings[len(e.result.Findings)-1]
+	for name := range t.Headers {
+		f.RequiredHeaders = append(f.RequiredHeaders, http.CanonicalHeaderKey(name))
+	}
+	sort.Strings(f.RequiredHeaders)
+	if t.Method != "POST" {
 		return
 	}
 	values := url.Values{}
@@ -334,7 +343,6 @@ func (e *Engine) addSQLFinding(t sqlTarget, status, severity, title, target, pay
 		values[k] = append([]string(nil), vs...)
 	}
 	values.Set(t.Key, payload)
-	f := &e.result.Findings[len(e.result.Findings)-1]
 	f.Method = "POST"
 	base, _, _ := strings.Cut(e.CurlPoC(t.URL), " -- ")
 	if t.JSONBody != "" {

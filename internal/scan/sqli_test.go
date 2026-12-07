@@ -32,9 +32,14 @@ func TestSQLGetReplayPreservesRequestHeaders(t *testing.T) {
 				}
 				e.sqlInjection(context.Background(), sqlTarget{Method: "GET", URL: "http://lab.example/search?id=1", Key: "id", Headers: http.Header{"X-Lab-Session": {"fixture-session"}, "Accept": {"application/json"}}, Values: url.Values{"id": {"1"}}, Baseline: response{Status: 200, Body: []byte(baseline)}, BaselineKnown: true})
 				verified := 0
+				e.SanitizeResult(&e.result)
+				e.SanitizeResult(&e.result)
 				for _, finding := range e.result.Findings {
 					if finding.Status == "verified" {
 						verified++
+						if strings.Count(finding.PoC, "X-Lab-Session: [REDACTED]") != 1 || strings.Count(finding.PoC, "Accept: [REDACTED]") != 1 || strings.Contains(finding.PoC, "fixture-session") {
+							t.Fatalf("request header reproduction context lost or leaked: %s", finding.PoC)
+						}
 					}
 				}
 				want := 0

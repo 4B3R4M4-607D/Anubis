@@ -1,5 +1,15 @@
 # Current progress
 
+## 2026-12-07 — request-header hints in SQL curl reproduction
+
+SQL findings now retain `required_headers` as names only. Sanitization adds the
+corresponding masked `-H` placeholders to curl after applying global auth hints,
+so request-file session/tenant/Accept headers are not silently lost. Existing
+POST Content-Type arguments are retained without duplicate placeholder headers.
+Values must be supplied by the operator. Regression tests exercise the SQL replay
+path and repeated sanitization with global Authorization plus a request-specific
+tenant header, checking stable placeholders and absence of credential values.
+
 ## 2026-12-07 — seven-app verifier regression and DVWA control
 
 Replayed the builtin curriculum on build `5e4104f` after the request-header and
