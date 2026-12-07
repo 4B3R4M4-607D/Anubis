@@ -78,8 +78,8 @@ make verify          # scripts/verify-readiness.sh
 
 ### Distribution
 
-The current public candidate is `0.2.0-beta.1` for supervised, authorized
-Linux/amd64 use. See [release notes](docs/release-notes-0.2.0-beta.1.md) for
+The current public candidate is `0.2.0-beta.2` for supervised, authorized
+Linux/amd64 use. See [release notes](docs/release-notes-0.2.0-beta.2.md) for
 installation, verified gates, and limits.
 
 ```sh

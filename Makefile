@@ -1,4 +1,4 @@
-VERSION ?= $(shell cat VERSION 2>/dev/null || echo 0.2.0-beta.1)
+VERSION ?= $(shell cat VERSION 2>/dev/null || echo 0.2.0-beta.2)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)$(shell test -z "$$(git status --porcelain --untracked-files=no 2>/dev/null)" || printf '%s' '-dirty')
 BUILD_DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 PLATFORM ?= linux_amd64

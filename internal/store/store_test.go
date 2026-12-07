@@ -32,6 +32,53 @@ func TestSnapshotKeepsPostAndRunningTimestamp(t *testing.T) {
 	}
 }
 
+func TestCheckpointDefersNormalizedRowsAndRecoveryRestoresThem(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "checkpoint.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err = s.CreateScan(ctx, "interrupted", nil); err != nil {
+		t.Fatal(err)
+	}
+	r := model.Result{ID: "interrupted", Status: "running", Endpoints: []model.Endpoint{{URL: "https://example.test/page", Method: "GET", Source: "crawl"}}, Findings: []model.Finding{{ID: "finding-1", Status: "potential", Severity: "low", Title: "test"}}}
+	if err = s.SaveCheckpoint(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Result(ctx, r.ID)
+	if err != nil || len(got.Endpoints) != 1 || len(got.Findings) != 1 {
+		t.Fatalf("checkpoint snapshot unavailable: %+v %v", got, err)
+	}
+	for _, table := range []string{"endpoints", "findings"} {
+		var count int
+		if err = s.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != 0 {
+			t.Fatalf("%s written before final result: %d %v", table, count, err)
+		}
+	}
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err = s.RecoverInterrupted(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Result(ctx, r.ID)
+	if err != nil || got.Status != "interrupted" {
+		t.Fatalf("interrupted snapshot status: %+v %v", got, err)
+	}
+	for _, table := range []string{"endpoints", "findings"} {
+		var count int
+		if err = s.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("%s not restored on recovery: %d %v", table, count, err)
+		}
+	}
+}
+
 func TestSchemaTwoMigrationPreservesRowsAndSeparatesContexts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy.db")
 	s, err := Open(path)

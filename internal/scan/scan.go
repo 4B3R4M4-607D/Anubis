@@ -356,6 +356,8 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	e.options.Requests = requestSpecs
 	e.result.CrawlCursor = e.options.ResumeCursor
 	queue := []page{}
+	queueOrigin := ""
+	multipleOrigins := false
 	seen := map[string]bool{}
 	for _, raw := range e.options.Visited {
 		seen[raw] = true
@@ -380,6 +382,11 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 		}
 		if !seen[raw] {
 			seen[raw] = true
+			if key := origin(raw); queueOrigin == "" {
+				queueOrigin = key
+			} else if key != queueOrigin {
+				multipleOrigins = true
+			}
 			queue = append(queue, page{raw, source, depth})
 		}
 	}
@@ -445,7 +452,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 			n = min(n, e.options.MaxPages-tested)
 		}
 		var batch []page
-		batch, queue, e.result.CrawlCursor = takeFairBatch(queue, n, e.result.CrawlCursor)
+		batch, queue, e.result.CrawlCursor = takeCrawlBatch(queue, n, e.result.CrawlCursor, !multipleOrigins)
 		type outcome struct {
 			p   page
 			r   response

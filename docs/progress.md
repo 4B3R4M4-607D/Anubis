@@ -1,5 +1,20 @@
 # Current progress
 
+## 2026-12-08 — checkpoint and single-origin crawl performance
+
+Profiling found two costs that grow with a large crawl: each batch checkpoint
+reinserted every known endpoint/finding into SQLite, and fair-queue selection
+rebuilt every pending URL bucket even when all URLs shared one origin. Checkpoints
+now persist the complete resumable JSON snapshot only; final or cancelled results
+populate normalized tables. Interrupted scans populate those tables atomically
+during recovery. A 1,000-endpoint store microbenchmark changed from about 4.5–7.2
+ms and 20,061 allocations per save to about 0.4 ms and 56 allocations. The
+single-origin 10,000-page queue microbenchmark changed from about 11.7 ms / 7 MiB
+per four-page selection to about 0.0005 ms / 168 B. Multi-origin scans retain the
+fair queue and its linear per-batch cost. Full snapshot serialization and frontier
+capture still scale with accumulated pages; these measurements are microbenchmarks,
+not an end-to-end throughput guarantee.
+
 ## 2026-12-08 — Spring-style soft-404 timestamp normalization
 
 Content discovery now normalizes the weekday/month/UTC timestamp emitted in

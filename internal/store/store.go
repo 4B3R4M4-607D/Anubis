@@ -150,6 +150,17 @@ PRAGMA user_version=1;
 }
 
 func (s *Store) SaveResult(ctx context.Context, r model.Result) error {
+	return s.saveResult(ctx, r, true)
+}
+
+// SaveCheckpoint persists the complete resumable snapshot without rewriting the
+// normalized endpoint and finding tables on every crawl batch. SaveResult fills
+// those tables when the scan finishes, including partial or cancelled results.
+func (s *Store) SaveCheckpoint(ctx context.Context, r model.Result) error {
+	return s.saveResult(ctx, r, false)
+}
+
+func (s *Store) saveResult(ctx context.Context, r model.Result, normalize bool) error {
 	b, e := json.Marshal(r)
 	if e != nil {
 		return e
@@ -164,6 +175,9 @@ func (s *Store) SaveResult(ctx context.Context, r model.Result) error {
 	}
 	if _, e = tx.ExecContext(ctx, "INSERT INTO scan_results(scan_id,result_json) VALUES(?,?) ON CONFLICT(scan_id) DO UPDATE SET result_json=excluded.result_json", r.ID, string(b)); e != nil {
 		return e
+	}
+	if !normalize {
+		return tx.Commit()
 	}
 	for _, ep := range r.Endpoints {
 		if _, e = tx.ExecContext(ctx, "INSERT OR IGNORE INTO endpoints(scan_id,context_id,method,url,source) VALUES(?,?,?,?,?)", r.ID, endpointContext(ep.ContextID), endpointMethod(ep.Method), ep.URL, ep.Source); e != nil {
@@ -209,8 +223,63 @@ func (s *Store) UpdateProgress(ctx context.Context, id string, progress Progress
 
 // Call only while holding the per-home exclusive scan lock.
 func (s *Store) RecoverInterrupted(ctx context.Context) error {
-	_, e := s.db.ExecContext(ctx, "UPDATE scans SET status='interrupted' WHERE status IN ('created','running')")
-	return e
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, `SELECT scan_results.result_json FROM scan_results
+		JOIN scans ON scans.id=scan_results.scan_id WHERE scans.status IN ('created','running')`)
+	if err != nil {
+		return err
+	}
+	var snapshots []model.Result
+	for rows.Next() {
+		var raw string
+		if err = rows.Scan(&raw); err != nil {
+			rows.Close()
+			return err
+		}
+		var r model.Result
+		if err = json.Unmarshal([]byte(raw), &r); err != nil {
+			rows.Close()
+			return err
+		}
+		snapshots = append(snapshots, r)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, r := range snapshots {
+		r.Status = "interrupted"
+		encoded, err := json.Marshal(r)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE scan_results SET result_json=? WHERE scan_id=?", string(encoded), r.ID); err != nil {
+			return err
+		}
+		for _, ep := range r.Endpoints {
+			if _, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO endpoints(scan_id,context_id,method,url,source) VALUES(?,?,?,?,?)", r.ID, endpointContext(ep.ContextID), endpointMethod(ep.Method), ep.URL, ep.Source); err != nil {
+				return err
+			}
+		}
+		for _, f := range r.Findings {
+			evidence, err := json.Marshal(f)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.ExecContext(ctx, `INSERT INTO findings(scan_id,fingerprint,status,severity,title,evidence_json) VALUES(?,?,?,?,?,?) ON CONFLICT(scan_id,fingerprint) DO UPDATE SET status=excluded.status,evidence_json=excluded.evidence_json`, r.ID, f.ID, f.Status, f.Severity, f.Title, string(evidence)); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE scans SET status='interrupted' WHERE status IN ('created','running')"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) FailRunning(ctx context.Context, id string) error {
