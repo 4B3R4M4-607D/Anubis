@@ -1,5 +1,28 @@
 # Lab coverage matrix (2026-11-01)
 
+## Seven-app curriculum and integrated tool replay (2026-12-07)
+
+Both current harnesses were replayed against the seven loopback apps after the
+operator brought the Docker lab up. They use fixture sessions where required and
+do not send requests beyond the local lab gateway. Complete per-scan details and
+private evidence are retained under the ignored training data home:
+
+- Builtin curriculum: `anubis-data/training/20261207T204555-curriculum/summary.json`
+  (7/7 seeds reached; total 688 requests; all results `partial`). Juice Shop had
+  one verified control and the expected SecLists parameter canary; DVWA had two
+  verified controls and one potential reflection lead; VulnNodeApp had two
+  verified controls and the expected path-traversal canary. Other app outputs are
+  observations/leads, not proof of detector completeness.
+- Integrated tool plan: `anubis-data/training/20261207T204748-tools-seven/summary.json`
+  (7/7 seeds reached; 68 requests per app; all results `partial`; no tool/template
+  updates). Katana, Nuclei, Dalfox, Semgrep and DOM SAST versions and hashes are
+  recorded. Enabled stages ran when eligible; Nuclei/Dalfox/Katana cancellations
+  under the explicitly bounded harness are coverage gaps, not clean scans.
+
+The lab replay confirmed orchestration and positive canary paths but did not
+measure production FP/FN, demonstrate maximum unbounded scan coverage, or justify
+external use. Keep interpreting `partial` and the recorded issues per scan.
+
 ## OAST loopback lesson — collection separate from verdict (2026-11-02)
 
 No Docker lab app can reach a host collector (the lab network is `internal` with no

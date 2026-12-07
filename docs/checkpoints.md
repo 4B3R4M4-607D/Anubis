@@ -1,5 +1,31 @@
 # Development checkpoints
 
+## 2026-12-07 — incremental scan UI and seven-app verification
+
+The scan detail UI no longer uses a 3-second meta refresh. Same-origin polling
+updates status, section headings, and section bodies while preserving each
+dropdown DOM node and its current open/closed state. State restoration is keyed by
+stable section names. Added `connect-src 'self'` to the restrictive CSP to permit
+the polling request. Validation: `go test ./internal/webui`; Chromium against an
+active loopback Juice Shop scan confirmed a closed progress dropdown remained
+closed, and status advanced from `running` to `partial`; `make verify` passed after
+the source change (69 labelled cases, race suite, release, hard-kill resume, DOM
+SAST and OAST fixtures).
+
+Both local seven-app harnesses ran. Builtin curriculum reached all seven apps in
+688 total requests; tool-enabled replay reached all seven in the explicit
+90-request/app profile without tool/template updates. Scan IDs, findings, tool
+versions and issue details are in `docs/lab-coverage-matrix.md`; private raw
+artifacts remain under ignored `anubis-data/`. All integrated tool runs were
+`partial` by design of the bounded harness. These results do not establish
+production FP/FN or maximum-scan coverage.
+
+An isolated scope-gateway probe recorded Katana attempting a denied
+`http://burpsuite/` URL that was absent from the local fixture HTML. The gateway
+blocked it before outbound access. Cause unresolved; retain as a crawler/scope
+investigation, reproduce only with loopback and a fake proxy. The private
+InstaDeep snapshot remains stale, and no external assessment was performed.
+
 ## 2026-11-04 — shared toolchain, version-pinned scans
 
 Changed `ANUBIS_HOME` to select assessment data only. Managed binaries, language

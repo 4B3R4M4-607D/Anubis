@@ -70,6 +70,14 @@ func TestRunningScanShowsProgressBeforeFirstResult(t *testing.T) {
 					t.Errorf("collapsible section %q missing from scan page", section)
 				}
 			}
+			if strings.Contains(w.Body.String(), `http-equiv="refresh"`) {
+				t.Error("scan page still forces a full-page refresh")
+			}
+			for _, want := range []string{`data-section="progress"`, `data-scan-status`, `data-no-result`, `setTimeout(poll,3000)`, `replaceChildren(summary`, `added.addEventListener("toggle",save)`} {
+				if !strings.Contains(w.Body.String(), want) {
+					t.Errorf("incremental live refresh behavior %q missing", want)
+				}
+			}
 		}
 	}
 }
@@ -101,6 +109,9 @@ func TestScanResultSectionsAreCollapsible(t *testing.T) {
 	nonce := strings.SplitN(parts[1], "'", 2)[0]
 	if nonce == "" || !strings.Contains(w.Body.String(), `nonce="`+nonce+`"`) || !strings.Contains(w.Body.String(), "sessionStorage") {
 		t.Fatal("section state persistence script is missing its CSP nonce or storage logic")
+	}
+	if !strings.Contains(csp, "connect-src 'self'") {
+		t.Fatal("CSP must allow same-origin polling for live scan updates")
 	}
 	for _, section := range []string{"Findings (0)", "Coverage gaps and errors (0)", "Endpoints (0)"} {
 		if !strings.Contains(w.Body.String(), section) {

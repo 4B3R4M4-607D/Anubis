@@ -1,5 +1,16 @@
 # Readiness assessment
 
+## Verification update — 2026-12-07
+
+`make verify` passed after the latest UI change. The scan detail page now updates
+incrementally and a local Chromium check confirmed live status updates without
+resetting dropdown state. Seven-app builtin and tool-enabled replays also reached
+all seven lab seeds; the tool-enabled scans were bounded and all remained
+`partial`. This increases confidence in local orchestration and UI behavior only.
+It does not change the verdict below: external production coverage and FP/FN rates
+remain unmeasured, and the saved InstaDeep scope snapshot is stale. Do not assess
+that target until the operator supplies current explicit scope and rules.
+
 **Verdict (2026-11-02): conditionally ready for supervised, authorized greybox web
 testing. Not ready for unattended operation, and not validated against an external
 production target from this repository.**

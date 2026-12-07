@@ -1,5 +1,24 @@
 # Developer handoff
 
+## Latest verified checkpoint — 2026-12-07
+
+Scan-detail UI now uses same-origin incremental polling instead of reloading the
+whole document every three seconds. It updates status and section contents without
+replacing dropdown elements; section open/closed state remains keyed in
+`sessionStorage`. Verified by `go test ./internal/webui`, a Chromium interaction
+against a running loopback Juice Shop scan (closed section stayed closed, status
+advanced from `running` to `partial`), and `make verify`.
+
+The seven-app builtin and tool-enabled replay summaries are documented in
+[lab coverage](lab-coverage-matrix.md). The tool-enabled profile was bounded and
+all seven scan results are `partial`; never present these as exhaustive target
+coverage. A local Katana scope probe also logged a denied `http://burpsuite/`
+candidate absent from the fixture HTML. Anubis's gateway blocked it before
+outbound contact, but the candidate's origin remains an open investigation. Use
+only the fake-proxy/loopback reproduction until its source is understood. No
+external assessment was run; the saved InstaDeep snapshot is stale and cannot be
+used as scope authorization.
+
 ## Request-count behavior — 2026-11-02
 
 Current CLI defaults to unlimited request count. `--max-requests N` is the only

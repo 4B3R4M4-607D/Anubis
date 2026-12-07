@@ -1,5 +1,36 @@
 # Current progress
 
+## 2026-12-07 — incremental live UI updates and seven-lab replay
+
+Replaced the scan page's 3-second full-document meta refresh with same-origin
+polling. It updates the visible status and section contents while retaining each
+`details` element, so opening or closing a section no longer interrupts the
+operator's click. Open/closed state is keyed by section name in session storage;
+the page stops polling after the scan leaves `running`. The CSP explicitly allows
+same-origin polling only. `go test ./internal/webui` passed. A real Chromium check
+on a loopback Juice Shop scan kept “Live progress” closed across polls, then updated
+the status from `running` to `partial` without a document reload.
+
+Replayed both builtin curriculum and the enabled tool plan across the seven local
+Docker apps. Details, bounded settings, tool versions/hashes, scan IDs and gaps are
+in [lab-coverage-matrix](lab-coverage-matrix.md). All seven seed checks reached
+their apps in both replays. Builtin replay found expected positive SQLi canaries
+on DVWA and VulnNodeApp; the SecLists parameter canary matched on Juice Shop and
+the path-traversal canary matched on VulnNodeApp. Integrated Katana/Nuclei/Dalfox/
+Semgrep/DOM-SAST replay ran each enabled stage where eligible, but every scan was
+`partial` under the explicitly bounded training profile; tool stages cancelled at
+the profile's shared request cap. This is integration evidence, not a claim of
+exhaustive coverage or real-world FN/FP rates.
+
+`make verify` passed after the UI changes: 69-case benchmark, race suite,
+distribution/checkpoint gates, DOM SAST fixture and OAST fixture. During local
+scope-gateway testing, a Katana run produced a denied `http://burpsuite/` candidate
+even though it did not appear in the target HTML. The gateway denied it before any
+outbound request. Its source is still unresolved; keep this as an investigation
+item and do not describe Katana as incapable of attempting off-scope URLs. No
+external target was assessed. The InstaDeep snapshot is stale and is not current
+authorization evidence.
+
 ## 2026-11-04 — live scan visibility and local storage audit
 
 Running scans now persist a separate progress record, so `anubis serve` can

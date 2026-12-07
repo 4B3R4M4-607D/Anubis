@@ -1,5 +1,27 @@
 # Hermes development log
 
+## Current handoff — local seven-lab replay and UI polling (2026-12-07)
+
+The 3-second full-page reload on scan detail pages was replaced by incremental
+same-origin polling. Status and result sections update while preserving the open
+state and DOM identity of each dropdown. Unit tests, direct Chromium interaction
+on a live loopback scan, and `make verify` passed. See the latest
+[progress](progress.md) entry and the lab replay evidence in the
+[coverage matrix](lab-coverage-matrix.md).
+
+The seven-app builtin and integrated-tool replays are complete for this pass, but
+every run in the tool-enabled pass was `partial` because its training profile was
+intentionally bounded. The harness summaries and positive canaries are recorded
+in the matrix; do not treat them as an exhaustive scan or real-world accuracy
+measurement. The Docker apps are still running on their loopback-published ports.
+
+Open investigation: a scope-gateway regression probe saw Katana submit a denied
+`http://burpsuite/` candidate in a local fixture where that string was not in the
+served HTML. The Anubis gateway blocked it before outbound network access. The
+origin of the candidate is not yet known; investigate on an isolated fake-proxy
+fixture before changing crawler policy. No external target assessment was done.
+The saved InstaDeep program snapshot is stale and does not authorize a scan.
+
 ## Correction — InstaDeep saved scope count and current gate (2026-11-02)
 
 The earlier 2026-11-01 statement that only 4 of 9 scope rows were rendered is
