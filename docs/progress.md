@@ -22,7 +22,7 @@ Semgrep/DOM-SAST replay ran each enabled stage where eligible, but every scan wa
 the profile's shared request cap. This is integration evidence, not a claim of
 exhaustive coverage or real-world FN/FP rates.
 
-`make verify` passed after the UI changes: 69-case benchmark, race suite,
+`make verify` passed after the UI and named-gateway changes: 69-case benchmark, race suite,
 distribution/checkpoint gates, DOM SAST fixture and OAST fixture. Local source
 review resolved the denied `http://burpsuite/` candidate: Katana v1.8.0 checks
 whether its configured proxy is Burp by issuing that exact request through the
@@ -36,6 +36,17 @@ and [Burp detection helper]
 not imply arbitrary tools cannot attempt out-of-scope requests; Anubis's gateway
 remains the enforcement layer. No external target was assessed. The InstaDeep
 snapshot is stale and is not current authorization evidence.
+
+Integration exposed and fixed a wiring oversight: the primary crawl gateway was
+created without the `katana` tool identity, so it could not apply the special
+preflight interception. The CLI now creates a named Katana gateway. A local
+Juice Shop run using the real managed Katana v1.8.0 completed its crawler stage
+(10 proxied target requests, 9 discovered URLs) and recorded no `burpsuite`
+gateway issue. The overall scan was cancelled at the explicitly supplied 60s
+duration while SAST was still running; it is a focused scope regression check,
+not a full app assessment. The old “Subfinder discovery limit reached” text in
+the operator's earlier logs belongs to prior artifacts: the 1,000 URL-seed cap
+was removed in commit `66d49c6`; current parser tests cover 501 unique hosts.
 
 ## 2026-11-04 — live scan visibility and local storage audit
 

@@ -23,9 +23,13 @@ a scope/coverage issue. A regression test verifies no upstream request; other
 out-of-scope requests keep standard denial behavior. See the tagged
 [Katana source](https://github.com/projectdiscovery/katana/blob/v1.8.0/pkg/engine/common/http.go)
 and [proxy helper](https://github.com/projectdiscovery/utils/blob/v0.11.6/proxy/burp.go).
-The gateway remains the policy boundary for arbitrary crawler candidates. No
-external target assessment was done. The saved InstaDeep program snapshot is stale
-and does not authorize a scan.
+The CLI names the crawler gateway `katana`, enabling the narrow interception in
+the actual scan path. A managed Katana run against local Juice Shop completed the
+crawl (10 proxied requests, 9 discovered URLs) without a Burp-probe issue; the
+overall run hit its explicit 60-second duration during SAST. `make verify` passed
+after the wiring fix. The gateway remains the policy boundary for arbitrary
+crawler candidates. No external target assessment was done. The saved InstaDeep
+program snapshot is stale and does not authorize a scan.
 
 ## Correction — InstaDeep saved scope count and current gate (2026-11-02)
 

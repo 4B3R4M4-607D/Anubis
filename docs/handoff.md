@@ -19,8 +19,12 @@ issue. A regression test checks that no upstream request occurs and that ordinar
 off-scope requests still get denied. See the tagged
 [Katana client source](https://github.com/projectdiscovery/katana/blob/v1.8.0/pkg/engine/common/http.go)
 and [proxy helper](https://github.com/projectdiscovery/utils/blob/v0.11.6/proxy/burp.go).
-No external assessment was run; the saved InstaDeep snapshot is stale and cannot
-be used as scope authorization.
+The CLI now names the primary crawl gateway as Katana; a real local Juice Shop
+run completed the Katana stage (10 proxied requests, 9 URLs) without the probe
+appearing as a scope issue. Its overall 60-second bounded scan was cancelled in
+SAST, so treat it as a focused regression check. `make verify` passed after this
+wiring fix. No external assessment was run; the saved InstaDeep snapshot is stale
+and cannot be used as scope authorization.
 
 ## Request-count behavior — 2026-11-02
 

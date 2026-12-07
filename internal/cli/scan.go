@@ -522,7 +522,10 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		progress.FinishTool("subfinder", fmt.Sprintf("discovered %d in-scope seeds for %s", len(found), rule.Host))
 	}
 	if !*builtinOnly && ctx.Err() == nil {
-		gateway, err = e.StartGateway(ctx, paths.Artifacts)
+		// This shared gateway is the Katana crawl boundary. Name it so the
+		// gateway can distinguish Katana's built-in proxy capability probe from
+		// target-derived traffic while retaining the same scope/request policy.
+		gateway, err = e.StartToolGateway(ctx, paths.Artifacts, "katana")
 		if err != nil {
 			message := "external HTTP gateway unavailable: " + e.Scrub(err.Error())
 			fmt.Fprintln(errOut, message)

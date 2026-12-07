@@ -29,7 +29,13 @@ regression test checks that the upstream transport is untouched and that
 near-matching off-scope URLs retain ordinary denial behavior. See the tagged
 [Katana source](https://github.com/projectdiscovery/katana/blob/v1.8.0/pkg/engine/common/http.go)
 and [proxy helper](https://github.com/projectdiscovery/utils/blob/v0.11.6/proxy/burp.go).
-No external assessment was performed; the private InstaDeep snapshot remains stale.
+The CLI now gives the primary crawler gateway the `katana` identity; an actual
+Juice Shop scan with managed Katana v1.8.0 completed crawling (10 proxied requests,
+9 discovered URLs) with no Burp-probe issue. The overall scan was cancelled at
+the explicitly supplied 60-second duration during SAST, so this only validates
+the crawler/scope regression. `go test ./internal/cli ./internal/scan`, the
+targeted run, and full `make verify` passed after the CLI wiring change. No
+external assessment was performed; the private InstaDeep snapshot remains stale.
 
 ## 2026-11-04 — shared toolchain, version-pinned scans
 
