@@ -1,5 +1,5 @@
-VERSION ?= $(shell cat VERSION 2>/dev/null || echo 0.2.0-dev)
-COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+VERSION ?= $(shell cat VERSION 2>/dev/null || echo 0.2.0-beta.1)
+COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)$(shell test -z "$$(git status --porcelain --untracked-files=no 2>/dev/null)" || printf '%s' '-dirty')
 BUILD_DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 PLATFORM ?= linux_amd64
 
@@ -27,6 +27,7 @@ verify:
 # Release tarball for the host architecture. CGO is required for the bundled
 # SQLite driver, so cross-architecture builds need that platform's C toolchain.
 release: build
+	@test "$$(go env GOOS)" = linux && test "$$(go env GOARCH)" = amd64 || { echo 'release supports linux/amd64 only' >&2; exit 1; }
 	rm -rf dist/stage
 	mkdir -p dist/stage
 	cp bin/anubis dist/stage/anubis

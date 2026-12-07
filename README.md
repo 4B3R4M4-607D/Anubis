@@ -78,6 +78,10 @@ make verify          # scripts/verify-readiness.sh
 
 ### Distribution
 
+The current public candidate is `0.2.0-beta.1` for supervised, authorized
+Linux/amd64 use. See [release notes](docs/release-notes-0.2.0-beta.1.md) for
+installation, verified gates, and limits.
+
 ```sh
 make release                     # dist/anubis_<version>_linux_amd64.tar.gz + SHA256SUMS
 sha256sum -c dist/SHA256SUMS

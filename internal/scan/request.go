@@ -433,6 +433,7 @@ type XSSPayloadFuzzingSpec struct {
 }
 
 var contentDiscoveryTimestamp = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b`)
+var contentDiscoveryVerboseTimestamp = regexp.MustCompile(`\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{2} \d{2}:\d{2}:\d{2} (?:UTC|GMT) \d{4}\b`)
 var parameterFuzzNamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,127}$`)
 var tokenInputValuePattern = regexp.MustCompile(`(?i)(\svalue\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+)`)
 
@@ -1255,6 +1256,7 @@ func contentResponseSignature(response response, requestURL string) string {
 	sort.Slice(variants, func(i, j int) bool { return len(variants[i]) > len(variants[j]) })
 	body := string(response.Body)
 	body = contentDiscoveryTimestamp.ReplaceAllString(body, "<ANUBIS_TIME>")
+	body = contentDiscoveryVerboseTimestamp.ReplaceAllString(body, "<ANUBIS_TIME>")
 	for _, variant := range variants {
 		if variant != "" {
 			body = strings.ReplaceAll(body, variant, "<ANUBIS_PATH>")

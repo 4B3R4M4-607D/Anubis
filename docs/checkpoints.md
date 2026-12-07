@@ -1,5 +1,13 @@
 # Development checkpoints
 
+## 2026-12-08 — content-discovery soft-404 response shape
+
+Normalized weekday/month/UTC timestamps in content-discovery response signatures
+so two dynamic HTML not-found controls can be compared. Tests cover signature
+stability without hiding changed content and a mocked scan with one soft-404
+candidate plus one real route. `go test ./...` and `git diff --check` passed. No
+live lab replay or external assessment was run for this focused change.
+
 ## 2026-12-08 — discovery and Nuclei failure recovery
 
 Katana/Subfinder preserve complete captured scoped discovery after failed

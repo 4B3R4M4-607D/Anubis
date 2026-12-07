@@ -1,5 +1,14 @@
 # Current progress
 
+## 2026-12-08 — Spring-style soft-404 timestamp normalization
+
+Content discovery now normalizes the weekday/month/UTC timestamp emitted in
+VulnerableApp-style HTML not-found pages before comparing its two controls and
+candidate responses. The existing ISO timestamp handling remains in place. A
+signature test checks that changed route content is preserved, and a mocked scan
+checks that a dynamic soft-404 is suppressed while a real route is still reported.
+This is a response-shape correction, not a claim of wider path coverage.
+
 ## 2026-12-08 — preserve Nuclei matches on execution failure
 
 Nuclei now parses complete captured JSONL records even when the subprocess exits

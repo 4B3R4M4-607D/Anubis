@@ -40,9 +40,11 @@ grep -q 'dom-sast *detected' "$WORK/doctor.log" || fail "dom-sast is not detecte
 
 log "distribution artifact"
 make release >"$WORK/release.log" 2>&1 || { tail -20 "$WORK/release.log" >&2; fail "make release"; }
-tarball=$(ls dist/anubis_*_linux_amd64.tar.gz | head -1)
-[ -n "$tarball" ] || fail "release tarball missing"
+version=$(cat VERSION)
+tarball="dist/anubis_${version}_linux_amd64.tar.gz"
+[ -f "$tarball" ] || fail "current release tarball missing: $tarball"
 [ -f dist/SHA256SUMS ] || fail "release checksum file missing"
+( grep -F "  $(basename "$tarball")" dist/SHA256SUMS | grep -q . ) || fail "checksum does not name current release"
 ( cd dist && sha256sum -c SHA256SUMS ) >"$WORK/sums.log" 2>&1 || { cat "$WORK/sums.log" >&2; fail "release checksum"; }
 install -d "$WORK/unpacked"
 tar -C "$WORK/unpacked" -xzf "$tarball" || fail "release tarball unreadable"
@@ -50,6 +52,12 @@ tar -C "$WORK/unpacked" -xzf "$tarball" || fail "release tarball unreadable"
 "$WORK/unpacked/anubis" version | grep -q "commit=" || fail "released binary lost version provenance"
 "$WORK/unpacked/anubis" version --json >"$WORK/version.json" || fail "released binary cannot print JSON provenance"
 grep -q '"commit"' "$WORK/version.json" || fail "released binary has no JSON provenance"
+python3 - "$WORK/version.json" "$version" <<'PY'
+import json, sys
+actual = json.load(open(sys.argv[1], encoding="utf-8"))
+assert actual["version"] == sys.argv[2], actual
+assert actual["commit"] not in ("", "unknown"), actual
+PY
 printf 'release: %s\n' "$(basename "$tarball")"
 
 log "checkpoint/resume isolation"

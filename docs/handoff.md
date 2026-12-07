@@ -1,5 +1,13 @@
 # Developer handoff
 
+## Latest focused fix — 2026-12-08
+
+Content-discovery soft-404 signatures now normalize the weekday/month/UTC timestamp
+shape found in VulnerableApp-style HTML error pages. A mocked scan confirms that
+dynamic soft-404 candidates are suppressed while a different real route remains
+visible. `go test ./...` passed. The six-app lab measurement listed below remains
+historical and has not been repeated with this fix.
+
 ## Latest verified checkpoint — 2026-12-07
 
 Scan-detail UI now uses same-origin incremental polling instead of reloading the

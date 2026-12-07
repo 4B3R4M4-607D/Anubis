@@ -934,6 +934,23 @@ func TestContentResponseSignatureNormalizesDynamic404PathAndTimestamp(t *testing
 	}
 }
 
+func TestContentResponseSignatureNormalizesSpringHTML404Timestamp(t *testing.T) {
+	firstURL := "http://lab.example/VulnerableApp/.anubis-missing-a"
+	secondURL := "http://lab.example/VulnerableApp/.anubis-missing-b"
+	makeResponse := func(timestamp, suffix string) response {
+		return response{Status: http.StatusNotFound, Header: http.Header{"Content-Type": []string{"text/html;charset=UTF-8"}}, Body: []byte("<html><div id='created'>" + timestamp + "</div><p>" + suffix + "</p></html>")}
+	}
+	a := contentResponseSignature(makeResponse("Mon Dec 07 18:14:37 UTC 2026", "/VulnerableApp/.anubis-missing-a"), firstURL)
+	b := contentResponseSignature(makeResponse("Mon Dec 07 18:14:38 UTC 2026", "/VulnerableApp/.anubis-missing-b"), secondURL)
+	if a != b {
+		t.Fatalf("dynamic Spring 404 controls differ: %q != %q", a, b)
+	}
+	changed := contentResponseSignature(makeResponse("Mon Dec 07 18:14:38 UTC 2026", "different route content"), secondURL)
+	if a == changed {
+		t.Fatal("timestamp normalization hid a substantive body change")
+	}
+}
+
 func TestParameterFuzzingRecordsStableLeadButNotFinding(t *testing.T) {
 	var values []string
 	e, err := New(Options{Include: []string{"http://lab.example/search"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 40,
@@ -1118,6 +1135,34 @@ func TestContentDiscoverySuppressesStableSoft404(t *testing.T) {
 	for _, endpoint := range r.Endpoints {
 		if endpoint.Source == "wordlist:web-content-common" {
 			t.Fatalf("soft-404 candidate appeared as a discovered endpoint: %+v", endpoint)
+		}
+	}
+}
+
+func TestContentDiscoverySpringTimestampSoft404StillFindsRealRoute(t *testing.T) {
+	sequence := 0
+	e, err := New(Options{Include: []string{"http://lab.example/VulnerableApp/"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxDepth: 0, MaxRequests: 30,
+		WordlistSource: fixtureWordlist{candidates: []string{"admin", "health"}},
+		Requests: []RequestSpec{{URL: "http://lab.example/VulnerableApp/", Method: http.MethodGet,
+			ContentDiscovery: &ContentDiscoverySpec{Wordlist: "web-content-common", CandidateContains: "", MaxCandidates: 2, Automatic: true}}},
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			sequence++
+			body := fmt.Sprintf("<html><p>Mon Dec 07 18:14:%02d UTC 2026</p><p>%s</p></html>", sequence, r.URL.Path)
+			if r.URL.Path == "/VulnerableApp/health" {
+				body = "<html><p>Healthy service</p></html>"
+			}
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.Run(context.Background())
+	if len(r.WordlistRuns) != 1 || r.WordlistRuns[0].Tried != 2 || r.WordlistRuns[0].Matches != 1 {
+		t.Fatalf("dynamic soft-404 should be suppressed while real route remains visible: %+v issues=%+v", r.WordlistRuns, r.Issues)
+	}
+	for _, endpoint := range r.Endpoints {
+		if endpoint.Source == "wordlist:web-content-common" && endpoint.URL != "http://lab.example/VulnerableApp/health" {
+			t.Fatalf("soft-404 became a route lead: %+v", endpoint)
 		}
 	}
 }
