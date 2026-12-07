@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"anubis/internal/model"
 	"anubis/internal/runner"
 	"anubis/internal/scope"
 	"anubis/internal/toolchain"
@@ -17,13 +18,16 @@ import (
 // Fixtures emit one usable record, one off-scope record and an incomplete tail,
 // then fail. No network or installed scanner is used.
 func TestDiscoveryRetainsRecordsFromFailedSubprocess(t *testing.T) {
-	for _, name := range []string{"katana", "subfinder"} {
+	for _, name := range []string{"katana", "subfinder", "nuclei"} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			binary := filepath.Join(dir, "fixture")
 			output := "printf '%s\\n' 'a.lab.example' 'outside.invalid'\nprintf '%s' 'b.lab.example'\n"
 			if name == "katana" {
 				output = "printf '%s\\n' '{\"request\":{\"endpoint\":\"https://a.lab.example/found\"}}' '{\"request\":{\"endpoint\":\"https://outside.invalid/\"}}'\nprintf '%s' '{\"request\":'\n"
+			}
+			if name == "nuclei" {
+				output = "printf '%s\\n' '{\"template-id\":\"fixture\",\"matched-at\":\"https://a.lab.example/found\",\"info\":{\"name\":\"Fixture match\",\"severity\":\"low\"}}' '{\"template-id\":\"fixture\",\"matched-at\":\"https://outside.invalid/\"}'\nprintf '%s' '{\"template-id\":'\n"
 			}
 			script := "#!/bin/sh\nif [ \"$1\" = \"-version\" ]; then echo v1.0.0; exit 0; fi\n" + output + "echo fixture-failure >&2\nexit 7\n"
 			if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
@@ -37,10 +41,19 @@ func TestDiscoveryRetainsRecordsFromFailedSubprocess(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			o := NetworkOptions{Manager: manager, Policy: policy, Scratch: dir, Rate: 1, Threads: 1}
+			o := NetworkOptions{Manager: manager, Policy: policy, Scratch: dir, TemplateDir: dir, Rate: 1, Threads: 1}
 			var urls []string
 			if name == "katana" {
 				urls, err = o.Katana(context.Background(), []string{"https://lab.example/"})
+			} else if name == "nuclei" {
+				var findings []model.Finding
+				findings, err = o.Nuclei(context.Background(), []string{"https://lab.example/"}, nil)
+				for _, finding := range findings {
+					if finding.Status != "potential" || finding.Title != "Fixture match" || finding.Tool == "" || finding.PoC == "" {
+						t.Fatalf("recovered match lost its verdict/provenance: %+v", finding)
+					}
+					urls = append(urls, finding.URL)
+				}
 			} else {
 				urls, err = o.Subfinder(context.Background(), "lab.example")
 			}

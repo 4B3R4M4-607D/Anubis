@@ -188,9 +188,12 @@ func (o NetworkOptions) Nuclei(ctx context.Context, targets, templateIDs []strin
 	}
 	r, version, err := o.execute(ctx, "nuclei", nucleiArguments(list, o.TemplateDir, o.Proxy, o.Threads, o.Rate, templateIDs))
 	if err != nil {
-		return nil, err
+		// A failed run can still have emitted complete matches. Retain those
+		// leads without concealing the execution failure or parsing a cut row.
+		r.Stdout = completeOutputLines(r.Stdout)
 	}
-	return parseNuclei(r.Stdout, version, o.Policy)
+	findings, parseErr := parseNuclei(r.Stdout, version, o.Policy)
+	return findings, errors.Join(err, parseErr)
 }
 
 func nucleiArguments(list, templates, proxy string, threads, rate int, templateIDs []string) []string {

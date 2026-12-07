@@ -1,5 +1,18 @@
 # Development checkpoints
 
+## 2026-12-08 — discovery and Nuclei failure recovery
+
+Katana/Subfinder preserve complete captured scoped discovery after failed
+executions; Nuclei now does the same for potential findings. Failed output tails
+are discarded, and the execution error remains visible alongside usable results.
+Subprocess fixtures exercise imported managed executables, real runner/audit
+handling, off-scope filtering, cut records, exit 7 and stderr retention. Adapter
+and CLI race tests passed. Full `make verify` passed with 69/69 corpus cases,
+release, hard-kill/resume, DOM SAST and OAST controls. This gate also covers the
+recent required-header metadata and curl reproduction changes. Raw findings
+remain unverified until independently reproduced; recovery is limited to captured
+records. No external assessment was run.
+
 ## 2026-12-07 — incremental scan UI and seven-app verification
 
 The scan detail UI no longer uses a 3-second meta refresh. Same-origin polling

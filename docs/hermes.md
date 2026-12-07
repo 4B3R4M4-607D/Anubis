@@ -1,5 +1,18 @@
 # Hermes development log
 
+## Failure recovery checkpoint — 2026-12-08
+
+Completed adapter recovery for failed Katana/Subfinder discovery and Nuclei
+matches. Complete captured records survive together with the execution error;
+partial trailing lines are ignored and scope filtering still applies. Real
+subprocess fixtures validate result recovery and audit diagnostics. `make verify`
+passed all gates (69 corpus cases, race suite, release, checkpoint/resume,
+DOM SAST, OAST). The latest seven-app builtin replay and DVWA impossible control
+are documented in the lab matrix; this adapter checkpoint uses subprocess
+fixtures, not a new seven-app external-tool sweep. Remaining measured coverage
+gaps, including content discovery on the other six apps and WordPress paired
+controls, remain open. No external assessment was performed.
+
 ## Current handoff — local seven-lab replay and UI polling (2026-12-07)
 
 The 3-second full-page reload on scan detail pages was replaced by incremental

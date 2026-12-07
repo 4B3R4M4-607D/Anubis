@@ -1,5 +1,17 @@
 # Current progress
 
+## 2026-12-08 — preserve Nuclei matches on execution failure
+
+Nuclei now parses complete captured JSONL records even when the subprocess exits
+unsuccessfully. In-scope matches remain `potential` with template attribution and
+curl hints; execution and parsing errors are returned alongside them. The CLI
+already persists findings and failure issues together. Unterminated output tails
+are discarded on failure. The real subprocess fixture now includes Nuclei:
+complete in-scope match, off-scope match, cut JSON tail, stderr and exit 7. It
+checks recovery of exactly one potential finding and retention of audit failure
+diagnostics. This does not recover uncaptured output or promote template matches
+to verified vulnerabilities.
+
 ## 2026-12-07 — subprocess integration evidence for partial discovery
 
 Added a regression using imported local fixture executables through the real
