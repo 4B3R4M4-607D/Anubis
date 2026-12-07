@@ -1,6 +1,14 @@
 # Readiness assessment
 
-## Verification update — 2026-12-08
+**Decision (2026-12-08):** Anubis is ready for supervised, explicitly authorized
+web assessment on Linux/amd64. It is not ready for unattended production scans,
+verified XSS claims, or distribution as a hosted service.
+
+"Ready" means the local safety, evidence, budget and packaging gates pass with
+`make verify`. It does not mean the detectors have a measured false-positive or
+false-negative rate on real applications.
+
+## Latest evidence
 
 `make verify` passed after the latest UI change. The scan detail page now updates
 incrementally and a local Chromium check confirmed live status updates without
@@ -12,14 +20,6 @@ returned no findings and both remained `partial`. They do not measure production
 coverage or false-positive/false-negative rates. The saved private scope snapshot
 does not establish current authenticated program rules, so broader assessment
 awaits those rules.
-
-**Verdict (2026-11-02): conditionally ready for supervised, authorized greybox web
-testing. Not ready for unattended operation or broad production assessment.**
-
-"Ready" here means: the safety gates, evidence integrity, budget control and
-distribution mechanics hold up and can be re-verified by anyone with `make verify`.
-It does not mean the detector set has a measured false-positive rate on real
-applications; that requires engagements, not labs.
 
 ## 1. Go / no-go by engagement type
 

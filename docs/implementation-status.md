@@ -13,7 +13,7 @@ are user-local and no-sudo. `--wpscan-apikey` or `WPSCAN_API_TOKEN` opts into
 WPScan's external vulnerability API. Local WPScan 4.2.0 fixture run completed
 within the gateway budget (5 tool requests); this validates integration mechanics,
 not advisory accuracy or coverage on a full WordPress lab. WPScan auth forwarding
-and API-key-backed advisory validation remain open. See [WPScan operator details](../README.md#optional-wordpress-assessment-with-wpscan).
+and API-key-backed advisory validation remain open. See [WPScan operator details](advanced-reference.md#optional-wordpress-assessment-with-wpscan).
 
 Anubis supports assessment with or without an operator-supplied authenticated
 session. Repeatable `-H` / `--header` and `--headers-file` are implemented. Headers
