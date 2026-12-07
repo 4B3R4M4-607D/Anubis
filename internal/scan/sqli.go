@@ -43,6 +43,7 @@ var dbErrorPatterns = []struct {
 	re     *regexp.Regexp
 }{
 	{"MySQL/MariaDB", regexp.MustCompile(`(?i)you have an error in your sql syntax`)},
+	{"MySQL unknown column", regexp.MustCompile(`(?i)mysqli_sql_exception:\s*Unknown column`)},
 	{"MySQL driver", regexp.MustCompile(`(?i)"?\bER_(PARSE_ERROR|BAD_FIELD_ERROR|NO_SUCH_TABLE|OPERAND_COLUMNS|SP_|TRUNCATED_WRONG_VALUE)\b"?`)},
 	{"MariaDB driver", regexp.MustCompile(`(?i)MariaDB server version for the right syntax`)},
 	{"PostgreSQL", regexp.MustCompile(`(?i)(pg_query\(\)|pg_exec\(\)|unterminated quoted string at or near|syntax error at or near)`)},
@@ -196,6 +197,9 @@ func controlValue(original string) string {
 
 // sqlErrorBased returns true when it produced a verified finding.
 func (e *Engine) sqlErrorBased(ctx context.Context, t sqlTarget, original string) bool {
+	if t.Baseline.Truncated || t.Baseline.Status < 200 || t.Baseline.Status >= 300 {
+		return false
+	}
 	payload := original + "'"
 	probe, err := e.replayWith(ctx, t, payload)
 	if err != nil {
@@ -203,7 +207,7 @@ func (e *Engine) sqlErrorBased(ctx context.Context, t sqlTarget, original string
 		return false
 	}
 	family := databaseError(probe.Body)
-	if family == "" {
+	if family == "" || probe.Truncated {
 		return false
 	}
 	// A matching status is the normal case. A server error is also accepted because
@@ -222,7 +226,12 @@ func (e *Engine) sqlErrorBased(ctx context.Context, t sqlTarget, original string
 		e.fetchIssue("sqli", t.URL, err)
 		return false
 	}
-	if databaseError(control.Body) == family {
+	controlFamily := databaseError(control.Body)
+	if control.Truncated || control.Status < 200 || control.Status >= 300 && !(control.Status >= 500 && controlFamily != "") {
+		e.issue("coverage", t.URL, "SQL comparison control was incomplete or did not establish a comparable application response; error-based verification withheld")
+		return false
+	}
+	if controlFamily == family {
 		return false
 	}
 	// Confirmation: the identical signature must appear again on the same status.
@@ -231,7 +240,7 @@ func (e *Engine) sqlErrorBased(ctx context.Context, t sqlTarget, original string
 		e.fetchIssue("sqli", t.URL, err)
 		return false
 	}
-	if confirm.Status != probe.Status || databaseError(confirm.Body) != family {
+	if confirm.Truncated || confirm.Status != probe.Status || databaseError(confirm.Body) != family {
 		return false
 	}
 	target := t.URL
@@ -292,7 +301,7 @@ func (e *Engine) sqlBooleanDifferential(ctx context.Context, t sqlTarget, origin
 			e.fetchIssue("sqli", t.URL, err)
 			return
 		}
-		if repeat.Status != falsy.Status || bodySimilarity(falsy.Body, repeat.Body) < 0.95 {
+		if repeat.Truncated || repeat.Status != falsy.Status || bodySimilarity(falsy.Body, repeat.Body) < 0.95 {
 			continue
 		}
 		target := t.URL

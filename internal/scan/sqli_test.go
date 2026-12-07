@@ -106,6 +106,42 @@ func TestDatabaseErrorSignatures(t *testing.T) {
 	}
 }
 
+func TestSQLControlMustBeComparable(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		want   bool
+	}{
+		{"normal", 200, "ordinary response", true},
+		{"session-expired", 401, "login required", false},
+		{"waf", 403, "access denied", false},
+		{"rate-limit", 429, "slow down", false},
+		{"upstream-failure", 502, "bad gateway", false},
+		{"distinct-driver-error", 500, "ER_BAD_FIELD_ERROR", true},
+		{"distinct-mysqli-error", 500, "mysqli_sql_exception: Unknown column 'abc' in 'where clause'", true},
+		{"same-driver-error", 500, "You have an error in your SQL syntax", false},
+		{"truncated-control", 200, strings.Repeat("x", 3<<20), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+				status, body := 500, "You have an error in your SQL syntax"
+				if r.URL.Query().Get("id") == "10" {
+					status, body = tc.status, tc.body
+				}
+				return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})})
+			if err != nil {
+				t.Fatal(err)
+			}
+			target := sqlTarget{Method: "GET", URL: "http://lab.example/search?id=1", Key: "id", Values: url.Values{"id": {"1"}}, Baseline: response{Status: 200, Body: []byte("ordinary response")}, BaselineKnown: true}
+			if got := e.sqlErrorBased(context.Background(), target, "1"); got != tc.want {
+				t.Fatalf("verified=%t want=%t", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestControlValueKeepsNumericContext(t *testing.T) {
 	cases := map[string]string{
 		"1":      "10",

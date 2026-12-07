@@ -1,5 +1,24 @@
 # Current progress
 
+## 2026-12-07 — SQL comparison controls reject incomplete evidence
+
+Error-based SQL verification now requires a complete successful baseline and
+complete probe/confirmation bodies. A control returning an access denial, rate
+limit or generic upstream failure cannot serve as evidence that a database error
+is absent. An incomplete/incomparable control records a coverage issue and
+withholds error-based verification. A distinct database signature on a server
+error control remains supported. Boolean confirmation also rejects truncated
+responses. Regression fixtures cover ordinary controls, 401, 403, 429, generic
+502, distinct/same database errors and a truncated control. Focused scanner tests
+passed; these synthetic controls measure the comparison logic, not production
+accuracy.
+
+Full verification initially exposed the existing MySQL unknown-column control:
+its `mysqli_sql_exception: Unknown column` response lacked a classifier signature.
+Added that concrete driver signature and a matching regression. `make verify`
+then passed all gates, including the 69-case corpus, race suite, release,
+checkpoint/resume, DOM SAST and local OAST controls.
+
 ## 2026-12-07 — preserve GET verifier request context
 
 Fixed GET SQLi replay dropping request-specific headers while the baseline carried
