@@ -945,9 +945,6 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		result.Toolchain[name] = version
 	}
 	result.Issues = append(result.Issues, model.Issue{Stage: "coverage", Reason: "browser execution has not run; XSS remains a candidate pending runtime verification"})
-	if templateDir == "" {
-		result.Issues = append(result.Issues, model.Issue{Stage: "coverage", Reason: "full CVE corpus unavailable; Nuclei used only the bundled Git HEAD template if it ran"})
-	}
 	result.Requests, result.Retries = e.HTTPStats()
 	result.RequestsByStage = e.StageStats()
 	result.RequestsByTool = e.ToolStats()

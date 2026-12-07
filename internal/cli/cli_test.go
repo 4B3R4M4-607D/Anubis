@@ -168,6 +168,9 @@ func TestAuthenticatedScanHeadersAndArtifacts(t *testing.T) {
 			}
 			if filepath.Base(path) == "result.json" {
 				jsonFound = true
+				if bytes.Contains(b, []byte("full CVE corpus unavailable")) || bytes.Contains(b, []byte("Nuclei used only")) {
+					t.Errorf("builtin-only result reported a Nuclei coverage gap: %s", path)
+				}
 			}
 			if filepath.Base(path) == "verified-findings.md" && bytes.Contains(b, []byte("Authorization: [REDACTED]")) && bytes.Contains(b, []byte("Cookie: [REDACTED]")) {
 				pocFound = true
