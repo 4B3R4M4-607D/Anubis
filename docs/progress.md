@@ -1,5 +1,17 @@
 # Current progress
 
+## 2026-12-07 — preserve GET verifier request context
+
+Fixed GET SQLi replay dropping request-specific headers while the baseline carried
+them. Probe, benign control and confirmation now clone the target headers; the
+SecLists parameter-value path also carries the original request headers into the
+SQL verifier. Global scan headers/cookies continue through the existing fetcher.
+Paired positive/patched transport fixtures exercise an explicit session header and
+JSON Accept header in both unlimited and 40-request modes: the positive gets one
+verified result and the patched control gets none; every replay retains context.
+`go test ./internal/scan` passed. This is fixture evidence of request fidelity,
+not a new claim of production SQLi coverage.
+
 ## 2026-12-07 — reproducible secret source locations
 
 JavaScript credential observations now include the first candidate's one-based

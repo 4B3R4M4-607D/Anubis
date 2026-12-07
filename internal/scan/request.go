@@ -1041,7 +1041,7 @@ func (e *Engine) fuzzParameterValues(ctx context.Context, contextID string, spec
 		// verifier uses its own controlled probes; an explicit Dalfox selection
 		// avoids running an unrelated SQLi verifier for an XSS-focused lesson.
 		if !verificationQueued && (p.Verifier == "" || p.Verifier == "builtin-sqli") {
-			e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: http.MethodGet, URL: spec.URL, TokenSource: spec.TokenSourceURL, TokenField: spec.TokenField, Values: baseValues, Key: p.Parameter, Baseline: baseline, BaselineKnown: true})
+			e.sqlInjection(ctx, sqlTarget{ContextID: contextID, Method: http.MethodGet, URL: spec.URL, Headers: spec.Headers.Clone(), TokenSource: spec.TokenSourceURL, TokenField: spec.TokenField, Values: baseValues, Key: p.Parameter, Baseline: baseline, BaselineKnown: true})
 			verificationQueued = true
 		}
 	}

@@ -121,7 +121,7 @@ func (e *Engine) replayWith(ctx context.Context, t sqlTarget, value string) (res
 	// A GET probe must repeat the same token preflight as the original request.
 	// Without it, a token-protected endpoint answers with an error page and the
 	// comparison would silently test the wrong response.
-	return e.http.request(ctx, RequestSpec{URL: u.String(), Method: "GET", TokenSourceURL: t.TokenSource, TokenField: t.TokenField}, stageVerify)
+	return e.http.request(ctx, RequestSpec{URL: u.String(), Method: "GET", Headers: t.Headers.Clone(), TokenSourceURL: t.TokenSource, TokenField: t.TokenField}, stageVerify)
 }
 
 // sqlInjection runs the bounded probe set for one parameter. It never reports a

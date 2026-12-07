@@ -2,12 +2,52 @@ package scan
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 )
+
+func TestSQLGetReplayPreservesRequestHeaders(t *testing.T) {
+	for _, cap := range []int{0, 40} {
+		for _, vulnerable := range []bool{false, true} {
+			t.Run(fmt.Sprintf("cap=%d/vulnerable=%t", cap, vulnerable), func(t *testing.T) {
+				calls := 0
+				baseline := strings.Repeat("stable results ", 20)
+				e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxRequests: cap, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+					calls++
+					if r.Header.Get("X-Lab-Session") != "fixture-session" || r.Header.Get("Accept") != "application/json" {
+						t.Errorf("request context lost on SQL replay: %v", r.Header)
+					}
+					body := baseline
+					if vulnerable && strings.HasSuffix(r.URL.Query().Get("id"), "'") {
+						body = "You have an error in your SQL syntax"
+					}
+					return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+				})})
+				if err != nil {
+					t.Fatal(err)
+				}
+				e.sqlInjection(context.Background(), sqlTarget{Method: "GET", URL: "http://lab.example/search?id=1", Key: "id", Headers: http.Header{"X-Lab-Session": {"fixture-session"}, "Accept": {"application/json"}}, Values: url.Values{"id": {"1"}}, Baseline: response{Status: 200, Body: []byte(baseline)}, BaselineKnown: true})
+				verified := 0
+				for _, finding := range e.result.Findings {
+					if finding.Status == "verified" {
+						verified++
+					}
+				}
+				want := 0
+				if vulnerable {
+					want = 1
+				}
+				if calls == 0 || verified != want {
+					t.Fatalf("calls=%d verified=%d want=%d", calls, verified, want)
+				}
+			})
+		}
+	}
+}
 
 func TestUnlimitedSQLProbingIsNotBlockedByZeroRequestBudget(t *testing.T) {
 	if got := (&Engine{}).sqlProbeLimit(); got != maxSQLParameters {
