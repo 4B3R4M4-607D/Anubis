@@ -1,11 +1,8 @@
 # Anubis
 
-Current implementation and next acceptance work:
-[Progress](docs/progress.md), [workflows, evidence and recovery](docs/provenance-workflow-resume.md).
-The earlier [post-Hermes review](docs/review-next-plan.md) is historical planning;
-use current CLI help and progress for feature availability.
-
-Local, deterministic security assessment orchestration for authorized web targets.
+Anubis is a local web vulnerability scanner for authorized assessments. It
+combines scoped crawling, bounded verification, evidence capture, and optional
+managed tools.
 
 **Current status: supervised beta.** Scoped HTTP scanning, labelled regression
 labs, managed tool installation/update, SQLite storage, Markdown evidence, a
@@ -16,6 +13,14 @@ distribution as a service. Read [readiness](docs/readiness.md) for the go/no-go
 matrix and the exact gaps, and [operations](docs/operations.md) for the runbook.
 Runtime uses no LLM/API calls; authentication tokens supplied by an operator are
 independent of the zero-AI-token design.
+
+Start with the [quick start](docs/quickstart.md), review the
+[operator runbook](docs/operations.md), and check the
+[current release](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.4).
+The [progress log](docs/progress.md) and
+[workflow guide](docs/provenance-workflow-resume.md) cover development details.
+The earlier [post-Hermes review](docs/review-next-plan.md) is historical planning;
+use current CLI help and progress for feature availability.
 
 ## Documentation and developer entrypoint
 
@@ -102,6 +107,9 @@ Releases are linux/amd64 and unsigned; CGO is required for the bundled SQLite
 driver, so other architectures need their own C toolchain. No sudo is used at any
 point. Treat a distributed binary as a tool an operator runs under supervision
 (see [readiness](docs/readiness.md)).
+
+The [license](LICENSE) includes an additional authorized-use condition; it is
+not the unmodified MIT license.
 
 `make verify` is the single command to run before handing a build to an operator.
 It builds, runs `go vet` plus the full race suite, runs the labelled corpus
