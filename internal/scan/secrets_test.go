@@ -2,11 +2,41 @@ package scan
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 )
+
+func TestSecretSourceLocationAndResponseIdentity(t *testing.T) {
+	const candidate = "AKIAIOSFODNN7EXAMPLE"
+	for _, prefix := range []string{"", "// header\r\nconst unicode='é'; "} {
+		body := prefix + candidate
+		e, err := New(Options{Include: []string{"https://lab.example"}, Threads: 1, Rate: 1000})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.secretScan("https://lab.example/app.js", body)
+		if len(e.result.Findings) != 1 {
+			t.Fatalf("findings: %+v", e.result.Findings)
+		}
+		finding := e.result.Findings[0]
+		line, column := 1, 1
+		if prefix != "" {
+			line, column = 2, len("const unicode='é'; ")+1
+		}
+		for _, want := range []string{fmt.Sprintf("line %d, byte column %d", line, column), fmt.Sprintf("byte offset %d", len(prefix)), fmt.Sprintf("%x", sha256.Sum256([]byte(body)))} {
+			if !strings.Contains(finding.Evidence, want) {
+				t.Fatalf("missing %q: %s", want, finding.Evidence)
+			}
+		}
+		if strings.Contains(finding.Evidence, candidate) {
+			t.Fatal("candidate leaked")
+		}
+	}
+}
 
 func TestRuntimeSecretsAreScrubbed(t *testing.T) {
 	const token = "wpscan-api-token-canary-12345"

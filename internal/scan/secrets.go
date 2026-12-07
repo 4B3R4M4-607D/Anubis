@@ -1,6 +1,8 @@
 package scan
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -45,11 +47,15 @@ func (e *Engine) secretScan(raw, body string) {
 		return
 	}
 	for _, rule := range secretRules() {
-		match := rule.re.FindString(body)
-		if match == "" {
+		span := rule.re.FindStringIndex(body)
+		if span == nil {
 			continue
 		}
+		match := body[span[0]:span[1]]
 		evidence := "Static pattern match in public JavaScript: " + rule.name + " (" + maskSecret(match) + "). " + rule.note
+		line := strings.Count(body[:span[0]], "\n") + 1
+		column := span[0] - strings.LastIndex(body[:span[0]], "\n")
+		evidence += fmt.Sprintf(" Source location: line %d, byte column %d (1-based); byte offset %d (0-based). Response SHA-256: %x. Retrieve the source URL and compare the response digest before using this location; offsets refer to the decoded response body, not prettified JavaScript.", line, column, span[0], sha256.Sum256([]byte(body)))
 		if len(rule.re.FindAllString(body, 5)) > 1 {
 			evidence += " Several candidates are present in this response; only the first is summarised."
 		}

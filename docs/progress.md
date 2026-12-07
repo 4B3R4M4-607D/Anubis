@@ -1,5 +1,18 @@
 # Current progress
 
+## 2026-12-07 — reproducible secret source locations
+
+JavaScript credential observations now include the first candidate's one-based
+line and byte column, zero-based byte offset, and SHA-256 of the decoded response
+body. Operators can retrieve the source URL and compare the digest before locating
+the candidate; pretty-printing changes offsets. Raw candidate values remain
+masked. These are source-version identifiers, not validation of credential
+permissions or impact. Tests cover start-of-file, CRLF and multibyte text preceding
+the candidate, response digest correctness and absence of the raw credential.
+`go test ./internal/scan` passed. One observation per rule/source remains the
+existing behavior; when multiple candidates exist the report explicitly says only
+the first is summarized.
+
 ## 2026-12-07 — incremental live UI updates and seven-lab replay
 
 Replaced the scan page's 3-second full-document meta refresh with same-origin
