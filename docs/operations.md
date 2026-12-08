@@ -8,8 +8,9 @@ acquires credentials.
 
 ## 1. Authorization and scope (do this before anything else)
 
-For private programs, follow the [scope-validation gate](scope-validation.md) and
-offline-check the exact pilot URL set before scanning.
+For private programs, verify the current scope and rules in the authenticated
+program interface. Keep the export private and check the exact pilot URL set
+offline before scanning.
 
 1. Obtain written authorization and note the exact hostnames, ports, schemes and
    paths in scope.

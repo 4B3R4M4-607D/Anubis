@@ -14,12 +14,10 @@ false-negative rate on real applications.
 incrementally and a local Chromium check confirmed live status updates without
 resetting dropdown state. Seven-app builtin and tool-enabled replays also reached
 all seven lab seeds; the tool-enabled scans were bounded and all remained
-`partial`. This increases confidence in local orchestration and UI behavior. Two
-bounded, anonymous, exact-origin GET pilots on an operator-selected program
-returned no findings and both remained `partial`. They do not measure production
-coverage or false-positive/false-negative rates. The saved private scope snapshot
-does not establish current authenticated program rules, so broader assessment
-awaits those rules.
+`partial`. This increases confidence in local orchestration and UI behavior.
+Limited external pilots remained `partial` and do not measure production coverage
+or false-positive/false-negative rates. Broader assessment requires current,
+authenticated program scope and rules.
 
 ## 1. Go / no-go by engagement type
 
@@ -75,11 +73,10 @@ awaits those rules.
 
 ## 4. Pre-engagement checklist
 
-Before an external run, verify the current program scope/rules while authenticated
-to the program, keep the export private, and offline-check every proposed candidate
-with `scope check --check-file ... --require-all`. The local private program snapshot is
-dated 2025-10-01 and is not a substitute for current rules. See
-[scope-validation](scope-validation.md).
+Before an external run, verify the current program scope and rules while
+authenticated to the program. Keep the export private. Record exact included
+origins, exclusions, allowed request rate and prohibited actions, then check
+every proposed URL offline with `scope check --check-file ... --require-all`.
 
 ```sh
 make verify                                              # all gates green

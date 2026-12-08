@@ -1,39 +1,18 @@
-# Documentation guide
+# Anubis documentation
 
-Start with the task you want to do. The project keeps short operator guides
-separate from detailed references and historical development records.
-
-## Use Anubis
+Use the shortest guide that answers your task. CLI help is the source of truth for
+flags and defaults.
 
 | Task | Document |
 | --- | --- |
-| Install and run a first bounded scan | [Quick start](quickstart.md) |
-| Try wildcard scope, target files, WPScan or local labs | [Scan recipes](recipes.md) |
-| Set scope, sessions, TLS, budgets and review findings | [Operator runbook](operations.md) |
-| Decide whether an engagement is suitable | [Readiness assessment](readiness.md) |
-| Validate a private program's current scope | [External scope gate](scope-validation.md) |
-| Find request-file examples, tool details and recovery commands | [Advanced reference](advanced-reference.md) |
+| Install and run a small first scan | [Quick start](quickstart.md) |
+| Try wildcard scope, target files or WPScan | [Scan recipes](recipes.md) |
+| Set scope, sessions, budgets and review results | [Operator runbook](operations.md) |
+| Look up flags, request files and recovery | [Command reference](reference.md) |
+| Decide whether Anubis fits an engagement | [Readiness](readiness.md) |
+| Understand the design | [Architecture](architecture.md) |
+| Run the labelled test corpus | [Labs](labs.md) |
 
 The [beta.4 release notes](release-notes-0.2.0-beta.4.md) describe the latest
-published changes and limits. Older release notes remain available beside them.
-
-## Develop and verify
-
-| Task | Document |
-| --- | --- |
-| Understand components and request boundaries | [Architecture](architecture.md) |
-| Run labelled and Docker labs | [Labs](labs.md), [Docker labs](docker-lab-todo.md) |
-| Interpret the lab coverage matrix | [Lab coverage matrix](lab-coverage-matrix.md) |
-| Understand workflows, evidence, and resume behavior | [Workflow guide](provenance-workflow-resume.md) |
-| Continue development | [Developer handoff](handoff.md), [developer TODO](developer-todo.md) |
-
-Run `make verify` from the repository root before shipping a build. It tests
-local fixtures and release packaging; it does not scan public targets.
-
-## Historical records
-
-The [progress log](progress.md), [checkpoints](checkpoints.md),
-[implementation history](implementation-status.md), [Hermes notes](hermes.md),
-and [earlier design review](review-next-plan.md) record past decisions and
-experiments. They are not the current operator instructions. For feature
-availability, use CLI help and the guides above.
+published changes. For a source build, run `make verify` before distribution;
+this checks local fixtures and packaging, not real-target accuracy.

@@ -15,8 +15,8 @@ engagement decision, read [readiness](readiness.md).
 4. [Read the result](#4-read-the-result).
 
 After the first scan, use [scan recipes](recipes.md) for wildcard scope, target
-files and WPScan. Advanced request files are in the
-[advanced reference](advanced-reference.md).
+files and WPScan. Request-file examples are in the
+[command reference](reference.md).
 
 ## 1. Install the release
 
@@ -93,4 +93,4 @@ Review the `issues` and request counts before deciding on a wider scan. See
 - For sessions, TLS, budgets and report handling, use the
   [operator runbook](operations.md).
 - For request files, optional checks and recovery, use the
-  [advanced reference](advanced-reference.md).
+  [command reference](reference.md).

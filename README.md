@@ -16,7 +16,7 @@ scanner. Read the [readiness assessment](docs/readiness.md) before a real target
 | Install Anubis and run a small first scan | [Quick start](docs/quickstart.md) |
 | Set scope, sessions, budgets, TLS and review results | [Operator runbook](docs/operations.md) |
 | Decide whether Anubis fits an engagement | [Readiness assessment](docs/readiness.md) |
-| Find advanced options or development records | [Documentation index](docs/README.md) |
+| Find command details and architecture | [Documentation index](docs/README.md) |
 
 ## Install a release
 
@@ -96,4 +96,4 @@ fixtures. These are local tests, not a measure of accuracy on real applications.
 
 The [license](LICENSE) includes an additional authorized-use condition; it is
 not the unmodified MIT license. The [documentation index](docs/README.md) lists
-architecture, lab methods, advanced commands and historical development notes.
+the public guides and technical reference.
