@@ -6,16 +6,21 @@ data. Negative controls are part of both measurements.
 
 ## Docker lab scores
 
-The README reports one row per lab in the form **lab | percentage | found/total**.
-The units are fixed and disclosed below; they are not interchangeable. A
+The README reports all seven scanned applications. Only two have validated
+whole-catalog denominators; four are unscored and WebWolf is a helper app. A
 sanitized [result snapshot](../benchmarks/docker-homelab-2026-12-08.json) records
 image hashes, scan IDs and counts. Raw scan results remain in the ignored local
-Anubis data home.
+Anubis data home. No percentage is inferred from a handful of selected cases.
 
 | Lab and unit | Percentage | Found / total |
 | --- | ---: | ---: |
 | DVWA, visible vulnerability modules at `low` security | 10.5% | 2/19 |
 | OWASP Juice Shop, Docker-enabled native scoreboard challenges | 0% | 0/100 |
+| OWASP VulnerableApp | Not scored | — |
+| WebGoat | Not scored | — |
+| WebWolf | N/A (helper app) | — |
+| bWAPP | Not scored | — |
+| VulnNodeApp | Not scored | — |
 
 **DVWA.** The exact local image used was
 `sha256:3ee612cf78bbccc98397775a2bb44ef5493914c7779112ab86f6f5c0961b9354`.
@@ -39,11 +44,29 @@ requests. The scan ended `partial`. This measures **native challenge completion*
 which is stricter than Anubis reporting a potential or verified finding. Some
 challenge dependencies were unavailable in this Docker environment.
 
-The two rows use different lab-provided units; do not add their numerators or
-compare the percentages as a scanner accuracy ranking. WebGoat and the other
-Docker applications have no complete catalog score yet. The older five-case
-selected-challenge exercise was removed from the README because it could not
-serve as a whole-lab denominator.
+The two scored rows use different lab-provided units; do not add their
+numerators or compare the percentages as a scanner accuracy ranking. A separate
+seven-app scan pass on 2026-12-07 completed with `partial` status for every app:
+
+| Application | Requests | Wall time | Peak scanner RSS | Verified findings |
+| --- | ---: | ---: | ---: | ---: |
+| OWASP Juice Shop | 67 | 7.2 s | 48.2 MiB | 1 |
+| DVWA | 116 | 11.9 s | 25.8 MiB | 2 |
+| OWASP VulnerableApp | 69 | 8.1 s | 22.3 MiB | 0 |
+| WebGoat | 38 | 5.3 s | 21.3 MiB | 0 |
+| WebWolf | 38 | 4.2 s | 21.6 MiB | 0 |
+| bWAPP | 101 | 10.2 s | 23.2 MiB | 0 |
+| VulnNodeApp | 258 | 26.0 s | 24.9 MiB | 2 |
+
+Per-scan IDs and exact metrics are in the sanitized snapshot. Wall times and
+RSS were sampled from the Anubis process; application startup is excluded.
+
+Verified findings are detector outcomes; they do not prove a native challenge
+was solved. [WebWolf is WebGoat's helper application](https://owasp.github.io/www-project-webgoat/)
+and has no standalone challenge catalog. The other unscored applications lack a
+version-pinned full catalog with a mapping from scanner evidence to challenges.
+The older five-case selected-challenge exercise was removed from the README
+because it could not serve as a whole-lab denominator.
 
 To rerun with the same local images, prepare DVWA and its database/login, then:
 
@@ -57,7 +80,7 @@ The first command uses the prepared local DVWA Compose lab. The Juice Shop
 runner creates its own fresh container. The final command selects the latest
 matching local artifacts; pass `--dvwa-summary` and `--juice-summary` to select
 exact files. Both scripts score only local data and publish no sessions or raw
-responses.
+responses. Use `--seven-summary` to pin the seven-app evidence file.
 
 ## Current 69 scenarios
 

@@ -9,29 +9,32 @@ before scanning, watch the run, and reproduce every finding before reporting it.
 
 ## Homelab benchmark
 
-Measured on 2026-12-08 with Anubis `0.2.0-beta.4`. The denominator is the
-lab's full **defined unit** for the tested configuration, rather than a subset
-chosen from scanner findings.
+Seven Docker applications were scanned in the homelab. Two have a validated
+challenge catalog and can be scored; four await a catalog, and WebWolf is a
+helper application. Results below use Anubis `0.2.0-beta.4` (December 2026).
 
-| Nama Lab | Persentase | Jumlah Vuln Ditemukan / Jumlah Challenge atau Vuln di Lab |
+| Lab | Completion | Found / total challenges |
 | --- | ---: | ---: |
 | DVWA | **10.5%** | **2/19** |
 | OWASP Juice Shop | **0%** | **0/100** |
+| OWASP VulnerableApp | Not scored | — |
+| WebGoat | Not scored | — |
+| WebWolf | N/A (helper app) | — |
+| bWAPP | Not scored | — |
+| VulnNodeApp | Not scored | — |
 
-DVWA's 2 means two distinct modules produced a `verified` finding: SQL injection
-and open redirect. Its 19 is the complete **visible menu** in the tested image;
-DVWA also has undocumented vulnerabilities, so this is not a percentage of all
-possible DVWA flaws. Juice Shop's 0 means no challenge changed to `solved` on
-its **native scoreboard** after an anonymous, no-hint root scan. Its catalog had
-118 entries, with 18 disabled in Docker. These lab units differ; do not combine
-the rows into one accuracy score. Both scans were `partial`.
+**What the scores mean.** DVWA's numerator counts visible `low`-security modules
+with a verified finding; its denominator is the image's 19-module menu. Juice
+Shop uses its native scoreboard: zero of 100 Docker-enabled challenges changed
+to solved on a fresh instance. These are different measures, and both scans
+ended `partial`. The seven-app pass also produced verified findings in Juice
+Shop (1), DVWA (2), and VulnNodeApp (2); those finding counts are **not**
+challenge-completion scores. We will add percentages for the four unscored labs
+when their full challenge catalogs and scoring rules are validated.
 
-The [methodology and exact image IDs](docs/labs.md#docker-lab-scores),
-[sanitized result snapshot](benchmarks/docker-homelab-2026-12-08.json), and
-[scoring script](scripts/benchmark-homelab.py) make the numbers reviewable. The
-[Juice Shop runner](scripts/benchmark-juice-scoreboard.py) creates a fresh
-container and measures the scoreboard before and after Anubis. With local lab
-artifacts present, recalculate the table using:
+See the [method and seven-app evidence](docs/labs.md#docker-lab-scores),
+[sanitized snapshot](benchmarks/docker-homelab-2026-12-08.json), and
+[scoring script](scripts/benchmark-homelab.py). Recalculate from local artifacts:
 
 ```sh
 python3 scripts/benchmark-homelab.py
