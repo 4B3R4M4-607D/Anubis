@@ -7,22 +7,31 @@ redacted evidence. It runs without an LLM service.
 **Status:** supervised beta for Linux/amd64. Confirm scope and request limits
 before scanning, watch the run, and reproduce every finding before reporting it.
 
+An expanded [nine-instance homelab benchmark](docs/labs.md#expanded-nine-instance-api-benchmark)
+retains the seven-app baseline and adds a pinned VAmPI vulnerable/safe API pair.
+Explicit session-pair probes now report login enumeration and cross-session
+object access as `potential` leads in the vulnerable mode, with no lead in the
+mode-specific controls. This is not a claim of commercial-scanner parity.
+
 ## Homelab benchmark
 
-Three independent bounded runs across all seven local Docker applications,
-measured on 2026-12-08 with Anubis `0.2.0-beta.4`. The table shows the third run:
+Three fresh independent bounded runs across all seven local Docker applications,
+measured on 2026-12-08 at 23:25–23:29 WIB with Anubis `0.2.0-beta.4`.
+The table shows the third run:
 
 | Lab | Verified findings | Scan time |
 | --- | ---: | ---: |
 | OWASP Juice Shop | **1** | 6.8 s |
-| DVWA | **2** | 11.7 s |
+| DVWA | **2** | 11.6 s |
 | OWASP VulnerableApp | **1** | 7.3 s |
 | WebGoat | **1** | 4.4 s |
 | WebWolf (WebGoat helper) | **0** | 3.8 s |
 | bWAPP | **1** | 11.2 s |
-| VulnNodeApp | **2** | 26.0 s |
+| VulnNodeApp | **2** | 25.9 s |
 
-Times measure the Anubis process only. Every scan ended `partial`; zero verified
+Times measure the Anubis process only. The seven scans took 71.1–74.9 seconds
+per sequential run; the 60-second gate applies to each application scan.
+Every scan ended `partial`; zero verified
 findings does not mean zero vulnerabilities. Challenge-completion percentages
 are omitted here because a full, comparable challenge catalog is not yet
 validated for every application. See the [method and per-lab request/RSS data](docs/labs.md#docker-lab-scores),
@@ -35,7 +44,9 @@ python3 scripts/benchmark-homelab.py
 
 **Distribution target:** at least 8 verified findings across the six vulnerable
 apps, with the per-app minimums met in no more than 60 seconds per scan, in three
-independent runs. The measured result is 8/8 in all three runs; see the [release gate and its
+independent runs. The fresh measured result is 8/8 in all three runs. In the
+nine-instance extension, two VAmPI API probes produced `potential` leads only
+in the vulnerable mode in every run. See the [release gate and its
 limits](docs/readiness.md#distribution-benchmark-gate) and the
 [three-run sanitized record](benchmarks/distribution-gate-2026-12-08.json).
 
@@ -78,6 +89,9 @@ values from the current authorization:
 ```
 
 `--builtin-only` runs built-in checks without external scanner subprocesses.
+For JavaScript-rendered links, add `--browser-crawl` to a bounded scan with at
+least 40 requests. It uses an installed Chromium through Anubis's scoped gateway
+and remains discovery only; see the [command reference](docs/reference.md).
 Results go to the user-local Anubis data home unless `--home` or `ANUBIS_HOME`
 selects another path.
 
@@ -105,7 +119,7 @@ Commands:
   scan          Run the built-in scoped web profile (flags before targets)
   lab test      Test the synthetic lab without opening a socket (--patched)
   lab serve     Serve a loopback-only synthetic lab
-  serve         Read local reports at http://127.0.0.1:6969
+  serve         Open local scanner workspace at http://127.0.0.1:6969
   version       Print version
 
 Example:
@@ -122,7 +136,7 @@ Use `./bin/anubis scan --help` for scan flags, request budgets, and concurrency.
 | Task | Command |
 | --- | --- |
 | List saved scans | `./bin/anubis scans list` |
-| Open local reports | `./bin/anubis serve` |
+| Open scanner workspace | `./bin/anubis serve` |
 | Check tool availability | `./bin/anubis doctor` |
 | List lab cases | `./bin/anubis lab cases` |
 
@@ -155,7 +169,7 @@ files, optional tools, TLS, and recovery.
 repeated observation. `potential` is a lead; `observation` is informational.
 `partial` records a coverage, access, budget, or tool gap. Zero findings never
 proves a target safe. Reports and `result.json` live in
-`<ANUBIS_HOME>/artifacts/<scan-id>/`; `anubis serve` opens a local read-only viewer.
+`<ANUBIS_HOME>/artifacts/<scan-id>/`; `anubis serve` opens the local workspace with target profiles, bounded scan configuration, path finder, findings, site maps, and a separate Reports menu. The dashboard charts scan status and request volume alongside recent activity. Reports can be downloaded or deleted individually or through multi selection; deletion removes the finished scans' SQLite rows and exported artifact directories after confirmation. Active scans cannot be deleted. The workspace has Obsidian and Papyrus themes; the browser remembers the selected theme. Profiles are private files under `<ANUBIS_HOME>/ui/`; scans still run through the same CLI engine.
 
 | Documentation | Purpose |
 | --- | --- |

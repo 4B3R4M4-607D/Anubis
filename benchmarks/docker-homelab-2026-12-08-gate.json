@@ -30,61 +30,62 @@
   },
   "seven_app_scan": {
     "juice-shop": {
-      "scan_id": "c0d06c08ddd95b0032f24e36",
+      "scan_id": "dbf7a476a1e99f919424a86b",
       "status": "partial",
       "requests": 67,
       "verified_findings": 1,
-      "wall_seconds": 6.824,
-      "peak_rss_bytes": 40091648
+      "wall_seconds": 6.775,
+      "peak_rss_bytes": 46690304
     },
     "dvwa": {
-      "scan_id": "e613e1ef9547816555a52f71",
+      "scan_id": "4d0e967e2f031786e898ca59",
       "status": "partial",
-      "requests": 116,
+      "requests": 115,
       "verified_findings": 2,
-      "wall_seconds": 11.69,
-      "peak_rss_bytes": 25153536
+      "wall_seconds": 11.574,
+      "peak_rss_bytes": 24690688
     },
     "vulnerableapp": {
-      "scan_id": "02c478f9c327301c365f15af",
+      "scan_id": "598d81d757c2a2bb79f3c9be",
       "status": "partial",
       "requests": 73,
       "verified_findings": 1,
-      "wall_seconds": 7.344,
-      "peak_rss_bytes": 21368832
+      "wall_seconds": 7.332,
+      "peak_rss_bytes": 22974464
     },
     "webgoat": {
-      "scan_id": "7e14ec0c3dbf2a2cc35613d9",
+      "scan_id": "4c8554242daf978a3aba4823",
       "status": "partial",
       "requests": 44,
       "verified_findings": 1,
-      "wall_seconds": 4.41,
-      "peak_rss_bytes": 22384640
+      "wall_seconds": 4.398,
+      "peak_rss_bytes": 25546752
     },
     "webwolf": {
-      "scan_id": "6c43a531681a6205ecaf7be2",
+      "scan_id": "22ffb9279b9170c193b6c628",
       "status": "partial",
       "requests": 38,
       "verified_findings": 0,
-      "wall_seconds": 3.796,
-      "peak_rss_bytes": 22900736
+      "wall_seconds": 3.792,
+      "peak_rss_bytes": 23793664
     },
     "bwapp": {
-      "scan_id": "073b90871748c58a259533e5",
+      "scan_id": "ee7e8ce94a2a7282ec880067",
       "status": "partial",
       "requests": 112,
       "verified_findings": 1,
-      "wall_seconds": 11.228,
-      "peak_rss_bytes": 28065792
+      "wall_seconds": 11.237,
+      "peak_rss_bytes": 27004928
     },
     "vulnnodeapp": {
-      "scan_id": "320afc564c9dfce35ac9dc20",
+      "scan_id": "ba22b5d84f3db73b6e0acd41",
       "status": "partial",
       "requests": 258,
       "verified_findings": 2,
-      "wall_seconds": 25.956,
-      "peak_rss_bytes": 24334336
+      "wall_seconds": 25.946,
+      "peak_rss_bytes": 26546176
     }
   },
-  "seven_app_note": "Verified finding counts are scan evidence, not challenge completion scores. Four applications lack a validated full challenge denominator; WebWolf is a helper application."
+  "seven_app_note": "Verified finding counts are scan evidence, not challenge completion scores. Four applications lack a validated full challenge denominator; WebWolf is a helper application.",
+  "seven_app_measurement": "2026-12-08 23:28 WIB; third of three fresh independent runs"
 }

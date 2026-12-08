@@ -67,6 +67,14 @@ func TestParseSwaggerV2BasePathAndCatalogLimits(t *testing.T) {
 	}
 }
 
+func TestOpenAPIEmptyServerUsesRootAndSkipsSetupGET(t *testing.T) {
+	document := `{"openapi":"3.0.1","servers":[{"url":""}],"paths":{"/users/v1":{"get":{}},"/createdb":{"get":{}}}}`
+	operations, recognized, limited := parseOpenAPICatalog("http://lab.example/openapi.json", []byte(document))
+	if !recognized || limited || len(operations) != 1 || operations[0].URL != "http://lab.example/users/v1" {
+		t.Fatalf("unexpected catalog operations: recognized=%v limited=%v operations=%+v", recognized, limited, operations)
+	}
+}
+
 func TestCrawlerIndexesOpenAPIWithoutSendingWrites(t *testing.T) {
 	var requests []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

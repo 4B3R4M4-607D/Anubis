@@ -11,6 +11,8 @@ services:
       - "127.0.0.1:${WEBWOLF_PORT:-38105}:9090"
       - "127.0.0.1:${BWAPP_PORT:-38106}:8082"
       - "127.0.0.1:${VULNNODE_PORT:-38107}:3001"
+      - "127.0.0.1:${VAMPI_VULN_PORT:-38109}:3002"
+      - "127.0.0.1:${VAMPI_SAFE_PORT:-38110}:3003"
     volumes:
       - ./edge.conf:/etc/nginx/conf.d/default.conf:ro
     networks: [lab, ingress]
@@ -120,6 +122,32 @@ services:
     networks: [lab]
     mem_limit: 512m
     cpus: 1.0
+    restart: "no"
+
+  vampi-vulnerable:
+    image: erev0s/vampi@sha256:0a5a224b6e14ae7da6a6ea265178ff71286ff903aec74adee98f660bb0e4ca12
+    profiles: [api]
+    environment:
+      vulnerable: "1"
+      tokentimetolive: "300"
+    expose: ["5000"]
+    networks: [lab]
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 128
+    restart: "no"
+
+  vampi-safe:
+    image: erev0s/vampi@sha256:0a5a224b6e14ae7da6a6ea265178ff71286ff903aec74adee98f660bb0e4ca12
+    profiles: [api]
+    environment:
+      vulnerable: "0"
+      tokentimetolive: "300"
+    expose: ["5000"]
+    networks: [lab]
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 128
     restart: "no"
 
 networks:

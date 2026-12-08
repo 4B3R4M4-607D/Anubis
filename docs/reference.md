@@ -38,10 +38,16 @@ anubis scan --target https://app.example.com \
 | `--max-requests` | Total request cap across crawl, retries, tools and verification |
 | `--max-pages`, `--depth` | Built-in crawler page count and followed-link depth |
 | `--duration` | Maximum scan time |
-| `--builtin-only --no-update` | Built-in checks without tool execution or downloads |
+| `--builtin-only --no-update` | Built-in checks without managed scanner tools or downloads; `--browser-crawl` still launches Chromium when selected |
+| `--browser-crawl` | Optional Chromium DOM link discovery through the scoped request gateway; requires Chromium, `--max-requests >= 40`, `--max-pages >= 1` and positive `--duration` |
+| `--browser-binary` | Explicit Chromium executable for `--browser-crawl` |
 
 Request count, duration, page count and depth have no default cap. Set limits for
 external targets. A page or request cap can leave the result `partial`.
+Browser discovery visits at most 10 pages and depth 5, and uses the shared
+request budget. It follows rendered links but does not prove XSS or perform
+login. It can be combined with `--builtin-only`; in that case Chromium is the
+only optional subprocess and no managed scanner runs.
 
 ## Sessions and TLS
 
@@ -77,6 +83,10 @@ anubis scan --target https://app.example.com \
 Explicit POST entries need an authorized, reversible action and a reviewed body.
 POSTs are not automatically retried. The scanner does not acquire a login or
 refresh an arbitrary session for you.
+`enumeration_probe` and `object_access_probe` are explicit request-file options
+for repeatable API comparisons. The latter needs two bearer tokens and a scoped
+identity endpoint; each is limited to three entries per scan. Both report only
+`potential` leads. See the [API comparison recipe](recipes.md#optional-compare-api-login-and-object-access).
 
 ## Managed checks
 
@@ -101,6 +111,14 @@ anubis scan --target https://app.example.com --fail-on verified
 ```
 
 A scan writes JSON and Markdown under `artifacts/<scan-id>/` in its data home.
+The loopback web workspace provides target profile CRUD, bounded scanner forms,
+path finder (crawl plus pinned directory probes), scan history, a Reports menu
+with download and confirmed single or multi selection deletion, and per-scan site maps. The dashboard
+shows scan diagrams and recent engine activity. Report deletion removes a
+finished scan's database rows and exported files; active scans are protected.
+It launches the same engine as `anubis scan`; CLI workflows remain usable.
+External scanner tools are opt-in per profile, and saved headers stay in private
+profile files rather than appearing in the browser after save.
 Exit code `0` means the command completed, not that a target is safe. `--fail-on`
 can make a completed scan exit nonzero for selected finding classes after results
 are written. Review `issues`, `requests_by_stage` and tool-stage status.

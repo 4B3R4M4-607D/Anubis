@@ -53,6 +53,11 @@ func parseOpenAPICatalog(documentURL string, body []byte) ([]openAPIOperation, b
 		if json.Unmarshal(rawServers, &servers) != nil || len(servers) == 0 {
 			return nil, true, false
 		}
+		// An empty server URL denotes the API root. Resolving it as a URL
+		// reference would incorrectly retain the catalog document path.
+		if servers[0].URL == "" {
+			servers[0].URL = "/"
+		}
 		baseParameterized = strings.ContainsAny(servers[0].URL, "{}")
 		resolved, err := resolve(documentURL, servers[0].URL)
 		if err != nil || origin(resolved) == "" || origin(resolved) != origin(documentURL) {

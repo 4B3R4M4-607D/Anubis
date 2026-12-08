@@ -10,12 +10,25 @@ false-negative rate on real applications.
 
 ## Latest evidence
 
-`make verify` passed after the benchmark changes. Three independent seven-app
-builtin runs each produced eight verified findings, met every per-app quota, and
-finished every scan within 26.1 seconds. The
+`make verify` passed after the benchmark changes. Three fresh independent
+seven-app builtin runs on 2026-12-08 at 23:25–23:29 WIB each produced eight
+verified findings, met every per-app quota, and finished every scan within
+26.5 seconds. Their sequential seven-scan totals were 74.9, 72.8 and 71.1
+seconds; the 60-second gate is per scan. The
 [sanitized three-run record](../benchmarks/distribution-gate-2026-12-08.json)
 contains scan IDs, counts, timings, seed reachability and verifier request counts.
 All scans remained `partial` with coverage issues.
+An expanded three-run, nine-instance lab benchmark retained all eight verified
+findings per run and added a pinned VAmPI vulnerable/safe pair. Explicit probes
+reported login enumeration and cross-session object access as `potential` in
+the vulnerable mode only (TP 1, FN 0, FP 0 for each case per run); see the
+[expanded record](../benchmarks/expanded-homelab-2026-12-08.json).
+The [27-scan discovery audit](../benchmarks/discovery-audit-2026-12-08.json)
+shows stable observed URL and surface counts across three runs per instance.
+It does not measure discovery recall because a labelled route denominator is
+missing. Optional `--browser-crawl` now discovers JavaScript-rendered links
+behind the scoped, metered gateway; its positive and negative controls pass in
+the local integration fixture. The 27-scan audit predates this optional mode.
 Limited external pilots remained `partial` and do not measure production coverage
 or false-positive/false-negative rates. Broader assessment requires current,
 authenticated program scope and rules.
@@ -33,11 +46,11 @@ machine.
 | Application | Minimum verified findings per scan | Maximum scan time | Current (2026-12-08, third run) |
 | --- | ---: | ---: | ---: |
 | OWASP Juice Shop | 1 | 60 s | 1 in 6.8 s ✓ |
-| DVWA | 2 | 60 s | 2 in 11.7 s ✓ |
+| DVWA | 2 | 60 s | 2 in 11.6 s ✓ |
 | OWASP VulnerableApp | 1 | 60 s | 1 in 7.3 s ✓ |
 | WebGoat | 1 | 60 s | 1 in 4.4 s ✓ |
 | bWAPP | 1 | 60 s | 1 in 11.2 s ✓ |
-| VulnNodeApp | 2 | 60 s | 2 in 26.0 s ✓ |
+| VulnNodeApp | 2 | 60 s | 2 in 25.9 s ✓ |
 | WebWolf (helper) | No finding quota | 60 s | 0 in 3.8 s ✓ |
 
 **Pass condition:** at least **8 verified findings across the six vulnerable
@@ -46,7 +59,14 @@ applications**, meeting every per-app minimum and the 60-second limit in
 seed and execute built-in verification. `partial` is allowed only when the
 coverage issue is understood and disclosed. The
 [gate checker](../scripts/check-distribution-benchmark.py) enforces the
-measurable part; run it with three separate `--summary` arguments. The current
+measurable part; run it with three separate `--summary` arguments. Gate schema
+v3 also requires the eight reviewed finding identities (title, endpoint path,
+parameter), matching evidence records, no duplicate or unreviewed verified
+findings, coherent request accounting within the 500-request cap, and a finite
+positive scan time. Adding a new verified finding requires manual review and
+an explicit manifest update; a count increase alone cannot pass the gate. The
+checker requires an HTTP 200 seed endpoint in each scan artifact and rejects
+process timings shorter than the recorded scan duration. The current
 measured result is **8/8 findings in all three independent runs**. The
 distribution benchmark gate passes; every scan remained `partial` with recorded
 coverage issues. See the [sanitized snapshot](../benchmarks/docker-homelab-2026-12-08-gate.json)
@@ -70,7 +90,7 @@ real-world detection accuracy.
 | Authorized blackbox app, operator on standby | **Go with care** | Start `--threads 1 --rate 1`, small budget, `--builtin-only` first |
 | Internal app behind a private PKI | **Go** | Supply `--tls-ca`; result records `tls_custom_ca` |
 | Blind SSRF/blind XSS verification | **Conditional** | Loopback collector only; a public provider is not validated here. Leads stay `potential` |
-| Verified XSS claim | **No** | No browser execution; reflection is a lead only |
+| Verified XSS claim | **No** | Browser discovery does not execute XSS verification; reflection is a lead only |
 | Unattended CI scan of a production app | **No** | No FP-rate measurement, no alerting, no provider validation |
 | Distributed to third parties as a service | **No** | Single platform, no support/update channel, no signed releases |
 | Windows / macOS operation | **No** | Linux only; SQLite driver needs CGO per platform |
@@ -86,14 +106,15 @@ real-world detection accuracy.
 | TLS trust decisions | default fails closed; `--tls-ca` replaces roots; `--tls-insecure` is explicit and recorded | TLS 1.0/1.1-only targets are refused (deliberate) |
 | Hostile-network behaviour | 302 chains, out-of-scope redirects, 429 + `Retry-After`, 2 MiB general / 8 MiB JavaScript body bounds, gzip, WAF 403, hanging handler bounded by deadline, and scoped HTTP/2 over custom CA (tests in `internal/scan/realism_test.go`) | No proxy-auth scenario or large HTTP/2 deployment measurement |
 | OAST pipeline | loopback collect/inject/correlate end-to-end, duplicate/expired/unknown accounting | Public provider, cross-network callback routing unproven |
-| DOM sink SAST | managed ESLint + no-unsanitized, classic-script fallback fixtures, 7 leads on a 1.24 MB bundle Semgrep cannot parse | Sink patterns, not taint; no browser execution |
+| DOM sink SAST | managed ESLint + no-unsanitized, classic-script fallback fixtures, 7 leads on a 1.24 MB bundle Semgrep cannot parse | Sink patterns, not taint; no browser XSS verification |
+| Browser discovery | Optional Chromium crawl finds rendered links; local control blocks unsafe route and out-of-scope subresource through gateway | At most 10 pages; no XSS verifier or login automation |
 | Resume / interruption | sanitized GET frontier, hard-kill recovery, no POST/root replay | Tool-stage reuse limited to anonymous Semgrep |
 | Distribution | `make release` tarball + SHA256SUMS, version/commit/build-date stamped, extracted binary runs from a clean home | linux/amd64 only; unsigned; no updater |
 
 ## 3. Known gaps (must be stated in any client-facing summary)
 
-1. **No browser execution.** XSS stays a lead. `--dalfox-target` and DOM SAST give
-   candidates, never proof.
+1. **No browser XSS verification.** Browser crawl, `--dalfox-target` and DOM
+   SAST give discovery or candidates, never proof.
 2. **No public OAST provider validation.** Loopback collector and correlation are
    proven; routing, provider availability and timing on the internet are not.
 3. **Semgrep cannot parse large minified bundles.** Juice Shop `main.js`
@@ -139,8 +160,8 @@ or custom CA in the engagement notes.
 - One or more authorized real-target engagements with documented FP/FN review,
   including at least one behind a WAF and one with an SSO/session flow.
 - A validated public OAST provider path (routing, timeout, cancellation, dedupe).
-- A browser execution path that routes subresources, redirects and sessions
-  through the scope/budget boundary, with positive/escaped/cancellation controls.
+- Browser XSS verification with positive, escaped and cancellation controls,
+  using the existing scoped, metered browser gateway.
 - A parser or taint engine that covers minified modern bundles end to end.
 - Signed release artifacts for a second platform, plus an update channel.
 

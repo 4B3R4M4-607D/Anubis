@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -14,6 +15,8 @@ import (
 )
 
 type Store struct{ db *sql.DB }
+
+var ErrActiveScan = errors.New("scan is still active")
 
 type Progress struct {
 	Stage          string         `json:"stage,omitempty"`
@@ -328,6 +331,51 @@ func (s *Store) Scan(ctx context.Context, id string) (Scan, error) {
 		return scan, err
 	}
 	return scan, nil
+}
+
+// DeleteScan removes a finished scan and all of its normalized and snapshot rows.
+// The caller is responsible for deleting the scan's exported artifact directory.
+func (s *Store) DeleteScan(ctx context.Context, id string) error {
+	return s.DeleteScans(ctx, []string{id})
+}
+
+// DeleteScans removes a set of finished scans in one transaction. Any missing
+// or active scan aborts the entire deletion.
+func (s *Store) DeleteScans(ctx context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return errors.New("no scans selected")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, id := range ids {
+		var status string
+		if err = tx.QueryRowContext(ctx, "SELECT status FROM scans WHERE id=?", id).Scan(&status); err != nil {
+			return err
+		}
+		if status == "created" || status == "running" {
+			return ErrActiveScan
+		}
+	}
+	for _, id := range ids {
+		for _, table := range []string{"executions", "endpoints", "findings", "scan_results"} {
+			if _, err = tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE scan_id=?", id); err != nil {
+				return err
+			}
+		}
+		result, execErr := tx.ExecContext(ctx, "DELETE FROM scans WHERE id=? AND status NOT IN ('created','running')", id)
+		if execErr != nil {
+			return execErr
+		}
+		if affected, rowsErr := result.RowsAffected(); rowsErr != nil {
+			return rowsErr
+		} else if affected == 0 {
+			return ErrActiveScan
+		}
+	}
+	return tx.Commit()
 }
 
 func endpointMethod(method string) string {

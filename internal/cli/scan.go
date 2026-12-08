@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"anubis/internal/adapters"
+	"anubis/internal/browsercrawl"
 	"anubis/internal/config"
 	"anubis/internal/lab"
 	"anubis/internal/model"
@@ -54,6 +55,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	robots := fs.Bool("robots", false, "discover scoped robots.txt paths")
 	sitemap := fs.Bool("sitemap", false, "discover scoped sitemap.xml entries")
 	apiCatalog := fs.Bool("api-catalog", false, "probe four common same-origin OpenAPI/Swagger paths using GET")
+	browserCrawl := fs.Bool("browser-crawl", false, "optional bounded Chromium DOM crawl through the scoped HTTP gateway; requires max-pages, max-requests and duration")
+	browserBinary := fs.String("browser-binary", "", "Chromium binary for --browser-crawl (default: find chromium on PATH)")
 	oastCallback := fs.String("oast-callback", "", "explicit OAST callback base URL used by request-file oast_probe entries; no target data is sent to it")
 	oastHits := fs.String("oast-hits", "", "collector hit summary to correlate with injected OAST tokens after the scan")
 	oastWait := fs.Duration("oast-wait", 0, "bounded wait for callbacks before correlating (0..120s)")
@@ -103,7 +106,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	duration := fs.Duration("duration", 0, "maximum scan duration (default: unlimited)")
 	private := fs.Bool("allow-private", false, "allow explicitly scoped private/loopback targets for labs")
 	noUpdate := fs.Bool("no-update", false, "skip toolchain update checks")
-	builtinOnly := fs.Bool("builtin-only", false, "run only the built-in HTTP checks, without network scanner subprocesses")
+	builtinOnly := fs.Bool("builtin-only", false, "run built-in HTTP checks without managed scanner tools; --browser-crawl still launches Chromium")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -302,6 +305,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	if *requests < 0 || *pages < 0 || *depth < 0 {
 		return fmt.Errorf("--max-requests, --max-pages, and --depth must be zero (unlimited) or positive")
+	}
+	if *browserCrawl && (*requests < 40 || *pages < 1 || *duration <= 0) {
+		return fmt.Errorf("--browser-crawl requires --max-requests >=40, --max-pages >=1 and a positive --duration")
 	}
 	for i, raw := range includes {
 		u, parseErr := url.Parse(raw)
@@ -520,6 +526,40 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			issues = append(issues, model.Issue{Stage: "subfinder", Reason: message})
 		}
 		progress.FinishTool("subfinder", fmt.Sprintf("discovered %d in-scope seeds for %s", len(found), rule.Host))
+	}
+	if *browserCrawl && ctx.Err() == nil {
+		binary := *browserBinary
+		var findErr error
+		if binary == "" {
+			binary, findErr = browsercrawl.FindBinary()
+		}
+		if findErr != nil {
+			issues = append(issues, model.Issue{Stage: "browser", Reason: e.Scrub(findErr.Error())})
+		} else {
+			browserGateway, gatewayErr := e.StartToolGateway(ctx, paths.Artifacts, "browser")
+			if gatewayErr != nil {
+				issues = append(issues, model.Issue{Stage: "browser", Reason: "browser gateway unavailable: " + e.Scrub(gatewayErr.Error())})
+			} else {
+				e.SetToolPhase("browser")
+				progress.SetStage("discovery", "Running bounded browser DOM crawl")
+				progress.StartTool("browser", "Discovering rendered links through the scoped gateway")
+				started := time.Now()
+				before := e.ToolStats()["browser"]
+				browserCtx, finishBrowser := browserGateway.ToolContext(ctx)
+				browserResult, browserErr := browsercrawl.Crawl(browserCtx, browsercrawl.Options{Binary: binary, Proxy: browserGateway.URL, Scratch: filepath.Join(paths.Artifacts, e.ID()), Seeds: seeds, Allow: e.AllowBrowserURL, MaxPages: min(*pages, 10), MaxDepth: min(max(*depth, 1), 5)})
+				finishBrowser()
+				gatewayIssues := browserGateway.Issues()
+				browserGateway.Close()
+				versions["browser"] = browserResult.Version
+				toolRuns = append(toolRuns, makeToolRun("browser", runStatus(browserErr, ctx, gatewayIssues...), versions, "", e.ToolStats()["browser"]-before, e.ToolRequestLimits()["browser"], 0, time.Since(started)))
+				e.AddSeeds(browserResult.URLs)
+				if browserErr != nil {
+					issues = append(issues, model.Issue{Stage: "browser", Reason: e.Scrub(browserErr.Error())})
+				}
+				issues = append(issues, gatewayIssues...)
+				progress.FinishTool("browser", fmt.Sprintf("visited %d page(s), discovered %d scoped URL(s)", browserResult.Visited, len(browserResult.URLs)))
+			}
+		}
 	}
 	if !*builtinOnly && ctx.Err() == nil {
 		// This shared gateway is the Katana crawl boundary. Name it so the
@@ -944,7 +984,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	for name, version := range versions {
 		result.Toolchain[name] = version
 	}
-	result.Issues = append(result.Issues, model.Issue{Stage: "coverage", Reason: "browser execution has not run; XSS remains a candidate pending runtime verification"})
+	result.Issues = append(result.Issues, model.Issue{Stage: "coverage", Reason: "browser-based XSS verification has not run; XSS remains a candidate pending runtime verification"})
 	result.Requests, result.Retries = e.HTTPStats()
 	result.RequestsByStage = e.StageStats()
 	result.RequestsByTool = e.ToolStats()

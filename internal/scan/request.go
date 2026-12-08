@@ -379,7 +379,30 @@ type RequestSpec struct {
 	ParameterFuzzing    *ParameterFuzzingSpec   `json:"parameter_fuzzing,omitempty"`
 	XSSPayloadFuzzing   *XSSPayloadFuzzingSpec  `json:"xss_payload_fuzzing,omitempty"`
 	OASTProbe           *OASTProbeSpec          `json:"oast_probe,omitempty"`
+	EnumerationProbe    *EnumerationProbeSpec   `json:"enumeration_probe,omitempty"`
+	ObjectAccessProbe   *ObjectAccessProbeSpec  `json:"object_access_probe,omitempty"`
 	verifyOnlyParameter string
+}
+
+// EnumerationProbeSpec compares two explicitly chosen login identities while
+// keeping every other JSON field (including the invalid password) identical.
+type EnumerationProbeSpec struct {
+	IdentityField string `json:"identity_field"`
+	AbsentValue   string `json:"absent_value"`
+	FailureKey    string `json:"failure_key"`
+	FailureValue  string `json:"failure_value"`
+	MessageKey    string `json:"message_key"`
+}
+
+// ObjectAccessProbeSpec compares a known private object through two explicit
+// bearer sessions. The marker is runtime-only and must never enter evidence.
+type ObjectAccessProbeSpec struct {
+	AlternateHeaders http.Header `json:"alternate_headers"`
+	Marker           string      `json:"marker"`
+	SessionCheckURL  string      `json:"session_check_url"`
+	IdentityPath     string      `json:"identity_path"`
+	OwnerIdentity    string      `json:"owner_identity"`
+	OtherIdentity    string      `json:"other_identity"`
 }
 
 // PathTraversalSpec is an explicit operator-provided canary check. It never
@@ -435,6 +458,7 @@ type XSSPayloadFuzzingSpec struct {
 var contentDiscoveryTimestamp = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b`)
 var contentDiscoveryVerboseTimestamp = regexp.MustCompile(`\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{2} \d{2}:\d{2}:\d{2} (?:UTC|GMT) \d{4}\b`)
 var parameterFuzzNamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,127}$`)
+var sessionIdentityPathPattern = regexp.MustCompile(`^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){0,4}$`)
 var tokenInputValuePattern = regexp.MustCompile(`(?i)(\svalue\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+)`)
 
 func validateRequest(s RequestSpec) error {
@@ -552,7 +576,89 @@ func validateRequest(s RequestSpec) error {
 			return fmt.Errorf("wordlist path traversal requires candidate_contains and max_candidates 1..25, without a manual payload")
 		}
 	}
+	if p := s.EnumerationProbe; p != nil {
+		parts := strings.FieldsFunc(strings.ToLower(u.Path), func(r rune) bool { return r == '/' || r == '-' || r == '_' })
+		loginRoute := false
+		if len(parts) > 0 {
+			switch parts[len(parts)-1] {
+			case "login", "signin", "authenticate":
+				loginRoute = true
+			}
+		}
+		segments, validPointer := parseJSONPointer(p.IdentityField)
+		if s.Method != http.MethodPost || !loginRoute || !strings.HasPrefix(strings.ToLower(s.Headers.Get("Content-Type")), "application/json") ||
+			s.TokenSourceURL != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil ||
+			s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.OASTProbe != nil ||
+			!validPointer || len(segments) != 1 || sensitiveInput(segments[0]) || len(p.AbsentValue) < 8 || len(p.AbsentValue) > 64 ||
+			!parameterFuzzNamePattern.MatchString(p.FailureKey) || !parameterFuzzNamePattern.MatchString(p.MessageKey) ||
+			p.FailureKey == p.MessageKey || p.FailureValue == "" || len(p.FailureValue) > 32 {
+			return fmt.Errorf("enumeration probe requires an explicit JSON POST login route, top-level identity field, distinct failure/message keys, and bounded absent identity")
+		}
+		var body map[string]any
+		if json.Unmarshal([]byte(s.Body), &body) != nil {
+			return fmt.Errorf("enumeration probe requires a JSON object body")
+		}
+		original, ok := body[segments[0]].(string)
+		if !ok || original == "" || original == p.AbsentValue || len(original) > 128 {
+			return fmt.Errorf("enumeration probe identity must be a distinct nonempty string")
+		}
+		if _, ok := replaceJSONField(s.Body, p.IdentityField, p.AbsentValue); !ok {
+			return fmt.Errorf("enumeration probe identity cannot be replaced")
+		}
+	}
+	if p := s.ObjectAccessProbe; p != nil {
+		checkURL, checkErr := url.Parse(p.SessionCheckURL)
+		if s.Method != http.MethodGet || s.Body != "" || s.EnumerationProbe != nil || s.OASTProbe != nil ||
+			s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil ||
+			s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.TokenSourceURL != "" ||
+			len(p.Marker) < 12 || len(p.Marker) > 128 || strings.ContainsAny(p.Marker, "\r\n\x00") ||
+			checkErr != nil || origin(p.SessionCheckURL) != origin(s.URL) || !safeRoute(checkURL) ||
+			!sessionIdentityPathPattern.MatchString(p.IdentityPath) || p.OwnerIdentity == "" ||
+			p.OtherIdentity == "" || p.OwnerIdentity == p.OtherIdentity ||
+			len(p.OwnerIdentity) > 128 || len(p.OtherIdentity) > 128 {
+			return fmt.Errorf("object access probe requires a bounded, explicit GET and private marker")
+		}
+		lines := []string{}
+		for k, vs := range p.AlternateHeaders {
+			for _, v := range vs {
+				lines = append(lines, k+":"+v)
+			}
+		}
+		alternate, err := ParseHeaders(lines)
+		if err != nil {
+			return fmt.Errorf("object access alternate headers: %w", err)
+		}
+		ownerAuth, alternateAuth := s.Headers.Get("Authorization"), alternate.Get("Authorization")
+		if ownerAuth == "" || alternateAuth == "" || ownerAuth == alternateAuth ||
+			s.Headers.Get("Cookie") != "" || alternate.Get("Cookie") != "" ||
+			!strings.HasPrefix(ownerAuth, "Bearer ") || !strings.HasPrefix(alternateAuth, "Bearer ") ||
+			len(s.Headers.Values("Authorization")) != 1 || len(alternate.Values("Authorization")) != 1 ||
+			!sameHeadersExceptAuthorization(s.Headers, alternate) {
+			return fmt.Errorf("object access probe requires two distinct bearer sessions with otherwise identical headers")
+		}
+	}
 	return nil
+}
+
+func sameHeadersExceptAuthorization(a, b http.Header) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for name, values := range a {
+		if strings.EqualFold(name, "Authorization") {
+			continue
+		}
+		other := b.Values(name)
+		if len(values) != len(other) {
+			return false
+		}
+		for i, value := range values {
+			if value != other[i] {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func setRequestValue(spec RequestSpec, key, value string) (RequestSpec, bool) {
@@ -1446,6 +1552,14 @@ func (e *Engine) runRequestSpecs(ctx context.Context, specs []RequestSpec) {
 			continue
 		}
 		e.result.Endpoints = append(e.result.Endpoints, model.Endpoint{Method: spec.Method, ContextID: contextID, URL: redact.URL(spec.URL), StatusCode: r.Status, ContentType: r.Header.Get("Content-Type"), Source: "request-file"})
+		if spec.EnumerationProbe != nil {
+			e.verifyLoginEnumeration(ctx, contextID, spec, r)
+			continue // Login bodies must not enter generic parameter injection probes.
+		}
+		if spec.ObjectAccessProbe != nil {
+			e.verifyObjectAccess(ctx, contextID, spec, r)
+			continue // Private object probes use only the reviewed session pair.
+		}
 		if r.Status == 401 || r.Status == 403 {
 			e.issue("access", spec.URL, "explicit request denied")
 			continue

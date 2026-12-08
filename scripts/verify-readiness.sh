@@ -33,6 +33,12 @@ log "labelled corpus benchmark"
 grep -q '0 failed' "$WORK/bench.log" || { tail -5 "$WORK/bench.log" >&2; fail "benchmark reported failures"; }
 grep 'Cases:' "$WORK/bench.log"
 
+log "distribution gate regression tests"
+python3 scripts/test_distribution_benchmark.py >"$WORK/distribution-tests.log" 2>&1 || { cat "$WORK/distribution-tests.log" >&2; fail "distribution gate regression tests"; }
+tail -2 "$WORK/distribution-tests.log"
+python3 scripts/test_expanded_benchmark.py >"$WORK/expanded-tests.log" 2>&1 || { cat "$WORK/expanded-tests.log" >&2; fail "expanded benchmark regression tests"; }
+tail -2 "$WORK/expanded-tests.log"
+
 log "toolchain inventory ($LAB_HOME)"
 ./bin/anubis --home "$LAB_HOME" doctor >"$WORK/doctor.log" 2>&1 || { tail -20 "$WORK/doctor.log" >&2; fail "doctor"; }
 grep -q 'semgrep *detected' "$WORK/doctor.log" || fail "semgrep is not detected in $LAB_HOME"

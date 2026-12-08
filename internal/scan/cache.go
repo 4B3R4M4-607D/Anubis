@@ -48,7 +48,9 @@ func (f *fetcher) cacheGet(raw string) (response, bool) {
 }
 func (f *fetcher) cachePut(raw string, r response) {
 	control := strings.ToLower(r.Header.Get("Cache-Control"))
-	if strings.Contains(control, "no-cache") || strings.Contains(control, "max-age=0") || r.Header.Get("Vary") == "*" {
+	// Request headers and cookies can change during a scan. A Vary response
+	// needs a secondary key that this small discovery cache does not maintain.
+	if strings.Contains(control, "no-cache") || strings.Contains(control, "max-age=0") || len(r.Header.Values("Vary")) > 0 {
 		return
 	}
 	if r.Status != 200 || r.Truncated || len(r.Header.Values("Set-Cookie")) > 0 || strings.Contains(strings.ToLower(r.Header.Get("Cache-Control")), "no-store") {

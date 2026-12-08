@@ -105,8 +105,12 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		if fs.NArg() != 0 {
 			return fmt.Errorf("unexpected serve arguments")
 		}
-		fmt.Fprintf(out, "Anubis report reader: http://%s\n", *addr)
-		return webui.Serve(ctx, *addr, db)
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Anubis workspace: http://%s\n", *addr)
+		return webui.ServeApp(ctx, *addr, db, paths.Root, exe)
 	case "init":
 		fmt.Fprintf(out, "Anubis initialized\nData: %s\nDatabase: %s\n", paths.Root, paths.Database)
 		fmt.Fprintf(out, "Shared toolchain: %s\n", paths.Tools)
@@ -253,7 +257,7 @@ Commands:
   scan          Run the built-in scoped web profile (flags before targets)
   lab test      Test the synthetic lab without opening a socket (--patched)
   lab serve     Serve a loopback-only synthetic lab
-  serve         Read local reports at http://127.0.0.1:6969
+  serve         Open local scanner workspace at http://127.0.0.1:6969
   version       Print version
 
 Example:

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -238,9 +239,44 @@ func New(opts Options) (*Engine, error) {
 	if opts.Cookies != nil {
 		secrets = append(secrets, headerSecrets(http.Header{"Cookie": opts.Cookies.values})...)
 	}
+	enumerationProbes := 0
+	objectAccessProbes := 0
 	for i, spec := range opts.Requests {
 		if err := validateRequest(spec); err != nil {
 			return nil, err
+		}
+		if spec.EnumerationProbe != nil {
+			enumerationProbes++
+			if enumerationProbes > 3 {
+				return nil, fmt.Errorf("enumeration probes limited to three explicit login requests")
+			}
+			secrets = append(secrets, spec.EnumerationProbe.AbsentValue)
+			var body map[string]any
+			_ = json.Unmarshal([]byte(spec.Body), &body)
+			segments, _ := parseJSONPointer(spec.EnumerationProbe.IdentityField)
+			secrets = append(secrets, body[segments[0]].(string))
+		}
+		if spec.ObjectAccessProbe != nil {
+			objectAccessProbes++
+			if allowed, _ := p.Allows(spec.ObjectAccessProbe.SessionCheckURL); !allowed {
+				return nil, fmt.Errorf("object access session check URL is outside scope")
+			}
+			if objectAccessProbes > 3 || opts.Cookies != nil || opts.Headers.Get("Authorization") != "" || opts.Headers.Get("Cookie") != "" {
+				return nil, fmt.Errorf("object access probes require at most three explicit session pairs without global credentials")
+			}
+			alternateLines := []string{}
+			for name, values := range spec.ObjectAccessProbe.AlternateHeaders {
+				for _, value := range values {
+					alternateLines = append(alternateLines, name+":"+value)
+				}
+			}
+			alternate, _ := ParseHeaders(alternateLines)
+			copyProbe := *spec.ObjectAccessProbe
+			copyProbe.AlternateHeaders = alternate
+			opts.Requests[i].ObjectAccessProbe = &copyProbe
+			secrets = append(secrets, headerSecrets(alternate)...)
+			secrets = append(secrets, spec.ObjectAccessProbe.Marker)
+			secrets = append(secrets, spec.ObjectAccessProbe.OwnerIdentity, spec.ObjectAccessProbe.OtherIdentity)
 		}
 		lines := []string{}
 		for k, vs := range spec.Headers {
@@ -286,6 +322,18 @@ func (e *Engine) depthAllowed(depth int) bool {
 }
 func (e *Engine) AddSeeds(seeds []string) { e.options.Seeds = append(e.options.Seeds, seeds...) }
 func (e *Engine) Policy() scope.Policy    { return e.policy }
+
+// AllowBrowserURL applies the same URL and side-effect rules before a browser
+// navigates a discovered link. Its gateway repeats these checks for every
+// document and subresource request.
+func (e *Engine) AllowBrowserURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.User != nil || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || !safeRoute(u) {
+		return false
+	}
+	ok, _ := e.policy.Allows(raw)
+	return ok
+}
 func (e *Engine) DiscoveryCompleted(root string) {
 	if e.options.Discovered == nil {
 		e.options.Discovered = map[string]bool{}
@@ -765,7 +813,7 @@ func safeRoute(u *url.URL) bool {
 		return false
 	}
 	for _, part := range strings.FieldsFunc(strings.ToLower(u.Path), func(r rune) bool { return r == '/' || r == '-' || r == '_' || r == '.' }) {
-		for _, word := range []string{"logout", "delete", "remove", "reset", "checkout", "purchase", "unsubscribe", "register", "invite", "sendmail", "sendemail"} {
+		for _, word := range []string{"logout", "delete", "remove", "reset", "checkout", "purchase", "unsubscribe", "register", "invite", "sendmail", "sendemail", "createdb", "initdb", "initialize", "install", "setup"} {
 			if part == word {
 				return false
 			}

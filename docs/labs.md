@@ -4,6 +4,64 @@ Anubis uses Docker applications for integration measurements and deterministic
 in-memory HTTP fixtures for labelled regression tests. Neither is model training
 data. Negative controls are part of both measurements.
 
+## Expanded nine-instance API benchmark
+
+The original seven applications remain the release baseline. An additional
+pair of pinned [VAmPI](https://github.com/erev0s/VAmPI) containers exercises
+OpenAPI 3 discovery, API login enumeration, and cross-session object access. Both
+containers use image digest
+`sha256:0a5a224b6e14ae7da6a6ea265178ff71286ff903aec74adee98f660bb0e4ca12`.
+The vulnerable instance is at `127.0.0.1:38109`; the mode-0 instance is at
+`127.0.0.1:38110`. VAmPI documents that some routes remain vulnerable in mode
+0, so this pair is a negative control **only for the two explicitly tested cases**.
+
+Start all existing applications and the API pair with:
+
+```sh
+docker compose -f lab/docker/compose.yaml --profile extended --profile legacy --profile source --profile api up -d
+curl --noproxy '*' http://127.0.0.1:38109/createdb
+curl --noproxy '*' http://127.0.0.1:38110/createdb
+make build
+python3 scripts/train-seven.py
+python3 scripts/benchmark-vampi.py
+# Repeat the two commands above three times, collecting each summary path.
+python3 scripts/benchmark-expanded.py \
+  --seven-summary anubis-data/training/<seven-run-1>/summary.json \
+  --seven-summary anubis-data/training/<seven-run-2>/summary.json \
+  --seven-summary anubis-data/training/<seven-run-3>/summary.json \
+  --vampi-summary anubis-data/training/<vampi-run-1>/summary.json \
+  --vampi-summary anubis-data/training/<vampi-run-2>/summary.json \
+  --vampi-summary anubis-data/training/<vampi-run-3>/summary.json
+```
+
+`/createdb` is a one-time lab setup operation; the scanner excludes it. The
+expanded checker requires three independent nine-instance runs, the existing
+seven-app gate in each run, OpenAPI coverage in both VAmPI modes, the login
+control's expected behavior, and no scanner GET to
+`/createdb`. The [2026-12-08 sanitized record](../benchmarks/expanded-homelab-2026-12-08.json)
+shows 8 verified findings across the seven original apps in each run and 7
+indexed OpenAPI surfaces per VAmPI scan. Explicit login and object-access
+probes each produced a `potential` lead only in the vulnerable mode: TP 1,
+FN 0, FP 0 for each case in each run. The object probe first confirms two
+distinct authenticated identities through a scoped session-check endpoint.
+Neither lead is a `verified` vulnerability claim. This is not a whole-app
+accuracy score.
+The [discovery audit](../benchmarks/discovery-audit-2026-12-08.json) records
+visited GET URLs, endpoints, eligible surfaces, request stages and issue counts
+for all 27 scans. Reproduce it from local raw artifacts with
+`python3 scripts/audit-discovery-coverage.py --output benchmarks/discovery-audit-2026-12-08.json`.
+Each service's counts were identical in the three runs, but every scan was
+`partial`. These are observed counts; the labs have no labelled inventory of
+all reachable routes, so they cannot be converted to discovery recall.
+
+The OpenAPI fix treats an empty `servers.url` as the API root. The crawler also
+blocks state-changing setup paths such as `/createdb`, even when a catalog
+advertises them as GET operations.
+The current WebGoat image can report Docker `unhealthy` because its bundled
+healthcheck invokes `curl`, which is absent inside that image. The curriculum
+uses the actual login and endpoint responses for reachability; this image
+healthcheck result is not treated as a scanner verdict.
+
 ## Docker lab scores
 
 The README reports verified findings and scan time for all seven applications
@@ -50,19 +108,20 @@ which is stricter than Anubis reporting a potential or verified finding. Some
 challenge dependencies were unavailable in this Docker environment.
 
 The two scored rows use different lab-provided units; do not add their
-numerators or compare the percentages as a scanner accuracy ranking. A separate
-seven-app scan pass on 2026-12-08 completed with `partial` status for every app.
+numerators or compare the percentages as a scanner accuracy ranking. A fresh
+seven-app scan pass on 2026-12-08 at 23:28 WIB completed with `partial` status
+for every app.
 This is the third of three independent runs that passed the distribution gate:
 
 | Application | Requests | Wall time | Peak scanner RSS | Verified findings |
 | --- | ---: | ---: | ---: | ---: |
-| OWASP Juice Shop | 67 | 6.8 s | 38.2 MiB | 1 |
-| DVWA | 116 | 11.7 s | 24.0 MiB | 2 |
-| OWASP VulnerableApp | 73 | 7.3 s | 20.4 MiB | 1 |
-| WebGoat | 44 | 4.4 s | 21.3 MiB | 1 |
-| WebWolf | 38 | 3.8 s | 21.8 MiB | 0 |
-| bWAPP | 112 | 11.2 s | 26.8 MiB | 1 |
-| VulnNodeApp | 258 | 26.0 s | 23.2 MiB | 2 |
+| OWASP Juice Shop | 67 | 6.8 s | 44.5 MiB | 1 |
+| DVWA | 115 | 11.6 s | 23.5 MiB | 2 |
+| OWASP VulnerableApp | 73 | 7.3 s | 21.9 MiB | 1 |
+| WebGoat | 44 | 4.4 s | 24.4 MiB | 1 |
+| WebWolf | 38 | 3.8 s | 22.7 MiB | 0 |
+| bWAPP | 112 | 11.2 s | 25.8 MiB | 1 |
+| VulnNodeApp | 258 | 25.9 s | 25.3 MiB | 2 |
 
 Per-scan IDs and exact metrics are in the sanitized snapshot. Wall times and
 RSS were sampled from the Anubis process; application startup is excluded.

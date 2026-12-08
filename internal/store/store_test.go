@@ -3,10 +3,57 @@ package store
 import (
 	"anubis/internal/model"
 	"context"
+	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestDeleteScanRemovesRelatedRowsAndRejectsActiveScan(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	const id = "0123456789abcdef01234567"
+	if err := s.CreateScan(ctx, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteScan(ctx, id); !errors.Is(err, ErrActiveScan) {
+		t.Fatalf("active scan deletion: %v", err)
+	}
+	r := model.Result{ID: id, Status: "completed", Endpoints: []model.Endpoint{{URL: "http://lab.example/", Method: "GET"}}, Findings: []model.Finding{{ID: "f1", Status: "verified", Severity: "low", Title: "test"}}}
+	if err := s.SaveResult(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, "INSERT INTO executions(scan_id,tool,tool_version,status) VALUES(?,?,?,?)", id, "builtin", "1", "completed"); err != nil {
+		t.Fatal(err)
+	}
+	const active = "000000000000000000000002"
+	if err := s.CreateScan(ctx, active, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteScans(ctx, []string{id, active}); !errors.Is(err, ErrActiveScan) {
+		t.Fatalf("bulk deletion should reject active scan: %v", err)
+	}
+	if _, err := s.Scan(ctx, id); err != nil {
+		t.Fatalf("bulk deletion was not atomic: %v", err)
+	}
+	if err := s.DeleteScan(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Scan(ctx, id); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("scan row remains: %v", err)
+	}
+	for _, table := range []string{"scan_results", "executions", "endpoints", "findings"} {
+		var count int
+		if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE scan_id=?", id).Scan(&count); err != nil || count != 0 {
+			t.Fatalf("orphan rows in %s: %d %v", table, count, err)
+		}
+	}
+}
 
 func TestSnapshotKeepsPostAndRunningTimestamp(t *testing.T) {
 	s, err := Open(filepath.Join(t.TempDir(), "state.db"))

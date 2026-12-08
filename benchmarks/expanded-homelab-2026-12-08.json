@@ -1,0 +1,302 @@
+{
+  "schema_version": 2,
+  "lab_count": 9,
+  "required_runs": 3,
+  "runs": [
+    {
+      "seven_app_verified": 8,
+      "seven_app_evidence": [
+        {
+          "service": "juice-shop",
+          "scan_id": "587e14285be8b7b69cc50bfb",
+          "verified_findings": 1,
+          "wall_seconds": 7.808,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 32
+        },
+        {
+          "service": "dvwa",
+          "scan_id": "63d4343afd39b480bef71bcf",
+          "verified_findings": 2,
+          "wall_seconds": 11.632,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 60
+        },
+        {
+          "service": "vulnerableapp",
+          "scan_id": "2c819214e918c6de5a07e7f8",
+          "verified_findings": 1,
+          "wall_seconds": 8.885,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 13
+        },
+        {
+          "service": "webgoat",
+          "scan_id": "d1c6a5bfd58860b5c7ff9c64",
+          "verified_findings": 1,
+          "wall_seconds": 5.05,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 30
+        },
+        {
+          "service": "webwolf",
+          "scan_id": "3ecedaaae5c49b1635ab1120",
+          "verified_findings": 0,
+          "wall_seconds": 3.795,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 27
+        },
+        {
+          "service": "bwapp",
+          "scan_id": "c559f777cc94eef65bfa54d6",
+          "verified_findings": 1,
+          "wall_seconds": 11.262,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 50
+        },
+        {
+          "service": "vulnnodeapp",
+          "scan_id": "a4cce3bb3cca6141e29cf87b",
+          "verified_findings": 2,
+          "wall_seconds": 26.446,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 233
+        }
+      ],
+      "vampi_evidence": [
+        {
+          "service": "vampi-vulnerable",
+          "scan_id": "5df3297ba23cb55072d8d18a",
+          "requests": 20,
+          "image_id": "sha256:d7394e7e4d2a5772ec29d8e7fb30add21564aaac0c510c12ff28834b270b0d70",
+          "openapi_surfaces": 7,
+          "verified": 0,
+          "enumeration_detected": true,
+          "object_access_detected": true,
+          "wall_seconds": 1.964
+        },
+        {
+          "service": "vampi-safe",
+          "scan_id": "9b36301cfec3ee71c283288d",
+          "requests": 18,
+          "image_id": "sha256:d7394e7e4d2a5772ec29d8e7fb30add21564aaac0c510c12ff28834b270b0d70",
+          "openapi_surfaces": 7,
+          "verified": 0,
+          "enumeration_detected": false,
+          "object_access_detected": false,
+          "wall_seconds": 1.76
+        }
+      ],
+      "api_enumeration_true_positive": 1,
+      "api_enumeration_false_negative": 0,
+      "api_enumeration_false_positive": 0,
+      "api_object_access_true_positive": 1,
+      "api_object_access_false_negative": 0,
+      "api_object_access_false_positive": 0
+    },
+    {
+      "seven_app_verified": 8,
+      "seven_app_evidence": [
+        {
+          "service": "juice-shop",
+          "scan_id": "a0ff1e6de1a1be0f82715b63",
+          "verified_findings": 1,
+          "wall_seconds": 6.796,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 32
+        },
+        {
+          "service": "dvwa",
+          "scan_id": "21ecd3d588aa6f5afd3c54ec",
+          "verified_findings": 2,
+          "wall_seconds": 11.588,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 60
+        },
+        {
+          "service": "vulnerableapp",
+          "scan_id": "35efc08a820d3812f3fe413e",
+          "verified_findings": 1,
+          "wall_seconds": 7.312,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 13
+        },
+        {
+          "service": "webgoat",
+          "scan_id": "5d6fbbbf048511bf3f6fd11a",
+          "verified_findings": 1,
+          "wall_seconds": 4.375,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 30
+        },
+        {
+          "service": "webwolf",
+          "scan_id": "344f3639b14418ba5e6afd2d",
+          "verified_findings": 0,
+          "wall_seconds": 5.536,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 27
+        },
+        {
+          "service": "bwapp",
+          "scan_id": "4f4dfb2ebc9f83a7e0a230ba",
+          "verified_findings": 1,
+          "wall_seconds": 11.224,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 50
+        },
+        {
+          "service": "vulnnodeapp",
+          "scan_id": "abc1c873e54eb079c3e3ee14",
+          "verified_findings": 2,
+          "wall_seconds": 25.94,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 233
+        }
+      ],
+      "vampi_evidence": [
+        {
+          "service": "vampi-vulnerable",
+          "scan_id": "cd9060562a7beb42325da147",
+          "requests": 20,
+          "image_id": "sha256:d7394e7e4d2a5772ec29d8e7fb30add21564aaac0c510c12ff28834b270b0d70",
+          "openapi_surfaces": 7,
+          "verified": 0,
+          "enumeration_detected": true,
+          "object_access_detected": true,
+          "wall_seconds": 1.953
+        },
+        {
+          "service": "vampi-safe",
+          "scan_id": "1e6710794291db535450cba4",
+          "requests": 18,
+          "image_id": "sha256:d7394e7e4d2a5772ec29d8e7fb30add21564aaac0c510c12ff28834b270b0d70",
+          "openapi_surfaces": 7,
+          "verified": 0,
+          "enumeration_detected": false,
+          "object_access_detected": false,
+          "wall_seconds": 1.753
+        }
+      ],
+      "api_enumeration_true_positive": 1,
+      "api_enumeration_false_negative": 0,
+      "api_enumeration_false_positive": 0,
+      "api_object_access_true_positive": 1,
+      "api_object_access_false_negative": 0,
+      "api_object_access_false_positive": 0
+    },
+    {
+      "seven_app_verified": 8,
+      "seven_app_evidence": [
+        {
+          "service": "juice-shop",
+          "scan_id": "dbf7a476a1e99f919424a86b",
+          "verified_findings": 1,
+          "wall_seconds": 6.775,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 32
+        },
+        {
+          "service": "dvwa",
+          "scan_id": "4d0e967e2f031786e898ca59",
+          "verified_findings": 2,
+          "wall_seconds": 11.574,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 60
+        },
+        {
+          "service": "vulnerableapp",
+          "scan_id": "598d81d757c2a2bb79f3c9be",
+          "verified_findings": 1,
+          "wall_seconds": 7.332,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 13
+        },
+        {
+          "service": "webgoat",
+          "scan_id": "4c8554242daf978a3aba4823",
+          "verified_findings": 1,
+          "wall_seconds": 4.398,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 30
+        },
+        {
+          "service": "webwolf",
+          "scan_id": "22ffb9279b9170c193b6c628",
+          "verified_findings": 0,
+          "wall_seconds": 3.792,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 27
+        },
+        {
+          "service": "bwapp",
+          "scan_id": "ee7e8ce94a2a7282ec880067",
+          "verified_findings": 1,
+          "wall_seconds": 11.237,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 50
+        },
+        {
+          "service": "vulnnodeapp",
+          "scan_id": "ba22b5d84f3db73b6e0acd41",
+          "verified_findings": 2,
+          "wall_seconds": 25.946,
+          "status": "partial",
+          "seed_reached": true,
+          "verify_requests": 233
+        }
+      ],
+      "vampi_evidence": [
+        {
+          "service": "vampi-vulnerable",
+          "scan_id": "145d160747c897dcd470a22b",
+          "requests": 20,
+          "image_id": "sha256:d7394e7e4d2a5772ec29d8e7fb30add21564aaac0c510c12ff28834b270b0d70",
+          "openapi_surfaces": 7,
+          "verified": 0,
+          "enumeration_detected": true,
+          "object_access_detected": true,
+          "wall_seconds": 1.958
+        },
+        {
+          "service": "vampi-safe",
+          "scan_id": "fc3976525a78f47e6f3a7739",
+          "requests": 18,
+          "image_id": "sha256:d7394e7e4d2a5772ec29d8e7fb30add21564aaac0c510c12ff28834b270b0d70",
+          "openapi_surfaces": 7,
+          "verified": 0,
+          "enumeration_detected": false,
+          "object_access_detected": false,
+          "wall_seconds": 1.744
+        }
+      ],
+      "api_enumeration_true_positive": 1,
+      "api_enumeration_false_negative": 0,
+      "api_enumeration_false_positive": 0,
+      "api_object_access_true_positive": 1,
+      "api_object_access_false_negative": 0,
+      "api_object_access_false_positive": 0
+    }
+  ],
+  "note": "The VAmPI safe mode remains vulnerable in some routes. The control pair scores only login enumeration, not whole-app specificity."
+}

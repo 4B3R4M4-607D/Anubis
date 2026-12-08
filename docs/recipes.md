@@ -10,6 +10,7 @@ rate against the current authorization before sending requests. Commands assume
 - [Scan wildcard scope](#optional-scan-wildcard-scope)
 - [Load targets from files](#optional-load-wildcard-and-single-targets-from-files)
 - [Run WPScan](#optional-wordpress-scan)
+- [Compare API login and object access](#optional-compare-api-login-and-object-access)
 - [Stop local Docker labs](#stop-the-local-docker-training-labs)
 
 ## Optional: enable managed checks
@@ -103,6 +104,51 @@ anubis --home "$ANUBIS_HOME" scan \
 
 For a different WPScan enumeration or custom flags, run WPScan manually.
 
+## Optional: compare API login and object access
+
+Use a private `request-file` only when the engagement permits login attempts
+and both test accounts belong to you. The login probe keeps the invalid
+password constant, changes only the identity, and repeats both failed
+responses. The object probe requires two different bearer sessions, a scoped
+`/me` endpoint that confirms their identities, and a unique private marker in
+an object owned by the first account. For example:
+
+```json
+[
+  {
+    "url": "https://api.example.com/users/login",
+    "method": "POST",
+    "headers": {"Content-Type": ["application/json"]},
+    "body": "{\"username\":\"known-test-user\",\"password\":\"invalid-test-password\"}",
+    "enumeration_probe": {
+      "identity_field": "/username",
+      "absent_value": "absent-test-user-1234",
+      "failure_key": "status",
+      "failure_value": "fail",
+      "message_key": "message"
+    }
+  },
+  {
+    "url": "https://api.example.com/books/owned-test-object",
+    "method": "GET",
+    "headers": {"Authorization": ["Bearer OWNER_TEST_TOKEN"]},
+    "object_access_probe": {
+      "alternate_headers": {"Authorization": ["Bearer OTHER_TEST_TOKEN"]},
+      "marker": "unique-private-test-marker",
+      "session_check_url": "https://api.example.com/me",
+      "identity_path": "data.username",
+      "owner_identity": "known-test-user",
+      "other_identity": "other-test-user"
+    }
+  }
+]
+```
+
+Store this JSON with mode `0600`, then scan the exact authorized origin with
+`--request-file private/api-probes.json --builtin-only --max-requests 100`.
+These checks report `potential` leads. Anubis does not persist the bearer
+tokens, private marker, or response messages in its evidence.
+
 ## Stop the local Docker training labs
 
 From the Anubis repository root, stop all core and profiled lab containers while
@@ -110,14 +156,14 @@ keeping their containers, images, and volumes for later use:
 
 ```sh
 docker compose -f lab/docker/compose.yaml \
-  --profile extended --profile legacy --profile source stop
+  --profile extended --profile legacy --profile source --profile api stop
 ```
 
 Start them again with:
 
 ```sh
 docker compose -f lab/docker/compose.yaml \
-  --profile extended --profile legacy --profile source up -d
+  --profile extended --profile legacy --profile source --profile api up -d
 ```
 
 To remove the lab containers and networks while preserving downloaded images and
@@ -125,7 +171,7 @@ named volumes (including the DVWA database), use `down` instead of `stop`:
 
 ```sh
 docker compose -f lab/docker/compose.yaml \
-  --profile extended --profile legacy --profile source down
+  --profile extended --profile legacy --profile source --profile api down
 ```
 
 Do not add `-v` if you want to preserve database volumes.
