@@ -1,59 +1,63 @@
 # Labelled lab corpus
 
-The labs are deterministic HTTP applications, not model training data. Their
-purpose is to expose detector blind spots and turn each fix into a regression
-case. A negative control is as important as a vulnerable application.
+Anubis uses Docker applications for integration measurements and deterministic
+in-memory HTTP fixtures for labelled regression tests. Neither is model training
+data. Negative controls are part of both measurements.
 
-## Docker challenge benchmark
+## Docker lab scores
 
-The README's Docker score is for **five named challenges**, not whole-application
-completion. [The scorer](../scripts/benchmark-homelab.py) fixes the denominator
-and matches each finding by title, route and parameter. A challenge counts as
-**verified** only for a matching `verified` finding; a `potential` finding is
-detected but not verified. The 2026-12-08 run scored DVWA 2/3, Juice Shop 1/1,
-and WebGoat 0/1 verified: **3/5 (60%)**. All five yielded a signal. Every scan
-was `partial`.
+The README reports one row per lab in the form **lab | percentage | found/total**.
+The units are fixed and disclosed below; they are not interchangeable. A
+sanitized [result snapshot](../benchmarks/docker-homelab-2026-12-08.json) records
+image hashes, scan IDs and counts. Raw scan results remain in the ignored local
+Anubis data home.
 
-| Application | Selected challenge | Result |
-| --- | --- | --- |
-| DVWA `low` | SQL injection at `/vulnerabilities/sqli/`, `id` | `verified` |
-| DVWA `low` | Open redirect at `/vulnerabilities/open_redirect/source/low.php`, `redirect` | `verified` |
-| DVWA `low` | Reflected-XSS lead at `/vulnerabilities/xss_r/`, `name` | `potential` only |
-| Juice Shop | Search SQL injection at `/rest/products/search`, `q` | `verified` |
-| WebGoat | SQL injection lesson 2 at `/WebGoat/SqlInjection/attack2`, `query` | `potential` only |
+| Lab and unit | Percentage | Found / total |
+| --- | ---: | ---: |
+| DVWA, visible vulnerability modules at `low` security | 10.5% | 2/19 |
+| OWASP Juice Shop, Docker-enabled native scoreboard challenges | 0% | 0/100 |
 
-DVWA `impossible` was a negative XSS control: it produced no matching XSS lead.
-WebGoat's prepared-statement lesson was a negative SQLi control: it produced no
-matching SQLi lead. Login and candidate endpoints were supplied by the training
-scripts; this is a guided local profile, not a no-hint black-box run. Anubis did
-not execute browser JavaScript or prove full exploit impact.
+**DVWA.** The exact local image used was
+`sha256:3ee612cf78bbccc98397775a2bb44ef5493914c7779112ab86f6f5c0961b9354`.
+Its vulnerability menu contains 19 visible modules. An authenticated,
+`builtin-only` local scan made 116 requests and produced `verified` findings in
+two module paths: SQL injection and open redirect. It ended `partial`. The
+[scorer](../scripts/benchmark-homelab.py) counts distinct visible modules with
+at least one `verified` finding. Other security levels and DVWA's intentionally
+[undocumented vulnerabilities](https://github.com/digininja/DVWA/blob/master/README.md)
+are outside this denominator, so 2/19 is a **visible-module score**, not the
+fraction of every vulnerability in DVWA.
 
-The local images used in this measurement were DVWA
-`sha256:3ee612cf78bbccc98397775a2bb44ef5493914c7779112ab86f6f5c0961b9354`,
-Juice Shop
-`sha256:aacf3fd20e28435c76c152c48449d4f06e54e649cc7b7859e4e0823cb9a5548c`,
-and WebGoat
-`sha256:14015b0df3ca324d1bea36b6bc288c22f56d9363f51f6cd3d5028466c229ccc3`.
-The Compose file uses mutable `latest` tags, so a later pull can change the
-challenge implementation and score.
+**Juice Shop.** The exact local image used was
+`sha256:aacf3fd20e28435c76c152c48449d4f06e54e649cc7b7859e4e0823cb9a5548c`.
+The [scoreboard runner](../scripts/benchmark-juice-scoreboard.py) starts a new
+container, reads `/api/Challenges`, runs one anonymous root scan with built-in
+checks, then reads the native scoreboard again and stops the container. The
+catalog contained 118 entries; 18 were marked disabled in Docker. Of the 100
+remaining challenges, zero changed from unsolved to solved after 30 scanner
+requests. The scan ended `partial`. This measures **native challenge completion**,
+which is stricter than Anubis reporting a potential or verified finding. Some
+challenge dependencies were unavailable in this Docker environment.
 
-To repeat the run, prepare the three local Docker applications and their lab
-accounts, install the pinned `parameter-special-chars` wordlist for Juice Shop,
-then run these commands from the repository root:
+The two rows use different lab-provided units; do not add their numerators or
+compare the percentages as a scanner accuracy ranking. WebGoat and the other
+Docker applications have no complete catalog score yet. The older five-case
+selected-challenge exercise was removed from the README because it could not
+serve as a whole-lab denominator.
+
+To rerun with the same local images, prepare DVWA and its database/login, then:
 
 ```sh
 ANUBIS_TRAIN_ONLY=dvwa python3 scripts/train-seven.py
-ANUBIS_TRAIN_ONLY=dvwa ANUBIS_DVWA_SECURITY=impossible python3 scripts/train-seven.py
-ANUBIS_TRAIN_ONLY=juice-shop python3 scripts/train-seven.py
-python3 scripts/train-webgoat-sqli.py
+python3 scripts/benchmark-juice-scoreboard.py --image sha256:aacf3fd20e28435c76c152c48449d4f06e54e649cc7b7859e4e0823cb9a5548c
 python3 scripts/benchmark-homelab.py
 ```
 
-The scorer reads the latest matching local `summary.json` and `result.json`
-artifacts. Pass its `--dvwa-low`, `--dvwa-impossible`, `--juice-shop`, and
-`--webgoat` flags to select exact summary files. Those artifacts remain in the
-ignored private data home; the scorer prints which files it used. The other four
-Docker applications are not in this denominator.
+The first command uses the prepared local DVWA Compose lab. The Juice Shop
+runner creates its own fresh container. The final command selects the latest
+matching local artifacts; pass `--dvwa-summary` and `--juice-summary` to select
+exact files. Both scripts score only local data and publish no sessions or raw
+responses.
 
 ## Current 69 scenarios
 

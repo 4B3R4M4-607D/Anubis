@@ -7,39 +7,38 @@ redacted evidence. It runs without an LLM service.
 **Status:** supervised beta for Linux/amd64. Confirm scope and request limits
 before scanning, watch the run, and reproduce every finding before reporting it.
 
-## Docker homelab benchmark: 5 selected challenges
+## Homelab benchmark
 
-**3/5 selected challenges produced a `verified` finding (60%)** on local Docker
-applications, measured 2026-12-08 with Anubis `0.2.0-beta.4`. All five produced
-a signal, but a `potential` lead does not count as verified or as an exploit.
+Measured on 2026-12-08 with Anubis `0.2.0-beta.4`. The denominator is the
+lab's full **defined unit** for the tested configuration, rather than a subset
+chosen from scanner findings.
 
-| Application | Verified / selected | Detected / selected | Scan status |
-| --- | ---: | ---: | --- |
-| DVWA (`low`) | **2/3 (66.7%)** | 3/3 | `partial` |
-| OWASP Juice Shop | **1/1 (100%)** | 1/1 | `partial` |
-| WebGoat | **0/1 (0%)** | 1/1 | `partial` |
-| **Selected total** | **3/5 (60%)** | **5/5** | — |
+| Nama lab | Persentase | Ditemukan / total unit lab |
+| --- | ---: | ---: |
+| DVWA (`low`, 19 visible vulnerability modules) | **10.5%** | **2/19** |
+| OWASP Juice Shop (100 Docker-enabled scoreboard challenges) | **0%** | **0/100** |
 
-The [fixed challenge list](scripts/benchmark-homelab.py) contains DVWA SQL
-injection, open redirect, and reflected-XSS lead; Juice Shop search SQL
-injection; and WebGoat SQL injection lesson 2. DVWA's XSS lead and WebGoat's
-boolean SQLi differential remained `potential`, so they are **not** counted as
-verified. The DVWA `impossible` XSS control produced no XSS lead, and the
-WebGoat prepared-statement control produced no SQLi lead.
+DVWA's 2 means two distinct modules produced a `verified` finding: SQL injection
+and open redirect. Its 19 is the complete **visible menu** in the tested image;
+DVWA also has undocumented vulnerabilities, so this is not a percentage of all
+possible DVWA flaws. Juice Shop's 0 means no challenge changed to `solved` on
+its **native scoreboard** after an anonymous, no-hint root scan. Its catalog had
+118 entries, with 18 disabled in Docker. These lab units differ; do not combine
+the rows into one accuracy score. Both scans were `partial`.
 
-This is a **selected, seeded, partly authenticated** challenge set. It is not a
-score for every DVWA/WebGoat/Juice Shop lesson, and `verified` is a scanner
-verdict, not completion of an exploit or business-impact proof. All scans were
-`partial`; four other Docker apps have no score in this benchmark. The
-[benchmark method and image IDs](docs/labs.md#docker-challenge-benchmark) state
-what was run. Recompute the table from local training artifacts with:
+The [methodology and exact image IDs](docs/labs.md#docker-lab-scores),
+[sanitized result snapshot](benchmarks/docker-homelab-2026-12-08.json), and
+[scoring script](scripts/benchmark-homelab.py) make the numbers reviewable. The
+[Juice Shop runner](scripts/benchmark-juice-scoreboard.py) creates a fresh
+container and measures the scoreboard before and after Anubis. With local lab
+artifacts present, recalculate the table using:
 
 ```sh
 python3 scripts/benchmark-homelab.py
 ```
 
 The separate in-memory regression suite passed **69/69 labelled cases**. That
-number is a test-suite result, not a Docker-lab solve rate.
+is a test-suite result, not a lab challenge-completion score.
 
 ## Quick start
 

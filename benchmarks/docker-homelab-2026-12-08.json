@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-08",
+  "anubis_version": "0.2.0-beta.4",
+  "dvwa": {
+    "unit": "visible low-security vulnerability modules with a verified finding",
+    "found": 2,
+    "total": 19,
+    "percent": 10.53,
+    "verified_modules": [
+      "open_redirect",
+      "sqli"
+    ],
+    "image_id": "sha256:3ee612cf78bbccc98397775a2bb44ef5493914c7779112ab86f6f5c0961b9354",
+    "menu_sha256": "1d43260b986da87cf046a6f5584984b53887ef3a01f0e579f49b01b103229a42",
+    "scan_id": "75ac4e18bc480a8c2f5d33b1",
+    "scan_status": "partial",
+    "scan_requests": 116
+  },
+  "juice_shop": {
+    "unit": "Docker-enabled challenges newly solved on the native scoreboard",
+    "found": 0,
+    "total": 100,
+    "percent": 0.0,
+    "catalog_total": 118,
+    "docker_disabled": 18,
+    "image_id": "sha256:aacf3fd20e28435c76c152c48449d4f06e54e649cc7b7859e4e0823cb9a5548c",
+    "scan_id": "5782da139e2a6e0401c3f275",
+    "scan_status": "partial",
+    "scan_requests": 30
+  }
+}
