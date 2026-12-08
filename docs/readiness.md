@@ -11,24 +11,26 @@ false-negative rate on real applications.
 ## Latest evidence
 
 `make verify` passed after the benchmark changes. Three fresh independent
-seven-app builtin runs on 2026-12-08 at 23:25–23:29 WIB each produced eight
-verified findings, met every per-app quota, and finished every scan within
-26.5 seconds. Their sequential seven-scan totals were 74.9, 72.8 and 71.1
-seconds; the 60-second gate is per scan. The
-[sanitized three-run record](../benchmarks/distribution-gate-2026-12-08.json)
+seven-app builtin runs on 2026-12-08 at 23:36–23:40 WIB used the exact beta.5
+release binary. Each produced eight verified findings, met every per-app quota,
+and finished every scan within
+26.0 seconds. Their sequential seven-scan totals were 71.1 seconds each;
+the 60-second gate is per scan. The
+[sanitized three-run record](../benchmarks/distribution-gate-0.2.0-beta.5.json)
 contains scan IDs, counts, timings, seed reachability and verifier request counts.
 All scans remained `partial` with coverage issues.
 An expanded three-run, nine-instance lab benchmark retained all eight verified
 findings per run and added a pinned VAmPI vulnerable/safe pair. Explicit probes
 reported login enumeration and cross-session object access as `potential` in
 the vulnerable mode only (TP 1, FN 0, FP 0 for each case per run); see the
-[expanded record](../benchmarks/expanded-homelab-2026-12-08.json).
-The [27-scan discovery audit](../benchmarks/discovery-audit-2026-12-08.json)
+[expanded record](../benchmarks/expanded-homelab-0.2.0-beta.5.json).
+The [27-scan discovery audit](../benchmarks/discovery-audit-0.2.0-beta.5.json)
 shows stable observed URL and surface counts across three runs per instance.
 It does not measure discovery recall because a labelled route denominator is
 missing. Optional `--browser-crawl` now discovers JavaScript-rendered links
 behind the scoped, metered gateway; its positive and negative controls pass in
-the local integration fixture. The 27-scan audit predates this optional mode.
+the local integration fixture. The 27-scan Docker audit does not exercise this
+optional mode.
 Limited external pilots remained `partial` and do not measure production coverage
 or false-positive/false-negative rates. Broader assessment requires current,
 authenticated program scope and rules.
@@ -46,10 +48,10 @@ machine.
 | Application | Minimum verified findings per scan | Maximum scan time | Current (2026-12-08, third run) |
 | --- | ---: | ---: | ---: |
 | OWASP Juice Shop | 1 | 60 s | 1 in 6.8 s ✓ |
-| DVWA | 2 | 60 s | 2 in 11.6 s ✓ |
+| DVWA | 2 | 60 s | 2 in 11.5 s ✓ |
 | OWASP VulnerableApp | 1 | 60 s | 1 in 7.3 s ✓ |
 | WebGoat | 1 | 60 s | 1 in 4.4 s ✓ |
-| bWAPP | 1 | 60 s | 1 in 11.2 s ✓ |
+| bWAPP | 1 | 60 s | 1 in 11.3 s ✓ |
 | VulnNodeApp | 2 | 60 s | 2 in 25.9 s ✓ |
 | WebWolf (helper) | No finding quota | 60 s | 0 in 3.8 s ✓ |
 
@@ -68,8 +70,8 @@ checker requires an HTTP 200 seed endpoint in each scan artifact and rejects
 process timings shorter than the recorded scan duration. The current
 measured result is **8/8 findings in all three independent runs**. The
 distribution benchmark gate passes; every scan remained `partial` with recorded
-coverage issues. See the [sanitized snapshot](../benchmarks/docker-homelab-2026-12-08-gate.json)
-and [three-run record](../benchmarks/distribution-gate-2026-12-08.json).
+coverage issues. See the [sanitized snapshot](../benchmarks/docker-homelab-0.2.0-beta.5.json)
+and [three-run record](../benchmarks/distribution-gate-0.2.0-beta.5.json).
 
 Before a release candidate, a human must reproduce all eight claimed findings
 and find **zero false `verified` verdicts** in these labs and the patched

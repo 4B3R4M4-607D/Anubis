@@ -1,0 +1,66 @@
+{
+  "release_tag": "v0.2.0-beta.5",
+  "release_commit": "e453e2b97f168d6e7a43ce1007ddd08b4c4547d0",
+  "binary_sha256": "cd15563d3d9e021fb48a8c4ac977f1d32f3a9b08a3e85165c546d7d10540565a",
+  "archive_sha256": "18ec489c9dd3ab76fbdad916e07a1300b12cd711caba51f24ff558503749541d",
+  "measured_utc": "2026-12-08 16:36\u201316:40 UTC",
+  "scan_run": "third of three independent seven-application runs",
+  "seven_app_scan": {
+    "juice-shop": {
+      "scan_id": "d5a10eb8476d443d23b4d3c1",
+      "status": "partial",
+      "requests": 67,
+      "verified_findings": 1,
+      "wall_seconds": 6.784,
+      "peak_rss_bytes": 44908544
+    },
+    "dvwa": {
+      "scan_id": "b689c4e103fa80bfd4e26a9a",
+      "status": "partial",
+      "requests": 115,
+      "verified_findings": 2,
+      "wall_seconds": 11.542,
+      "peak_rss_bytes": 29794304
+    },
+    "vulnerableapp": {
+      "scan_id": "5c59fc613049144068fdd3ce",
+      "status": "partial",
+      "requests": 73,
+      "verified_findings": 1,
+      "wall_seconds": 7.338,
+      "peak_rss_bytes": 22937600
+    },
+    "webgoat": {
+      "scan_id": "c94e89c0f277ffdd1acf1bbd",
+      "status": "partial",
+      "requests": 44,
+      "verified_findings": 1,
+      "wall_seconds": 4.416,
+      "peak_rss_bytes": 25153536
+    },
+    "webwolf": {
+      "scan_id": "8b3bed7543485b58f5661981",
+      "status": "partial",
+      "requests": 38,
+      "verified_findings": 0,
+      "wall_seconds": 3.802,
+      "peak_rss_bytes": 24748032
+    },
+    "bwapp": {
+      "scan_id": "3f3f5ac1f67b6cad5f09f133",
+      "status": "partial",
+      "requests": 112,
+      "verified_findings": 1,
+      "wall_seconds": 11.281,
+      "peak_rss_bytes": 27029504
+    },
+    "vulnnodeapp": {
+      "scan_id": "9634bd61b5dbff1ba692f554",
+      "status": "partial",
+      "requests": 258,
+      "verified_findings": 2,
+      "wall_seconds": 25.945,
+      "peak_rss_bytes": 27127808
+    }
+  }
+}

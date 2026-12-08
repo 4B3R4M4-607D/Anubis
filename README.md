@@ -16,26 +16,27 @@ mode-specific controls. This is not a claim of commercial-scanner parity.
 ## Homelab benchmark
 
 Three fresh independent bounded runs across all seven local Docker applications,
-measured on 2026-12-08 at 23:25–23:29 WIB with Anubis `0.2.0-beta.4`.
+measured on 2026-12-08 at 23:36–23:40 WIB with the exact Anubis
+`0.2.0-beta.5` release binary.
 The table shows the third run:
 
 | Lab | Verified findings | Scan time |
 | --- | ---: | ---: |
 | OWASP Juice Shop | **1** | 6.8 s |
-| DVWA | **2** | 11.6 s |
+| DVWA | **2** | 11.5 s |
 | OWASP VulnerableApp | **1** | 7.3 s |
 | WebGoat | **1** | 4.4 s |
 | WebWolf (WebGoat helper) | **0** | 3.8 s |
-| bWAPP | **1** | 11.2 s |
+| bWAPP | **1** | 11.3 s |
 | VulnNodeApp | **2** | 25.9 s |
 
-Times measure the Anubis process only. The seven scans took 71.1–74.9 seconds
+Times measure the Anubis process only. The seven scans took 71.1 seconds
 per sequential run; the 60-second gate applies to each application scan.
 Every scan ended `partial`; zero verified
 findings does not mean zero vulnerabilities. Challenge-completion percentages
 are omitted here because a full, comparable challenge catalog is not yet
 validated for every application. See the [method and per-lab request/RSS data](docs/labs.md#docker-lab-scores),
-[sanitized snapshot](benchmarks/docker-homelab-2026-12-08-gate.json). To run
+[sanitized snapshot](benchmarks/docker-homelab-0.2.0-beta.5.json). To run
 the engine's self-contained labelled benchmark directly:
 
 ```sh
@@ -48,7 +49,7 @@ independent runs. The fresh measured result is 8/8 in all three runs. In the
 nine-instance extension, two VAmPI API probes produced `potential` leads only
 in the vulnerable mode in every run. See the [release gate and its
 limits](docs/readiness.md#distribution-benchmark-gate) and the
-[three-run sanitized record](benchmarks/distribution-gate-2026-12-08.json).
+[three-run sanitized record](benchmarks/distribution-gate-0.2.0-beta.5.json).
 
 The separate in-memory regression suite passed **69/69 labelled cases**. That
 is a test-suite result, not a lab challenge-completion score.
@@ -98,7 +99,7 @@ selects another path.
 ## CLI help: `anubis -h`
 
 Run `./bin/anubis -h` after building, or `anubis -h` after installing it on
-`PATH`. The top-level help lists the available commands (shown from beta.4):
+`PATH`. The top-level help lists the available commands (shown from beta.5):
 
 ```text
 Anubis — local security assessment engine

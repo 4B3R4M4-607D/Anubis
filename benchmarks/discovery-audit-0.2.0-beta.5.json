@@ -1,0 +1,752 @@
+{
+  "release_tag": "v0.2.0-beta.5",
+  "release_commit": "e453e2b97f168d6e7a43ce1007ddd08b4c4547d0",
+  "binary_sha256": "cd15563d3d9e021fb48a8c4ac977f1d32f3a9b08a3e85165c546d7d10540565a",
+  "archive_sha256": "18ec489c9dd3ab76fbdad916e07a1300b12cd711caba51f24ff558503749541d",
+  "measured_utc": "2026-12-08 16:36\u201316:40 UTC",
+  "measurement_note": "Three independent local Docker nine-instance runs used the exact binary packaged in the release archive. Authentication and setup were local maintainer fixtures; all scanners ran with bounded CLI options.",
+  "schema_version": 1,
+  "measurement": "observed discovery only; no labelled route inventory or recall denominator",
+  "lab_count": 9,
+  "run_count": 3,
+  "observations": [
+    {
+      "run": 1,
+      "service": "juice-shop",
+      "scan_id": "fc3db27f73da124a6954de3a",
+      "status": "partial",
+      "requests": 67,
+      "requests_by_stage": {
+        "crawl": 35,
+        "verify": 32
+      },
+      "visited_get_urls": 31,
+      "endpoints": 32,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 16,
+        "js-fetch": 2,
+        "js-module": 2,
+        "module": 4,
+        "request-file": 1,
+        "robots": 1,
+        "script": 3,
+        "seed": 1,
+        "wordlist:parameter-special-chars": 1
+      },
+      "surfaces": 11,
+      "eligible_surfaces": 9,
+      "issue_stages": {
+        "access": 6,
+        "coverage": 5,
+        "discovery": 1
+      }
+    },
+    {
+      "run": 1,
+      "service": "dvwa",
+      "scan_id": "f4cba9697aa641609858580d",
+      "status": "partial",
+      "requests": 115,
+      "requests_by_stage": {
+        "crawl": 55,
+        "verify": 60
+      },
+      "visited_get_urls": 53,
+      "endpoints": 53,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 45,
+        "html-form": 3,
+        "robots": 1,
+        "script": 3
+      },
+      "surfaces": 15,
+      "eligible_surfaces": 4,
+      "issue_stages": {
+        "coverage": 12,
+        "policy": 40,
+        "scope": 190
+      }
+    },
+    {
+      "run": 1,
+      "service": "vulnerableapp",
+      "scan_id": "9dff05985b34d7b12b718732",
+      "status": "partial",
+      "requests": 73,
+      "requests_by_stage": {
+        "crawl": 60,
+        "verify": 13
+      },
+      "visited_get_urls": 60,
+      "endpoints": 60,
+      "endpoint_sources": {
+        "external-discovery": 2,
+        "linked-sitemap": 56,
+        "redirect": 1,
+        "seed": 1
+      },
+      "surfaces": 0,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "coverage": 3,
+        "discovery": 2,
+        "scope": 8
+      }
+    },
+    {
+      "run": 1,
+      "service": "webgoat",
+      "scan_id": "66458a5ee4d5072f59aee2a1",
+      "status": "partial",
+      "requests": 44,
+      "requests_by_stage": {
+        "crawl": 14,
+        "verify": 30
+      },
+      "visited_get_urls": 14,
+      "endpoints": 14,
+      "endpoint_sources": {
+        "external-discovery": 2,
+        "html": 7,
+        "redirect": 3,
+        "script": 1,
+        "seed": 1
+      },
+      "surfaces": 0,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "coverage": 2,
+        "discovery": 2,
+        "policy": 7,
+        "redirect": 1,
+        "scope": 14
+      }
+    },
+    {
+      "run": 1,
+      "service": "webwolf",
+      "scan_id": "4f48795e7ed570df8d5ec051",
+      "status": "partial",
+      "requests": 38,
+      "requests_by_stage": {
+        "crawl": 11,
+        "verify": 27
+      },
+      "visited_get_urls": 11,
+      "endpoints": 11,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 3,
+        "html-form": 1,
+        "redirect": 1,
+        "script": 4,
+        "seed": 1
+      },
+      "surfaces": 3,
+      "eligible_surfaces": 1,
+      "issue_stages": {
+        "coverage": 4,
+        "discovery": 2,
+        "policy": 6
+      }
+    },
+    {
+      "run": 1,
+      "service": "bwapp",
+      "scan_id": "9cc197a9757e01db9c17ec9e",
+      "status": "partial",
+      "requests": 112,
+      "requests_by_stage": {
+        "crawl": 62,
+        "verify": 50
+      },
+      "visited_get_urls": 46,
+      "endpoints": 60,
+      "endpoint_sources": {
+        "external-discovery": 2,
+        "html": 49,
+        "html-form": 2,
+        "redirect": 1,
+        "robots": 5,
+        "script": 1
+      },
+      "surfaces": 17,
+      "eligible_surfaces": 2,
+      "issue_stages": {
+        "coverage": 19,
+        "policy": 24,
+        "scope": 83
+      }
+    },
+    {
+      "run": 1,
+      "service": "vulnnodeapp",
+      "scan_id": "20c8a41ed3fe04b7c7575ace",
+      "status": "partial",
+      "requests": 258,
+      "requests_by_stage": {
+        "crawl": 25,
+        "verify": 233
+      },
+      "visited_get_urls": 23,
+      "endpoints": 25,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 17,
+        "request-file": 2,
+        "script": 4,
+        "seed": 1
+      },
+      "surfaces": 9,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "coverage": 10,
+        "policy": 23
+      }
+    },
+    {
+      "run": 1,
+      "service": "vampi-vulnerable",
+      "scan_id": "9ea91588b17abe64fb8aa122",
+      "status": "partial",
+      "requests": 20,
+      "requests_by_stage": {
+        "crawl": 10,
+        "verify": 10
+      },
+      "visited_get_urls": 6,
+      "endpoints": 9,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "openapi-catalog": 1,
+        "openapi-get": 5,
+        "request-file": 2
+      },
+      "surfaces": 7,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "access": 1,
+        "coverage": 8
+      }
+    },
+    {
+      "run": 1,
+      "service": "vampi-safe",
+      "scan_id": "2d43c8d78d6d9394e0b0e828",
+      "status": "partial",
+      "requests": 18,
+      "requests_by_stage": {
+        "crawl": 10,
+        "verify": 8
+      },
+      "visited_get_urls": 6,
+      "endpoints": 9,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "openapi-catalog": 1,
+        "openapi-get": 5,
+        "request-file": 2
+      },
+      "surfaces": 7,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "access": 1,
+        "coverage": 8
+      }
+    },
+    {
+      "run": 2,
+      "service": "juice-shop",
+      "scan_id": "6fd4324b07ee16bc67d9b330",
+      "status": "partial",
+      "requests": 67,
+      "requests_by_stage": {
+        "crawl": 35,
+        "verify": 32
+      },
+      "visited_get_urls": 31,
+      "endpoints": 32,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 16,
+        "js-fetch": 2,
+        "js-module": 2,
+        "module": 4,
+        "request-file": 1,
+        "robots": 1,
+        "script": 3,
+        "seed": 1,
+        "wordlist:parameter-special-chars": 1
+      },
+      "surfaces": 11,
+      "eligible_surfaces": 9,
+      "issue_stages": {
+        "access": 6,
+        "coverage": 5,
+        "discovery": 1
+      }
+    },
+    {
+      "run": 2,
+      "service": "dvwa",
+      "scan_id": "313242ff1dd2c9ada33c55c1",
+      "status": "partial",
+      "requests": 115,
+      "requests_by_stage": {
+        "crawl": 55,
+        "verify": 60
+      },
+      "visited_get_urls": 53,
+      "endpoints": 53,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 45,
+        "html-form": 3,
+        "robots": 1,
+        "script": 3
+      },
+      "surfaces": 15,
+      "eligible_surfaces": 4,
+      "issue_stages": {
+        "coverage": 12,
+        "policy": 40,
+        "scope": 190
+      }
+    },
+    {
+      "run": 2,
+      "service": "vulnerableapp",
+      "scan_id": "dbada2dc9d5a80c4c27a52d1",
+      "status": "partial",
+      "requests": 73,
+      "requests_by_stage": {
+        "crawl": 60,
+        "verify": 13
+      },
+      "visited_get_urls": 60,
+      "endpoints": 60,
+      "endpoint_sources": {
+        "external-discovery": 2,
+        "linked-sitemap": 56,
+        "redirect": 1,
+        "seed": 1
+      },
+      "surfaces": 0,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "coverage": 3,
+        "discovery": 2,
+        "scope": 8
+      }
+    },
+    {
+      "run": 2,
+      "service": "webgoat",
+      "scan_id": "b6e8a8534e2af6f8ccd228d6",
+      "status": "partial",
+      "requests": 44,
+      "requests_by_stage": {
+        "crawl": 14,
+        "verify": 30
+      },
+      "visited_get_urls": 14,
+      "endpoints": 14,
+      "endpoint_sources": {
+        "external-discovery": 2,
+        "html": 7,
+        "redirect": 3,
+        "script": 1,
+        "seed": 1
+      },
+      "surfaces": 0,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "coverage": 2,
+        "discovery": 2,
+        "policy": 7,
+        "redirect": 1,
+        "scope": 14
+      }
+    },
+    {
+      "run": 2,
+      "service": "webwolf",
+      "scan_id": "5982c59f7298f0628868dfe8",
+      "status": "partial",
+      "requests": 38,
+      "requests_by_stage": {
+        "crawl": 11,
+        "verify": 27
+      },
+      "visited_get_urls": 11,
+      "endpoints": 11,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 3,
+        "html-form": 1,
+        "redirect": 1,
+        "script": 4,
+        "seed": 1
+      },
+      "surfaces": 3,
+      "eligible_surfaces": 1,
+      "issue_stages": {
+        "coverage": 4,
+        "discovery": 2,
+        "policy": 6
+      }
+    },
+    {
+      "run": 2,
+      "service": "bwapp",
+      "scan_id": "1237a0c73e5e649c88c2b795",
+      "status": "partial",
+      "requests": 112,
+      "requests_by_stage": {
+        "crawl": 62,
+        "verify": 50
+      },
+      "visited_get_urls": 46,
+      "endpoints": 60,
+      "endpoint_sources": {
+        "external-discovery": 2,
+        "html": 49,
+        "html-form": 2,
+        "redirect": 1,
+        "robots": 5,
+        "script": 1
+      },
+      "surfaces": 17,
+      "eligible_surfaces": 2,
+      "issue_stages": {
+        "coverage": 19,
+        "policy": 24,
+        "scope": 83
+      }
+    },
+    {
+      "run": 2,
+      "service": "vulnnodeapp",
+      "scan_id": "5374751be2a0e65fccaf1079",
+      "status": "partial",
+      "requests": 258,
+      "requests_by_stage": {
+        "crawl": 25,
+        "verify": 233
+      },
+      "visited_get_urls": 23,
+      "endpoints": 25,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 17,
+        "request-file": 2,
+        "script": 4,
+        "seed": 1
+      },
+      "surfaces": 9,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "coverage": 10,
+        "policy": 23
+      }
+    },
+    {
+      "run": 2,
+      "service": "vampi-vulnerable",
+      "scan_id": "26f9245e998393ffb4ba2448",
+      "status": "partial",
+      "requests": 20,
+      "requests_by_stage": {
+        "crawl": 10,
+        "verify": 10
+      },
+      "visited_get_urls": 6,
+      "endpoints": 9,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "openapi-catalog": 1,
+        "openapi-get": 5,
+        "request-file": 2
+      },
+      "surfaces": 7,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "access": 1,
+        "coverage": 8
+      }
+    },
+    {
+      "run": 2,
+      "service": "vampi-safe",
+      "scan_id": "6647e8585484d303983897d0",
+      "status": "partial",
+      "requests": 18,
+      "requests_by_stage": {
+        "crawl": 10,
+        "verify": 8
+      },
+      "visited_get_urls": 6,
+      "endpoints": 9,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "openapi-catalog": 1,
+        "openapi-get": 5,
+        "request-file": 2
+      },
+      "surfaces": 7,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "access": 1,
+        "coverage": 8
+      }
+    },
+    {
+      "run": 3,
+      "service": "juice-shop",
+      "scan_id": "d5a10eb8476d443d23b4d3c1",
+      "status": "partial",
+      "requests": 67,
+      "requests_by_stage": {
+        "crawl": 35,
+        "verify": 32
+      },
+      "visited_get_urls": 31,
+      "endpoints": 32,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 16,
+        "js-fetch": 2,
+        "js-module": 2,
+        "module": 4,
+        "request-file": 1,
+        "robots": 1,
+        "script": 3,
+        "seed": 1,
+        "wordlist:parameter-special-chars": 1
+      },
+      "surfaces": 11,
+      "eligible_surfaces": 9,
+      "issue_stages": {
+        "access": 6,
+        "coverage": 5,
+        "discovery": 1
+      }
+    },
+    {
+      "run": 3,
+      "service": "dvwa",
+      "scan_id": "b689c4e103fa80bfd4e26a9a",
+      "status": "partial",
+      "requests": 115,
+      "requests_by_stage": {
+        "crawl": 55,
+        "verify": 60
+      },
+      "visited_get_urls": 53,
+      "endpoints": 53,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 45,
+        "html-form": 3,
+        "robots": 1,
+        "script": 3
+      },
+      "surfaces": 15,
+      "eligible_surfaces": 4,
+      "issue_stages": {
+        "coverage": 12,
+        "policy": 40,
+        "scope": 190
+      }
+    },
+    {
+      "run": 3,
+      "service": "vulnerableapp",
+      "scan_id": "5c59fc613049144068fdd3ce",
+      "status": "partial",
+      "requests": 73,
+      "requests_by_stage": {
+        "crawl": 60,
+        "verify": 13
+      },
+      "visited_get_urls": 60,
+      "endpoints": 60,
+      "endpoint_sources": {
+        "external-discovery": 2,
+        "linked-sitemap": 56,
+        "redirect": 1,
+        "seed": 1
+      },
+      "surfaces": 0,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "coverage": 3,
+        "discovery": 2,
+        "scope": 8
+      }
+    },
+    {
+      "run": 3,
+      "service": "webgoat",
+      "scan_id": "c94e89c0f277ffdd1acf1bbd",
+      "status": "partial",
+      "requests": 44,
+      "requests_by_stage": {
+        "crawl": 14,
+        "verify": 30
+      },
+      "visited_get_urls": 14,
+      "endpoints": 14,
+      "endpoint_sources": {
+        "external-discovery": 2,
+        "html": 7,
+        "redirect": 3,
+        "script": 1,
+        "seed": 1
+      },
+      "surfaces": 0,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "coverage": 2,
+        "discovery": 2,
+        "policy": 7,
+        "redirect": 1,
+        "scope": 14
+      }
+    },
+    {
+      "run": 3,
+      "service": "webwolf",
+      "scan_id": "8b3bed7543485b58f5661981",
+      "status": "partial",
+      "requests": 38,
+      "requests_by_stage": {
+        "crawl": 11,
+        "verify": 27
+      },
+      "visited_get_urls": 11,
+      "endpoints": 11,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 3,
+        "html-form": 1,
+        "redirect": 1,
+        "script": 4,
+        "seed": 1
+      },
+      "surfaces": 3,
+      "eligible_surfaces": 1,
+      "issue_stages": {
+        "coverage": 4,
+        "discovery": 2,
+        "policy": 6
+      }
+    },
+    {
+      "run": 3,
+      "service": "bwapp",
+      "scan_id": "3f3f5ac1f67b6cad5f09f133",
+      "status": "partial",
+      "requests": 112,
+      "requests_by_stage": {
+        "crawl": 62,
+        "verify": 50
+      },
+      "visited_get_urls": 46,
+      "endpoints": 60,
+      "endpoint_sources": {
+        "external-discovery": 2,
+        "html": 49,
+        "html-form": 2,
+        "redirect": 1,
+        "robots": 5,
+        "script": 1
+      },
+      "surfaces": 17,
+      "eligible_surfaces": 2,
+      "issue_stages": {
+        "coverage": 19,
+        "policy": 24,
+        "scope": 83
+      }
+    },
+    {
+      "run": 3,
+      "service": "vulnnodeapp",
+      "scan_id": "9634bd61b5dbff1ba692f554",
+      "status": "partial",
+      "requests": 258,
+      "requests_by_stage": {
+        "crawl": 25,
+        "verify": 233
+      },
+      "visited_get_urls": 23,
+      "endpoints": 25,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "html": 17,
+        "request-file": 2,
+        "script": 4,
+        "seed": 1
+      },
+      "surfaces": 9,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "coverage": 10,
+        "policy": 23
+      }
+    },
+    {
+      "run": 3,
+      "service": "vampi-vulnerable",
+      "scan_id": "db70e002185b85ffbd15d9a9",
+      "status": "partial",
+      "requests": 20,
+      "requests_by_stage": {
+        "crawl": 10,
+        "verify": 10
+      },
+      "visited_get_urls": 6,
+      "endpoints": 9,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "openapi-catalog": 1,
+        "openapi-get": 5,
+        "request-file": 2
+      },
+      "surfaces": 7,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "access": 1,
+        "coverage": 8
+      }
+    },
+    {
+      "run": 3,
+      "service": "vampi-safe",
+      "scan_id": "764a6d624f7d00248f935540",
+      "status": "partial",
+      "requests": 18,
+      "requests_by_stage": {
+        "crawl": 10,
+        "verify": 8
+      },
+      "visited_get_urls": 6,
+      "endpoints": 9,
+      "endpoint_sources": {
+        "external-discovery": 1,
+        "openapi-catalog": 1,
+        "openapi-get": 5,
+        "request-file": 2
+      },
+      "surfaces": 7,
+      "eligible_surfaces": 0,
+      "issue_stages": {
+        "access": 1,
+        "coverage": 8
+      }
+    }
+  ]
+}

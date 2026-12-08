@@ -28,11 +28,15 @@ curl --noproxy '*' http://127.0.0.1:38110/createdb
   --max-pages 60 --depth 3 --max-requests 500 --duration 90s
 ```
 
+`lab benchmark` runs the self-contained 69-case corpus; the `scan` command
+measures the selected Docker target. The nine-instance release score used
+separate scans with lab-specific seeds and sessions.
+
 `/createdb` is a one-time lab setup operation; the scanner excludes it. The
 maintainer release gate requires three independent nine-instance runs, the existing
 seven-app gate in each run, OpenAPI coverage in both VAmPI modes, the login
 control's expected behavior, and no scanner GET to
-`/createdb`. The [2026-12-08 sanitized record](../benchmarks/expanded-homelab-2026-12-08.json)
+`/createdb`. The [beta.5 release-binary record](../benchmarks/expanded-homelab-0.2.0-beta.5.json)
 shows 8 verified findings across the seven original apps in each run and 7
 indexed OpenAPI surfaces per VAmPI scan. Explicit login and object-access
 probes each produced a `potential` lead only in the vulnerable mode: TP 1,
@@ -40,7 +44,7 @@ FN 0, FP 0 for each case in each run. The object probe first confirms two
 distinct authenticated identities through a scoped session-check endpoint.
 Neither lead is a `verified` vulnerability claim. This is not a whole-app
 accuracy score.
-The [discovery audit](../benchmarks/discovery-audit-2026-12-08.json) records
+The [discovery audit](../benchmarks/discovery-audit-0.2.0-beta.5.json) records
 visited GET URLs, endpoints, eligible surfaces, request stages and issue counts
 for all 27 scans. Raw results are kept locally; the published record contains
 aggregate counts without target responses or session material.
@@ -63,10 +67,10 @@ from one bounded pass. The seven-app table below also gives request and memory
 measurements. Only two applications currently have validated challenge catalog
 denominators; their separate scores follow. Four are unscored and WebWolf is a
 helper app. A
-sanitized [result snapshot](../benchmarks/docker-homelab-2026-12-08-gate.json) records
+sanitized [result snapshot](../benchmarks/docker-homelab-0.2.0-beta.5.json) records
 image hashes, scan IDs and counts. Raw scan results remain in the ignored local
 Anubis data home. No percentage is inferred from a handful of selected cases.
-The [distribution gate record](../benchmarks/distribution-gate-2026-12-08.json)
+The [distribution gate record](../benchmarks/distribution-gate-0.2.0-beta.5.json)
 preserves the counts and timing for all three independent runs.
 
 | Lab and catalog unit | Completion | Found / total |
@@ -103,19 +107,19 @@ challenge dependencies were unavailable in this Docker environment.
 
 The two scored rows use different lab-provided units; do not add their
 numerators or compare the percentages as a scanner accuracy ranking. A fresh
-seven-app scan pass on 2026-12-08 at 23:28 WIB completed with `partial` status
+seven-app scan pass on 2026-12-08 at 23:39 WIB completed with `partial` status
 for every app.
 This is the third of three independent runs that passed the distribution gate:
 
 | Application | Requests | Wall time | Peak scanner RSS | Verified findings |
 | --- | ---: | ---: | ---: | ---: |
-| OWASP Juice Shop | 67 | 6.8 s | 44.5 MiB | 1 |
-| DVWA | 115 | 11.6 s | 23.5 MiB | 2 |
+| OWASP Juice Shop | 67 | 6.8 s | 42.8 MiB | 1 |
+| DVWA | 115 | 11.5 s | 28.4 MiB | 2 |
 | OWASP VulnerableApp | 73 | 7.3 s | 21.9 MiB | 1 |
-| WebGoat | 44 | 4.4 s | 24.4 MiB | 1 |
-| WebWolf | 38 | 3.8 s | 22.7 MiB | 0 |
+| WebGoat | 44 | 4.4 s | 24.0 MiB | 1 |
+| WebWolf | 38 | 3.8 s | 23.6 MiB | 0 |
 | bWAPP | 112 | 11.2 s | 25.8 MiB | 1 |
-| VulnNodeApp | 258 | 25.9 s | 25.3 MiB | 2 |
+| VulnNodeApp | 258 | 25.9 s | 25.9 MiB | 2 |
 
 Per-scan IDs and exact metrics are in the sanitized snapshot. Wall times and
 RSS were sampled from the Anubis process; application startup is excluded.
