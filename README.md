@@ -9,32 +9,25 @@ before scanning, watch the run, and reproduce every finding before reporting it.
 
 ## Homelab benchmark
 
-Seven Docker applications were scanned in the homelab. Two have a validated
-challenge catalog and can be scored; four await a catalog, and WebWolf is a
-helper application. Results below use Anubis `0.2.0-beta.4` (December 2026).
+One bounded run across all seven local Docker applications, measured on
+2026-12-07 with Anubis `0.2.0-beta.4`:
 
-| Lab | Completion | Found / total challenges |
+| Lab | Verified findings | Scan time |
 | --- | ---: | ---: |
-| DVWA | **10.5%** | **2/19** |
-| OWASP Juice Shop | **0%** | **0/100** |
-| OWASP VulnerableApp | Not scored | — |
-| WebGoat | Not scored | — |
-| WebWolf | N/A (helper app) | — |
-| bWAPP | Not scored | — |
-| VulnNodeApp | Not scored | — |
+| OWASP Juice Shop | **1** | 7.2 s |
+| DVWA | **2** | 11.9 s |
+| OWASP VulnerableApp | **0** | 8.1 s |
+| WebGoat | **0** | 5.3 s |
+| WebWolf (WebGoat helper) | **0** | 4.2 s |
+| bWAPP | **0** | 10.2 s |
+| VulnNodeApp | **2** | 26.0 s |
 
-**What the scores mean.** DVWA's numerator counts visible `low`-security modules
-with a verified finding; its denominator is the image's 19-module menu. Juice
-Shop uses its native scoreboard: zero of 100 Docker-enabled challenges changed
-to solved on a fresh instance. These are different measures, and both scans
-ended `partial`. The seven-app pass also produced verified findings in Juice
-Shop (1), DVWA (2), and VulnNodeApp (2); those finding counts are **not**
-challenge-completion scores. We will add percentages for the four unscored labs
-when their full challenge catalogs and scoring rules are validated.
-
-See the [method and seven-app evidence](docs/labs.md#docker-lab-scores),
+Times measure the Anubis process only. Every scan ended `partial`; zero verified
+findings does not mean zero vulnerabilities. Challenge-completion percentages
+are omitted here because a full, comparable challenge catalog is not yet
+validated for every application. See the [method and per-lab request/RSS data](docs/labs.md#docker-lab-scores),
 [sanitized snapshot](benchmarks/docker-homelab-2026-12-08.json), and
-[scoring script](scripts/benchmark-homelab.py). Recalculate from local artifacts:
+[reproduction script](scripts/benchmark-homelab.py). Recalculate from local artifacts:
 
 ```sh
 python3 scripts/benchmark-homelab.py

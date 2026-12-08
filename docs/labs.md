@@ -6,13 +6,16 @@ data. Negative controls are part of both measurements.
 
 ## Docker lab scores
 
-The README reports all seven scanned applications. Only two have validated
-whole-catalog denominators; four are unscored and WebWolf is a helper app. A
+The README reports verified findings and scan time for all seven applications
+from one bounded pass. The seven-app table below also gives request and memory
+measurements. Only two applications currently have validated challenge catalog
+denominators; their separate scores follow. Four are unscored and WebWolf is a
+helper app. A
 sanitized [result snapshot](../benchmarks/docker-homelab-2026-12-08.json) records
 image hashes, scan IDs and counts. Raw scan results remain in the ignored local
 Anubis data home. No percentage is inferred from a handful of selected cases.
 
-| Lab and unit | Percentage | Found / total |
+| Lab and catalog unit | Completion | Found / total |
 | --- | ---: | ---: |
 | DVWA, visible vulnerability modules at `low` security | 10.5% | 2/19 |
 | OWASP Juice Shop, Docker-enabled native scoreboard challenges | 0% | 0/100 |

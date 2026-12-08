@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print scored lab outcomes and seven-app scan evidence from local artifacts.
+"""Print seven-app benchmark and catalog notes from local artifacts.
 
 DVWA counts visible low-security modules with a matching verified finding.
 Juice Shop uses its native challenge scoreboard on a fresh Docker instance.
@@ -131,19 +131,23 @@ def main():
     juice = juice_score(juice_path)
     seven_path = args.seven_summary or latest_seven_summary(ROOT / "anubis-data/training")
     seven = seven_app_evidence(seven_path)
+    print("Lab | Verified findings | Scan time")
+    print("--- | ---: | ---:")
+    for name, key in (("OWASP Juice Shop", "juice-shop"), ("DVWA", "dvwa"),
+                      ("OWASP VulnerableApp", "vulnerableapp"), ("WebGoat", "webgoat"),
+                      ("WebWolf (WebGoat helper)", "webwolf"), ("bWAPP", "bwapp"),
+                      ("VulnNodeApp", "vulnnodeapp")):
+        row = seven[key]
+        print(f'{name} | {row["verified_findings"]} | {row["wall_seconds"]:.1f} s')
+    print("\nCatalog scores (different units; see docs/labs.md):")
     print("Lab | Completion | Found / catalog")
     print("--- | ---: | ---:")
     for name, row in (("DVWA", dvwa), ("OWASP Juice Shop", juice)):
         print(f'{name} | {round(100 * row["found"] / row["total"], 1):g}% | {row["found"]}/{row["total"]}')
-    for name, key in (("OWASP VulnerableApp", "vulnerableapp"), ("WebGoat", "webgoat"),
-                      ("WebWolf", "webwolf"), ("bWAPP", "bwapp"), ("VulnNodeApp", "vulnnodeapp")):
-        print(f'{name} | {"N/A (helper app)" if key == "webwolf" else "Not scored"} | —')
     print("DVWA verified modules:", ", ".join(dvwa["modules"]) or "none")
     print("DVWA result:", dvwa["result_path"], "status:", dvwa["scan_status"])
     print("Juice Shop scoreboard:", juice["summary_path"], "status:", juice["scan_status"])
     print("DVWA excludes undocumented issues; Juice Shop counts Docker-enabled scoreboard entries.")
-    print("Seven-app scan verified findings (not challenge scores):", ", ".join(
-        f'{name}={row["verified_findings"]}' for name, row in seven.items()))
     if args.json_out:
         report = {
             "date": dt.datetime.now(dt.timezone.utc).date().isoformat(),
