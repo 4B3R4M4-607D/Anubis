@@ -7,40 +7,39 @@ redacted evidence. It runs without an LLM service.
 **Status:** supervised beta for Linux/amd64. Confirm scope and request limits
 before scanning, watch the run, and reproduce every finding before reporting it.
 
-## Homelab benchmark
+## Docker homelab benchmark: 5 selected challenges
 
-**15/15 verified-positive fixtures detected (100%)** in Anubis's labelled local
-corpus. The full suite passed **69/69 cases** on 2026-12-08 with Anubis
-`0.2.0-beta.4`. The score describes this corpus, not a general vulnerability
-solve rate.
+**3/5 selected challenges produced a `verified` finding (60%)** on local Docker
+applications, measured 2026-12-08 with Anubis `0.2.0-beta.4`. All five produced
+a signal, but a `potential` lead does not count as verified or as an exploit.
 
-| Measured outcome | Result | What it counts |
-| --- | ---: | --- |
-| Verified-positive detection | **15/15 (100%)** | Intentionally vulnerable fixtures requiring a `verified` finding |
-| Verified-negative controls | **38/38 (100%)** | Cases that correctly produced no `verified` finding |
-| Reflection leads | 5/5 | Expected `potential` signals; browser XSS is not proven |
-| JSON echo observations | 1/1 | Expected `observation`; not a vulnerability claim |
-| Coverage and access gaps | 2/2 | Expected `partial` signals; not vulnerabilities |
-| All labelled expectations | **69/69 passed** | Positive and negative checks across the whole suite |
+| Application | Verified / selected | Detected / selected | Scan status |
+| --- | ---: | ---: | --- |
+| DVWA (`low`) | **2/3 (66.7%)** | 3/3 | `partial` |
+| OWASP Juice Shop | **1/1 (100%)** | 1/1 | `partial` |
+| WebGoat | **0/1 (0%)** | 1/1 | `partial` |
+| **Selected total** | **3/5 (60%)** | **5/5** | — |
 
-The 69 fixtures use deterministic in-memory HTTP, with no external target or
-managed tool. A separate [seven-app Docker replay](scripts/train-seven.py) on
-2026-12-07 reached 7/7 application entrypoints, but every scan remained
-`partial`; this is reachability, not a vulnerability-solve score. Do not compare
-the 15/15 figure with black-box pentest benchmarks or use it to claim a real
-application is secure. See the [case list and methodology](docs/labs.md),
-[fixture definitions](internal/lab/corpus.go), and
-[readiness limits](docs/readiness.md).
+The [fixed challenge list](scripts/benchmark-homelab.py) contains DVWA SQL
+injection, open redirect, and reflected-XSS lead; Juice Shop search SQL
+injection; and WebGoat SQL injection lesson 2. DVWA's XSS lead and WebGoat's
+boolean SQLi differential remained `potential`, so they are **not** counted as
+verified. The DVWA `impossible` XSS control produced no XSS lead, and the
+WebGoat prepared-statement control produced no SQLi lead.
 
-Reproduce the numbers from the repository root:
+This is a **selected, seeded, partly authenticated** challenge set. It is not a
+score for every DVWA/WebGoat/Juice Shop lesson, and `verified` is a scanner
+verdict, not completion of an exploit or business-impact proof. All scans were
+`partial`; four other Docker apps have no score in this benchmark. The
+[benchmark method and image IDs](docs/labs.md#docker-challenge-benchmark) state
+what was run. Recompute the table from local training artifacts with:
 
 ```sh
-make build
-./bin/anubis --home ./anubis-data lab benchmark
+python3 scripts/benchmark-homelab.py
 ```
 
-The command prints TP/FP/FN/TN for each signal class and writes a JSON result
-under the ignored `anubis-data/artifacts/` directory.
+The separate in-memory regression suite passed **69/69 labelled cases**. That
+number is a test-suite result, not a Docker-lab solve rate.
 
 ## Quick start
 

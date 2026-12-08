@@ -4,6 +4,57 @@ The labs are deterministic HTTP applications, not model training data. Their
 purpose is to expose detector blind spots and turn each fix into a regression
 case. A negative control is as important as a vulnerable application.
 
+## Docker challenge benchmark
+
+The README's Docker score is for **five named challenges**, not whole-application
+completion. [The scorer](../scripts/benchmark-homelab.py) fixes the denominator
+and matches each finding by title, route and parameter. A challenge counts as
+**verified** only for a matching `verified` finding; a `potential` finding is
+detected but not verified. The 2026-12-08 run scored DVWA 2/3, Juice Shop 1/1,
+and WebGoat 0/1 verified: **3/5 (60%)**. All five yielded a signal. Every scan
+was `partial`.
+
+| Application | Selected challenge | Result |
+| --- | --- | --- |
+| DVWA `low` | SQL injection at `/vulnerabilities/sqli/`, `id` | `verified` |
+| DVWA `low` | Open redirect at `/vulnerabilities/open_redirect/source/low.php`, `redirect` | `verified` |
+| DVWA `low` | Reflected-XSS lead at `/vulnerabilities/xss_r/`, `name` | `potential` only |
+| Juice Shop | Search SQL injection at `/rest/products/search`, `q` | `verified` |
+| WebGoat | SQL injection lesson 2 at `/WebGoat/SqlInjection/attack2`, `query` | `potential` only |
+
+DVWA `impossible` was a negative XSS control: it produced no matching XSS lead.
+WebGoat's prepared-statement lesson was a negative SQLi control: it produced no
+matching SQLi lead. Login and candidate endpoints were supplied by the training
+scripts; this is a guided local profile, not a no-hint black-box run. Anubis did
+not execute browser JavaScript or prove full exploit impact.
+
+The local images used in this measurement were DVWA
+`sha256:3ee612cf78bbccc98397775a2bb44ef5493914c7779112ab86f6f5c0961b9354`,
+Juice Shop
+`sha256:aacf3fd20e28435c76c152c48449d4f06e54e649cc7b7859e4e0823cb9a5548c`,
+and WebGoat
+`sha256:14015b0df3ca324d1bea36b6bc288c22f56d9363f51f6cd3d5028466c229ccc3`.
+The Compose file uses mutable `latest` tags, so a later pull can change the
+challenge implementation and score.
+
+To repeat the run, prepare the three local Docker applications and their lab
+accounts, install the pinned `parameter-special-chars` wordlist for Juice Shop,
+then run these commands from the repository root:
+
+```sh
+ANUBIS_TRAIN_ONLY=dvwa python3 scripts/train-seven.py
+ANUBIS_TRAIN_ONLY=dvwa ANUBIS_DVWA_SECURITY=impossible python3 scripts/train-seven.py
+ANUBIS_TRAIN_ONLY=juice-shop python3 scripts/train-seven.py
+python3 scripts/train-webgoat-sqli.py
+python3 scripts/benchmark-homelab.py
+```
+
+The scorer reads the latest matching local `summary.json` and `result.json`
+artifacts. Pass its `--dvwa-low`, `--dvwa-impossible`, `--juice-shop`, and
+`--webgoat` flags to select exact summary files. Those artifacts remain in the
+ignored private data home; the scorer prints which files it used. The other four
+Docker applications are not in this denominator.
+
 ## Current 69 scenarios
 
 | Family | Cases | Positive and negative variants |
