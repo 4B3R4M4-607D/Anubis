@@ -135,7 +135,7 @@ func discoverHTML(base string, body []byte) document {
 				if input.Type != html.ElementNode || hasAttr(input, "disabled") {
 					return
 				}
-				if input.Data != "input" && input.Data != "textarea" && input.Data != "select" {
+				if input.Data != "input" && input.Data != "textarea" && input.Data != "select" && input.Data != "button" {
 					return
 				}
 				name := attr(input, "name")
@@ -148,6 +148,19 @@ func discoverHTML(base string, body []byte) document {
 					return
 				}
 				typ := strings.ToLower(attr(input, "type"))
+				if input.Data == "button" {
+					// A named <button> is a successful control only when it submits
+					// the form. Its default type is submit, unlike an <input>.
+					if typ == "" || typ == "submit" {
+						value := attr(input, "value")
+						if len(value) > 256 || sensitiveInput(name) {
+							value = ""
+						}
+						names[name] = true
+						q.Add(name, value)
+					}
+					return
+				}
 				if typ == "password" || sensitiveInput(name) {
 					sensitive = true
 				}

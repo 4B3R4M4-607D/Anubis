@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-08",
+  "anubis_version": "0.2.0-beta.4",
+  "dvwa": {
+    "unit": "visible low-security vulnerability modules with a verified finding",
+    "found": 2,
+    "total": 19,
+    "percent": 10.53,
+    "verified_modules": [
+      "open_redirect",
+      "sqli"
+    ],
+    "image_id": "sha256:3ee612cf78bbccc98397775a2bb44ef5493914c7779112ab86f6f5c0961b9354",
+    "menu_sha256": "1d43260b986da87cf046a6f5584984b53887ef3a01f0e579f49b01b103229a42",
+    "scan_id": "75ac4e18bc480a8c2f5d33b1",
+    "scan_status": "partial",
+    "scan_requests": 116
+  },
+  "juice_shop": {
+    "unit": "Docker-enabled challenges newly solved on the native scoreboard",
+    "found": 0,
+    "total": 100,
+    "percent": 0.0,
+    "catalog_total": 118,
+    "docker_disabled": 18,
+    "image_id": "sha256:aacf3fd20e28435c76c152c48449d4f06e54e649cc7b7859e4e0823cb9a5548c",
+    "scan_id": "5782da139e2a6e0401c3f275",
+    "scan_status": "partial",
+    "scan_requests": 30
+  },
+  "seven_app_scan": {
+    "juice-shop": {
+      "scan_id": "c0d06c08ddd95b0032f24e36",
+      "status": "partial",
+      "requests": 67,
+      "verified_findings": 1,
+      "wall_seconds": 6.824,
+      "peak_rss_bytes": 40091648
+    },
+    "dvwa": {
+      "scan_id": "e613e1ef9547816555a52f71",
+      "status": "partial",
+      "requests": 116,
+      "verified_findings": 2,
+      "wall_seconds": 11.69,
+      "peak_rss_bytes": 25153536
+    },
+    "vulnerableapp": {
+      "scan_id": "02c478f9c327301c365f15af",
+      "status": "partial",
+      "requests": 73,
+      "verified_findings": 1,
+      "wall_seconds": 7.344,
+      "peak_rss_bytes": 21368832
+    },
+    "webgoat": {
+      "scan_id": "7e14ec0c3dbf2a2cc35613d9",
+      "status": "partial",
+      "requests": 44,
+      "verified_findings": 1,
+      "wall_seconds": 4.41,
+      "peak_rss_bytes": 22384640
+    },
+    "webwolf": {
+      "scan_id": "6c43a531681a6205ecaf7be2",
+      "status": "partial",
+      "requests": 38,
+      "verified_findings": 0,
+      "wall_seconds": 3.796,
+      "peak_rss_bytes": 22900736
+    },
+    "bwapp": {
+      "scan_id": "073b90871748c58a259533e5",
+      "status": "partial",
+      "requests": 112,
+      "verified_findings": 1,
+      "wall_seconds": 11.228,
+      "peak_rss_bytes": 28065792
+    },
+    "vulnnodeapp": {
+      "scan_id": "320afc564c9dfce35ac9dc20",
+      "status": "partial",
+      "requests": 258,
+      "verified_findings": 2,
+      "wall_seconds": 25.956,
+      "peak_rss_bytes": 24334336
+    }
+  },
+  "seven_app_note": "Verified finding counts are scan evidence, not challenge completion scores. Four applications lack a validated full challenge denominator; WebWolf is a helper application."
+}

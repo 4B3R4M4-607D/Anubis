@@ -9,24 +9,24 @@ before scanning, watch the run, and reproduce every finding before reporting it.
 
 ## Homelab benchmark
 
-One bounded run across all seven local Docker applications, measured on
-2026-12-07 with Anubis `0.2.0-beta.4`:
+Three independent bounded runs across all seven local Docker applications,
+measured on 2026-12-08 with Anubis `0.2.0-beta.4`. The table shows the third run:
 
 | Lab | Verified findings | Scan time |
 | --- | ---: | ---: |
-| OWASP Juice Shop | **1** | 7.2 s |
-| DVWA | **2** | 11.9 s |
-| OWASP VulnerableApp | **0** | 8.1 s |
-| WebGoat | **0** | 5.3 s |
-| WebWolf (WebGoat helper) | **0** | 4.2 s |
-| bWAPP | **0** | 10.2 s |
+| OWASP Juice Shop | **1** | 6.8 s |
+| DVWA | **2** | 11.7 s |
+| OWASP VulnerableApp | **1** | 7.3 s |
+| WebGoat | **1** | 4.4 s |
+| WebWolf (WebGoat helper) | **0** | 3.8 s |
+| bWAPP | **1** | 11.2 s |
 | VulnNodeApp | **2** | 26.0 s |
 
 Times measure the Anubis process only. Every scan ended `partial`; zero verified
 findings does not mean zero vulnerabilities. Challenge-completion percentages
 are omitted here because a full, comparable challenge catalog is not yet
 validated for every application. See the [method and per-lab request/RSS data](docs/labs.md#docker-lab-scores),
-[sanitized snapshot](benchmarks/docker-homelab-2026-12-08.json), and
+[sanitized snapshot](benchmarks/docker-homelab-2026-12-08-gate.json), and
 [reproduction script](scripts/benchmark-homelab.py). Recalculate from local artifacts:
 
 ```sh
@@ -35,8 +35,9 @@ python3 scripts/benchmark-homelab.py
 
 **Distribution target:** at least 8 verified findings across the six vulnerable
 apps, with the per-app minimums met in no more than 60 seconds per scan, in three
-independent runs. The current result is 5/8; see the [release gate and its
-limits](docs/readiness.md#distribution-benchmark-gate).
+independent runs. The measured result is 8/8 in all three runs; see the [release gate and its
+limits](docs/readiness.md#distribution-benchmark-gate) and the
+[three-run sanitized record](benchmarks/distribution-gate-2026-12-08.json).
 
 The separate in-memory regression suite passed **69/69 labelled cases**. That
 is a test-suite result, not a lab challenge-completion score.

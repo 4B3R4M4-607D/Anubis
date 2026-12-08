@@ -25,6 +25,17 @@ func TestHTMLBaseFormsAndRedaction(t *testing.T) {
 	}
 }
 
+func TestHTMLSubmitButtonIsIncludedInGETForm(t *testing.T) {
+	d := discoverHTML("https://lab.example/", []byte(`<form action="/search" method="GET"><input name="title"><button type="submit" name="action" value="search">Search</button><button type="button" name="cancel" value="yes">Cancel</button></form>`))
+	if len(d.Forms) != 1 {
+		t.Fatal(d.Forms)
+	}
+	u, err := url.Parse(d.Forms[0].URL)
+	if err != nil || u.Query().Get("title") != "anubis" || u.Query().Get("action") != "search" || u.Query().Has("cancel") {
+		t.Fatal(d.Forms[0])
+	}
+}
+
 func TestJavaScriptLiteralCases(t *testing.T) {
 	for _, tc := range []struct {
 		source string

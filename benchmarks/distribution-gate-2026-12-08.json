@@ -1,0 +1,202 @@
+{
+  "gate": "passed",
+  "required_runs": 3,
+  "max_scan_seconds": 60.0,
+  "runs": [
+    [
+      {
+        "service": "juice-shop",
+        "scan_id": "53ca64a52b103b96b9a40b10",
+        "verified_findings": 1,
+        "wall_seconds": 6.816,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 32
+      },
+      {
+        "service": "dvwa",
+        "scan_id": "2f42e2500743fd1e44a462bd",
+        "verified_findings": 2,
+        "wall_seconds": 11.646,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 60
+      },
+      {
+        "service": "vulnerableapp",
+        "scan_id": "c354c6924fd103b136eb7336",
+        "verified_findings": 1,
+        "wall_seconds": 7.339,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 13
+      },
+      {
+        "service": "webgoat",
+        "scan_id": "d237255bc20477c5fb532ed9",
+        "verified_findings": 1,
+        "wall_seconds": 4.395,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 30
+      },
+      {
+        "service": "webwolf",
+        "scan_id": "f760178a91840a1c208e549e",
+        "verified_findings": 0,
+        "wall_seconds": 3.797,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 27
+      },
+      {
+        "service": "bwapp",
+        "scan_id": "c6dafc58d62fc6a174da8da1",
+        "verified_findings": 1,
+        "wall_seconds": 11.25,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 50
+      },
+      {
+        "service": "vulnnodeapp",
+        "scan_id": "c078f55ad4a211d658ebcc31",
+        "verified_findings": 2,
+        "wall_seconds": 25.936,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 233
+      }
+    ],
+    [
+      {
+        "service": "juice-shop",
+        "scan_id": "0bfeb307e16315d896c06504",
+        "verified_findings": 1,
+        "wall_seconds": 6.819,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 32
+      },
+      {
+        "service": "dvwa",
+        "scan_id": "42487b8204e684a2d64f3fe2",
+        "verified_findings": 2,
+        "wall_seconds": 11.745,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 60
+      },
+      {
+        "service": "vulnerableapp",
+        "scan_id": "c5918692191ad2226617fd9d",
+        "verified_findings": 1,
+        "wall_seconds": 7.315,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 13
+      },
+      {
+        "service": "webgoat",
+        "scan_id": "f2806cedbb41f3b62f75acbe",
+        "verified_findings": 1,
+        "wall_seconds": 4.397,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 30
+      },
+      {
+        "service": "webwolf",
+        "scan_id": "832e32384ed38af1838b6fe4",
+        "verified_findings": 0,
+        "wall_seconds": 3.826,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 27
+      },
+      {
+        "service": "bwapp",
+        "scan_id": "0c7e583ce47c6b1fda919fc7",
+        "verified_findings": 1,
+        "wall_seconds": 11.283,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 50
+      },
+      {
+        "service": "vulnnodeapp",
+        "scan_id": "6faba7abc72f59e60c2f4e6e",
+        "verified_findings": 2,
+        "wall_seconds": 26.11,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 233
+      }
+    ],
+    [
+      {
+        "service": "juice-shop",
+        "scan_id": "c0d06c08ddd95b0032f24e36",
+        "verified_findings": 1,
+        "wall_seconds": 6.824,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 32
+      },
+      {
+        "service": "dvwa",
+        "scan_id": "e613e1ef9547816555a52f71",
+        "verified_findings": 2,
+        "wall_seconds": 11.69,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 60
+      },
+      {
+        "service": "vulnerableapp",
+        "scan_id": "02c478f9c327301c365f15af",
+        "verified_findings": 1,
+        "wall_seconds": 7.344,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 13
+      },
+      {
+        "service": "webgoat",
+        "scan_id": "7e14ec0c3dbf2a2cc35613d9",
+        "verified_findings": 1,
+        "wall_seconds": 4.41,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 30
+      },
+      {
+        "service": "webwolf",
+        "scan_id": "6c43a531681a6205ecaf7be2",
+        "verified_findings": 0,
+        "wall_seconds": 3.796,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 27
+      },
+      {
+        "service": "bwapp",
+        "scan_id": "073b90871748c58a259533e5",
+        "verified_findings": 1,
+        "wall_seconds": 11.228,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 50
+      },
+      {
+        "service": "vulnnodeapp",
+        "scan_id": "320afc564c9dfce35ac9dc20",
+        "verified_findings": 2,
+        "wall_seconds": 25.956,
+        "status": "partial",
+        "seed_reached": true,
+        "verify_requests": 233
+      }
+    ]
+  ]
+}

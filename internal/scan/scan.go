@@ -865,7 +865,7 @@ func (e *Engine) parameters(ctx context.Context, raw string, baseline response) 
 		original := *u
 		e.sqlInjection(ctx, sqlTarget{ContextID: "scan", Method: "GET", URL: raw, Values: original.Query(), Key: key, Baseline: baseline, BaselineKnown: true})
 		l := strings.ToLower(key)
-		if !(strings.Contains(l, "redirect") || l == "next" || l == "url" || l == "return" || l == "continue") {
+		if !(strings.Contains(l, "redirect") || l == "next" || l == "url" || l == "return" || l == "returnto" || l == "continue") {
 			continue
 		}
 		v = *u
@@ -879,7 +879,7 @@ func (e *Engine) parameters(ctx context.Context, raw string, baseline response) 
 			continue
 		}
 		location, er := resolve(v.String(), r.Header.Get("Location"))
-		if er != nil || location != external || r.Status < 300 || r.Status >= 400 {
+		if er != nil || !redirectMatchesProbe(location, external) || r.Status < 300 || r.Status >= 400 {
 			continue
 		}
 		control := *u
@@ -891,7 +891,7 @@ func (e *Engine) parameters(ctx context.Context, raw string, baseline response) 
 			e.fetchIssue("verification", raw, er)
 			continue
 		}
-		if c.Header.Get("Location") == external {
+		if redirectMatchesProbe(c.Header.Get("Location"), external) {
 			continue
 		}
 		confirm, er := e.http.verify(ctx, v.String())
@@ -900,7 +900,15 @@ func (e *Engine) parameters(ctx context.Context, raw string, baseline response) 
 			continue
 		}
 		if confirm.Status == r.Status && confirm.Header.Get("Location") == r.Header.Get("Location") {
-			e.add("verified", "low", "Parameter-controlled external HTTP redirect", v.String(), key, fmt.Sprintf("Two requests returned HTTP %d with Location %s; a relative-value control did not redirect there. External destination was never fetched.", r.Status, external))
+			e.add("verified", "low", "Parameter-controlled external HTTP redirect", v.String(), key, fmt.Sprintf("Two requests returned HTTP %d with an external Location at %s; a relative-value control did not redirect there. External destination was never fetched.", r.Status, external))
 		}
 	}
+}
+
+// Some applications append their own query fields to a user-supplied redirect.
+// The scheme, authority and path must still match the exact random probe; only
+// an added query string is accepted. This keeps the verification independent of
+// what a framework may append (including session or tracking parameters).
+func redirectMatchesProbe(location, probe string) bool {
+	return location == probe || strings.HasPrefix(location, probe+"?")
 }

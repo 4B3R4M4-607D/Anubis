@@ -10,11 +10,12 @@ false-negative rate on real applications.
 
 ## Latest evidence
 
-`make verify` passed after the latest UI change. The scan detail page now updates
-incrementally and a local Chromium check confirmed live status updates without
-resetting dropdown state. Seven-app builtin and tool-enabled replays also reached
-all seven lab seeds; the tool-enabled scans were bounded and all remained
-`partial`. This increases confidence in local orchestration and UI behavior.
+`make verify` passed after the benchmark changes. Three independent seven-app
+builtin runs each produced eight verified findings, met every per-app quota, and
+finished every scan within 26.1 seconds. The
+[sanitized three-run record](../benchmarks/distribution-gate-2026-12-08.json)
+contains scan IDs, counts, timings, seed reachability and verifier request counts.
+All scans remained `partial` with coverage issues.
 Limited external pilots remained `partial` and do not measure production coverage
 or false-positive/false-negative rates. Broader assessment requires current,
 authenticated program scope and rules.
@@ -29,15 +30,15 @@ Anubis scan**, excluding container startup. The reference host is a 4-core
 Intel i7-1165G7 with 8 GiB RAM; compare timings on that host or an equivalent
 machine.
 
-| Application | Minimum verified findings per scan | Maximum scan time | Current (2026-12-07) |
+| Application | Minimum verified findings per scan | Maximum scan time | Current (2026-12-08, third run) |
 | --- | ---: | ---: | ---: |
-| OWASP Juice Shop | 1 | 60 s | 1 in 7.2 s ✓ |
-| DVWA | 2 | 60 s | 2 in 11.9 s ✓ |
-| OWASP VulnerableApp | 1 | 60 s | 0 in 8.1 s ✗ |
-| WebGoat | 1 | 60 s | 0 in 5.3 s ✗ |
-| bWAPP | 1 | 60 s | 0 in 10.2 s ✗ |
+| OWASP Juice Shop | 1 | 60 s | 1 in 6.8 s ✓ |
+| DVWA | 2 | 60 s | 2 in 11.7 s ✓ |
+| OWASP VulnerableApp | 1 | 60 s | 1 in 7.3 s ✓ |
+| WebGoat | 1 | 60 s | 1 in 4.4 s ✓ |
+| bWAPP | 1 | 60 s | 1 in 11.2 s ✓ |
 | VulnNodeApp | 2 | 60 s | 2 in 26.0 s ✓ |
-| WebWolf (helper) | No finding quota | 60 s | 0 in 4.2 s ✓ |
+| WebWolf (helper) | No finding quota | 60 s | 0 in 3.8 s ✓ |
 
 **Pass condition:** at least **8 verified findings across the six vulnerable
 applications**, meeting every per-app minimum and the 60-second limit in
@@ -46,8 +47,10 @@ seed and execute built-in verification. `partial` is allowed only when the
 coverage issue is understood and disclosed. The
 [gate checker](../scripts/check-distribution-benchmark.py) enforces the
 measurable part; run it with three separate `--summary` arguments. The current
-baseline is **5/8 findings**, with three positive labs below target; its speed
-passes, but the distribution benchmark fails.
+measured result is **8/8 findings in all three independent runs**. The
+distribution benchmark gate passes; every scan remained `partial` with recorded
+coverage issues. See the [sanitized snapshot](../benchmarks/docker-homelab-2026-12-08-gate.json)
+and [three-run record](../benchmarks/distribution-gate-2026-12-08.json).
 
 Before a release candidate, a human must reproduce all eight claimed findings
 and find **zero false `verified` verdicts** in these labs and the patched

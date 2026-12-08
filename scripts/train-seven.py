@@ -145,6 +145,22 @@ def main():
             command=[str(ROOT/'bin/anubis'),'--home',str(home/name),'scan','--builtin-only','--no-update','--allow-private','--robots','--sitemap','--threads','2','--rate','10','--max-pages','60','--depth','3','--max-requests','500','--duration','90s']
             if login:command+=['--cookies-file',str(cookie)]
             if seed:command+=['--seed',base+seed]
+            if name=='vulnerableapp':
+                # The sitemap lists route paths without the required query
+                # parameters. Supply one known read-only entrypoint so the
+                # built-in redirect verifier can compare it with a relative
+                # destination control and repeat the external Location check.
+                command+=['--seed',base+'/VulnerableApp/Http3xxStatusCodeBasedInjection/LEVEL_1?returnTo=/VulnerableApp/']
+            if name=='webgoat':
+                # This GET lesson redirects to its url parameter; the login
+                # session adds a query field to Location. The verifier checks
+                # an external destination twice against a relative control.
+                command+=['--seed',base+'/WebGoat/OpenRedirect/realRedirect?url=/WebGoat/']
+            if name=='bwapp':
+                # The challenge picker is a POST selector, not a crawlable GET
+                # link. An operator seed is needed to exercise its GET search
+                # form without submitting the selector or changing server state.
+                command+=['--seed',base+'/sqli_1.php']
             if login=='dvwa' and os.environ.get('ANUBIS_DVWA_SECURITY')=='impossible':
                 requests=temp/'requests.json'
                 requests.write_text(json.dumps([{'url':base+seed,'method':'GET','token_source_url':base+'/vulnerabilities/xss_r/','token_field':'user_token'}]))

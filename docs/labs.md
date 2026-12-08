@@ -11,9 +11,11 @@ from one bounded pass. The seven-app table below also gives request and memory
 measurements. Only two applications currently have validated challenge catalog
 denominators; their separate scores follow. Four are unscored and WebWolf is a
 helper app. A
-sanitized [result snapshot](../benchmarks/docker-homelab-2026-12-08.json) records
+sanitized [result snapshot](../benchmarks/docker-homelab-2026-12-08-gate.json) records
 image hashes, scan IDs and counts. Raw scan results remain in the ignored local
 Anubis data home. No percentage is inferred from a handful of selected cases.
+The [distribution gate record](../benchmarks/distribution-gate-2026-12-08.json)
+preserves the counts and timing for all three independent runs.
 
 | Lab and catalog unit | Completion | Found / total |
 | --- | ---: | ---: |
@@ -49,17 +51,18 @@ challenge dependencies were unavailable in this Docker environment.
 
 The two scored rows use different lab-provided units; do not add their
 numerators or compare the percentages as a scanner accuracy ranking. A separate
-seven-app scan pass on 2026-12-07 completed with `partial` status for every app:
+seven-app scan pass on 2026-12-08 completed with `partial` status for every app.
+This is the third of three independent runs that passed the distribution gate:
 
 | Application | Requests | Wall time | Peak scanner RSS | Verified findings |
 | --- | ---: | ---: | ---: | ---: |
-| OWASP Juice Shop | 67 | 7.2 s | 48.2 MiB | 1 |
-| DVWA | 116 | 11.9 s | 25.8 MiB | 2 |
-| OWASP VulnerableApp | 69 | 8.1 s | 22.3 MiB | 0 |
-| WebGoat | 38 | 5.3 s | 21.3 MiB | 0 |
-| WebWolf | 38 | 4.2 s | 21.6 MiB | 0 |
-| bWAPP | 101 | 10.2 s | 23.2 MiB | 0 |
-| VulnNodeApp | 258 | 26.0 s | 24.9 MiB | 2 |
+| OWASP Juice Shop | 67 | 6.8 s | 38.2 MiB | 1 |
+| DVWA | 116 | 11.7 s | 24.0 MiB | 2 |
+| OWASP VulnerableApp | 73 | 7.3 s | 20.4 MiB | 1 |
+| WebGoat | 44 | 4.4 s | 21.3 MiB | 1 |
+| WebWolf | 38 | 3.8 s | 21.8 MiB | 0 |
+| bWAPP | 112 | 11.2 s | 26.8 MiB | 1 |
+| VulnNodeApp | 258 | 26.0 s | 23.2 MiB | 2 |
 
 Per-scan IDs and exact metrics are in the sanitized snapshot. Wall times and
 RSS were sampled from the Anubis process; application startup is excluded.

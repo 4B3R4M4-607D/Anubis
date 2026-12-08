@@ -28,6 +28,52 @@ func formNode(t *testing.T, markup string) *html.Node {
 	return form
 }
 
+func TestRedirectMatchesProbeWithApplicationQuery(t *testing.T) {
+	probe := "https://nonce.example.invalid/anubis"
+	for _, tc := range []struct {
+		location string
+		want     bool
+	}{
+		{probe, true},
+		{probe + "?tracking=1", true},
+		{probe + "/other", false},
+		{"https://nonce.example.invalid.evil/anubis?tracking=1", false},
+		{"https://other.example.invalid/anubis", false},
+		{"http://nonce.example.invalid/anubis", false},
+	} {
+		if got := redirectMatchesProbe(tc.location, probe); got != tc.want {
+			t.Errorf("redirectMatchesProbe(%q) = %t, want %t", tc.location, got, tc.want)
+		}
+	}
+}
+
+func TestReturnToRedirectVerifierAcceptsAddedQuery(t *testing.T) {
+	endpoint := "http://lab.example/redirect?returnTo=%2Flocal"
+	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000,
+		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			location := r.URL.Query().Get("returnTo")
+			if strings.HasPrefix(location, "https://") {
+				location += "?tracking=1"
+			}
+			return &http.Response{StatusCode: 302, Header: http.Header{"Location": []string{location}},
+				Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+		})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.result.ID = "redirecttest"
+	e.parameters(context.Background(), endpoint, response{Status: 302, Header: http.Header{"Location": []string{"/local"}}})
+	verified := 0
+	for _, finding := range e.result.Findings {
+		if finding.Status == "verified" && finding.Title == "Parameter-controlled external HTTP redirect" && finding.Parameter == "returnTo" {
+			verified++
+		}
+	}
+	if verified != 1 {
+		t.Fatalf("returnTo finding count = %d, want 1; findings=%+v", verified, e.result.Findings)
+	}
+}
+
 // A login form is coverage evidence only. These controls keep the signal narrow:
 // POST only, exactly one password field, an identity field, no registration intent.
 func TestHasLoginForm(t *testing.T) {
