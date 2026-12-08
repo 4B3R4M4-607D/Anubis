@@ -15,24 +15,28 @@ mode-specific controls. This is not a claim of commercial-scanner parity.
 
 ## Homelab benchmark
 
-Three fresh independent bounded runs across all seven local Docker applications,
+Three fresh independent bounded runs across all nine local Docker instances,
 measured on 2026-12-08 at 23:36–23:40 WIB with the exact Anubis
 `0.2.0-beta.5` release binary.
 The table shows the third run:
 
-| Lab | Verified findings | Scan time |
-| --- | ---: | ---: |
-| OWASP Juice Shop | **1** | 6.8 s |
-| DVWA | **2** | 11.5 s |
-| OWASP VulnerableApp | **1** | 7.3 s |
-| WebGoat | **1** | 4.4 s |
-| WebWolf (WebGoat helper) | **0** | 3.8 s |
-| bWAPP | **1** | 11.3 s |
-| VulnNodeApp | **2** | 25.9 s |
+| Lab instance | Verified findings | Potential API leads | Scan time |
+| --- | ---: | ---: | ---: |
+| OWASP Juice Shop | **1** | — | 6.8 s |
+| DVWA | **2** | — | 11.5 s |
+| OWASP VulnerableApp | **1** | — | 7.3 s |
+| WebGoat | **1** | — | 4.4 s |
+| WebWolf (WebGoat helper) | **0** | — | 3.8 s |
+| bWAPP | **1** | — | 11.3 s |
+| VulnNodeApp | **2** | — | 25.9 s |
+| VAmPI vulnerable mode | **0** | **2** | 1.9 s |
+| VAmPI mode-0 control | **0** | **0** | 1.8 s |
 
-Times measure the Anubis process only. The seven scans took 71.1 seconds
-per sequential run; the 60-second gate applies to each application scan.
-Every scan ended `partial`; zero verified
+Times measure the Anubis process only. All nine scans took about 74.8 seconds
+per sequential run; the seven-app subset took 71.1 seconds. The 60-second gate
+applies to each application scan. VAmPI's two API leads are `potential`, so they
+do not increase the total of eight `verified` findings. Every scan ended
+`partial`; zero verified
 findings does not mean zero vulnerabilities. Challenge-completion percentages
 are omitted here because a full, comparable challenge catalog is not yet
 validated for every application. See the [method and per-lab request/RSS data](docs/labs.md#docker-lab-scores),
@@ -49,7 +53,7 @@ independent runs. The fresh measured result is 8/8 in all three runs. In the
 nine-instance extension, two VAmPI API probes produced `potential` leads only
 in the vulnerable mode in every run. See the [release gate and its
 limits](docs/readiness.md#distribution-benchmark-gate) and the
-[three-run sanitized record](benchmarks/distribution-gate-0.2.0-beta.5.json).
+[three-run nine-instance record](benchmarks/expanded-homelab-0.2.0-beta.5.json).
 
 The separate in-memory regression suite passed **69/69 labelled cases**. That
 is a test-suite result, not a lab challenge-completion score.

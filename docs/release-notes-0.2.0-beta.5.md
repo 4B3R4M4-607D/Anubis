@@ -34,6 +34,18 @@ accuracy. The [distribution record](../benchmarks/distribution-gate-0.2.0-beta.5
 [discovery audit](../benchmarks/discovery-audit-0.2.0-beta.5.json) include the
 release binary and archive hashes.
 
+| Lab instance | Verified | Potential API leads | Third-run scan time |
+| --- | ---: | ---: | ---: |
+| OWASP Juice Shop | 1 | — | 6.8 s |
+| DVWA | 2 | — | 11.5 s |
+| OWASP VulnerableApp | 1 | — | 7.3 s |
+| WebGoat | 1 | — | 4.4 s |
+| WebWolf | 0 | — | 3.8 s |
+| bWAPP | 1 | — | 11.3 s |
+| VulnNodeApp | 2 | — | 25.9 s |
+| VAmPI vulnerable mode | 0 | 2 | 1.9 s |
+| VAmPI mode-0 control | 0 | 0 | 1.8 s |
+
 The released binary also passed `anubis lab benchmark`: 69 passed, 0 failed.
 Its cases are synthetic fixtures, separate from the Docker score.
 

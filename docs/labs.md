@@ -62,8 +62,8 @@ healthcheck result is not treated as a scanner verdict.
 
 ## Docker lab scores
 
-The README reports verified findings and scan time for all seven applications
-from one bounded pass. The seven-app table below also gives request and memory
+The README reports verified findings, API leads and scan time for all nine
+instances from one bounded pass. The seven-app table below also gives request and memory
 measurements. Only two applications currently have validated challenge catalog
 denominators; their separate scores follow. Four are unscored and WebWolf is a
 helper app. A
