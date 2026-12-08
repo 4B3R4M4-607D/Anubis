@@ -35,11 +35,11 @@ Every scan ended `partial`; zero verified
 findings does not mean zero vulnerabilities. Challenge-completion percentages
 are omitted here because a full, comparable challenge catalog is not yet
 validated for every application. See the [method and per-lab request/RSS data](docs/labs.md#docker-lab-scores),
-[sanitized snapshot](benchmarks/docker-homelab-2026-12-08-gate.json), and
-[reproduction script](scripts/benchmark-homelab.py). Recalculate from local artifacts:
+[sanitized snapshot](benchmarks/docker-homelab-2026-12-08-gate.json). To run
+the engine's self-contained labelled benchmark directly:
 
 ```sh
-python3 scripts/benchmark-homelab.py
+./bin/anubis lab benchmark
 ```
 
 **Distribution target:** at least 8 verified findings across the six vulnerable
@@ -64,7 +64,7 @@ make build
 ./bin/anubis version
 ```
 
-A [Linux/amd64 release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.4)
+A [Linux/amd64 release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.5)
 are also available. The archive is unsigned and uses CGO; check the checksum
 before installing it.
 

@@ -21,8 +21,9 @@ check:
 	go vet ./...
 	go test -race ./...
 
-verify:
-	./scripts/verify-readiness.sh
+verify: check release
+	@bench_home=$$(mktemp -d); trap 'rm -rf "$$bench_home"' EXIT; ./bin/anubis --home "$$bench_home" lab benchmark
+	cd dist && sha256sum -c SHA256SUMS
 
 # Release tarball for the host architecture. CGO is required for the bundled
 # SQLite driver, so cross-architecture builds need that platform's C toolchain.

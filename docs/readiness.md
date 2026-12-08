@@ -36,8 +36,8 @@ authenticated program scope and rules.
 ## Distribution benchmark gate
 
 This is Anubis's **internal release target**, not an OWASP pass mark. It uses
-the same bounded, authenticated/seeded seven-app Docker profile as
-[`train-seven.py`](../scripts/train-seven.py): two workers, 10 requests/second,
+the same bounded, authenticated/seeded seven-app Docker profile: two workers,
+10 requests/second,
 at most 500 requests and 90 seconds per application. Timing is the **whole
 Anubis scan**, excluding container startup. The reference host is a 4-core
 Intel i7-1165G7 with 8 GiB RAM; compare timings on that host or an equivalent
@@ -57,9 +57,8 @@ machine.
 applications**, meeting every per-app minimum and the 60-second limit in
 **three independent runs**. Each run must reach its configured
 seed and execute built-in verification. `partial` is allowed only when the
-coverage issue is understood and disclosed. The
-[gate checker](../scripts/check-distribution-benchmark.py) enforces the
-measurable part; run it with three separate `--summary` arguments. Gate schema
+coverage issue is understood and disclosed. The maintainer's release gate
+checks the raw scan artifacts from three separate runs. Gate schema
 v3 also requires the eight reviewed finding identities (title, endpoint path,
 parameter), matching evidence records, no duplicate or unreviewed verified
 findings, coherent request accounting within the 500-request cap, and a finite

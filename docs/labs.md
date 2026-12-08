@@ -15,27 +15,21 @@ The vulnerable instance is at `127.0.0.1:38109`; the mode-0 instance is at
 `127.0.0.1:38110`. VAmPI documents that some routes remain vulnerable in mode
 0, so this pair is a negative control **only for the two explicitly tested cases**.
 
-Start all existing applications and the API pair with:
+Start the Docker applications, then run the built-in benchmark or scan an
+explicit lab target directly with the engine:
 
 ```sh
 docker compose -f lab/docker/compose.yaml --profile extended --profile legacy --profile source --profile api up -d
 curl --noproxy '*' http://127.0.0.1:38109/createdb
 curl --noproxy '*' http://127.0.0.1:38110/createdb
-make build
-python3 scripts/train-seven.py
-python3 scripts/benchmark-vampi.py
-# Repeat the two commands above three times, collecting each summary path.
-python3 scripts/benchmark-expanded.py \
-  --seven-summary anubis-data/training/<seven-run-1>/summary.json \
-  --seven-summary anubis-data/training/<seven-run-2>/summary.json \
-  --seven-summary anubis-data/training/<seven-run-3>/summary.json \
-  --vampi-summary anubis-data/training/<vampi-run-1>/summary.json \
-  --vampi-summary anubis-data/training/<vampi-run-2>/summary.json \
-  --vampi-summary anubis-data/training/<vampi-run-3>/summary.json
+./bin/anubis lab benchmark
+./bin/anubis scan --target http://127.0.0.1:38101/ --allow-private \
+  --builtin-only --no-update --threads 2 --rate 10 \
+  --max-pages 60 --depth 3 --max-requests 500 --duration 90s
 ```
 
 `/createdb` is a one-time lab setup operation; the scanner excludes it. The
-expanded checker requires three independent nine-instance runs, the existing
+maintainer release gate requires three independent nine-instance runs, the existing
 seven-app gate in each run, OpenAPI coverage in both VAmPI modes, the login
 control's expected behavior, and no scanner GET to
 `/createdb`. The [2026-12-08 sanitized record](../benchmarks/expanded-homelab-2026-12-08.json)
@@ -48,8 +42,8 @@ Neither lead is a `verified` vulnerability claim. This is not a whole-app
 accuracy score.
 The [discovery audit](../benchmarks/discovery-audit-2026-12-08.json) records
 visited GET URLs, endpoints, eligible surfaces, request stages and issue counts
-for all 27 scans. Reproduce it from local raw artifacts with
-`python3 scripts/audit-discovery-coverage.py --output benchmarks/discovery-audit-2026-12-08.json`.
+for all 27 scans. Raw results are kept locally; the published record contains
+aggregate counts without target responses or session material.
 Each service's counts were identical in the three runs, but every scan was
 `partial`. These are observed counts; the labs have no labelled inventory of
 all reachable routes, so they cannot be converted to discovery recall.
@@ -90,7 +84,7 @@ preserves the counts and timing for all three independent runs.
 Its vulnerability menu contains 19 visible modules. An authenticated,
 `builtin-only` local scan made 116 requests and produced `verified` findings in
 two module paths: SQL injection and open redirect. It ended `partial`. The
-[scorer](../scripts/benchmark-homelab.py) counts distinct visible modules with
+score counts distinct visible modules with
 at least one `verified` finding. Other security levels and DVWA's intentionally
 [undocumented vulnerabilities](https://github.com/digininja/DVWA/blob/master/README.md)
 are outside this denominator, so 2/19 is a **visible-module score**, not the
@@ -98,7 +92,7 @@ fraction of every vulnerability in DVWA.
 
 **Juice Shop.** The exact local image used was
 `sha256:aacf3fd20e28435c76c152c48449d4f06e54e649cc7b7859e4e0823cb9a5548c`.
-The [scoreboard runner](../scripts/benchmark-juice-scoreboard.py) starts a new
+The maintainer's scoreboard run starts a new
 container, reads `/api/Challenges`, runs one anonymous root scan with built-in
 checks, then reads the native scoreboard again and stops the container. The
 catalog contained 118 entries; 18 were marked disabled in Docker. Of the 100
@@ -133,19 +127,11 @@ version-pinned full catalog with a mapping from scanner evidence to challenges.
 The older five-case selected-challenge exercise was removed from the README
 because it could not serve as a whole-lab denominator.
 
-To rerun with the same local images, prepare DVWA and its database/login, then:
-
-```sh
-ANUBIS_TRAIN_ONLY=dvwa python3 scripts/train-seven.py
-python3 scripts/benchmark-juice-scoreboard.py --image sha256:aacf3fd20e28435c76c152c48449d4f06e54e649cc7b7859e4e0823cb9a5548c
-python3 scripts/benchmark-homelab.py
-```
-
-The first command uses the prepared local DVWA Compose lab. The Juice Shop
-runner creates its own fresh container. The final command selects the latest
-matching local artifacts; pass `--dvwa-summary` and `--juice-summary` to select
-exact files. Both scripts score only local data and publish no sessions or raw
-responses. Use `--seven-summary` to pin the seven-app evidence file.
+To measure your own Docker lab, prepare its login/session, then run `anubis scan`
+against each explicitly authorized target with the same bounded flags. The
+release record is a maintainer measurement using seeded, authenticated lab
+sessions; `anubis lab benchmark` is a separate self-contained 69-case fixture
+benchmark. It does not claim the nine-app Docker score.
 
 ## Current 69 scenarios
 
@@ -200,8 +186,7 @@ result cannot pass a negative case: requests must complete and fetch endpoints.
 
 `lab test` stores one fixture scan in SQLite and exports evidence. `lab serve`
 defaults to 127.0.0.1:38108; it can be used for curl or scanner integration when the
-host allows sockets. No Docker or sudo is needed. `bash scripts/test-live-lab.sh`
-performs a real-loopback smoke test when run outside the restricted sandbox.
+host allows sockets. No Docker or sudo is needed for the 69-case benchmark.
 
 ## Quality boundary
 
