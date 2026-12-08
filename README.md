@@ -13,10 +13,10 @@ Measured on 2026-12-08 with Anubis `0.2.0-beta.4`. The denominator is the
 lab's full **defined unit** for the tested configuration, rather than a subset
 chosen from scanner findings.
 
-| Nama lab | Persentase | Ditemukan / total unit lab |
+| Nama Lab | Persentase | Jumlah Vuln Ditemukan / Jumlah Challenge atau Vuln di Lab |
 | --- | ---: | ---: |
-| DVWA (`low`, 19 visible vulnerability modules) | **10.5%** | **2/19** |
-| OWASP Juice Shop (100 Docker-enabled scoreboard challenges) | **0%** | **0/100** |
+| DVWA | **10.5%** | **2/19** |
+| OWASP Juice Shop | **0%** | **0/100** |
 
 DVWA's 2 means two distinct modules produced a `verified` finding: SQL injection
 and open redirect. Its 19 is the complete **visible menu** in the tested image;
