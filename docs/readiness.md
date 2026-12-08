@@ -19,6 +19,45 @@ Limited external pilots remained `partial` and do not measure production coverag
 or false-positive/false-negative rates. Broader assessment requires current,
 authenticated program scope and rules.
 
+## Distribution benchmark gate
+
+This is Anubis's **internal release target**, not an OWASP pass mark. It uses
+the same bounded, authenticated/seeded seven-app Docker profile as
+[`train-seven.py`](../scripts/train-seven.py): two workers, 10 requests/second,
+at most 500 requests and 90 seconds per application. Timing is the **whole
+Anubis scan**, excluding container startup. The reference host is a 4-core
+Intel i7-1165G7 with 8 GiB RAM; compare timings on that host or an equivalent
+machine.
+
+| Application | Minimum verified findings per scan | Maximum scan time | Current (2026-12-07) |
+| --- | ---: | ---: | ---: |
+| OWASP Juice Shop | 1 | 60 s | 1 in 7.2 s ✓ |
+| DVWA | 2 | 60 s | 2 in 11.9 s ✓ |
+| OWASP VulnerableApp | 1 | 60 s | 0 in 8.1 s ✗ |
+| WebGoat | 1 | 60 s | 0 in 5.3 s ✗ |
+| bWAPP | 1 | 60 s | 0 in 10.2 s ✗ |
+| VulnNodeApp | 2 | 60 s | 2 in 26.0 s ✓ |
+| WebWolf (helper) | No finding quota | 60 s | 0 in 4.2 s ✓ |
+
+**Pass condition:** at least **8 verified findings across the six vulnerable
+applications**, meeting every per-app minimum and the 60-second limit in
+**three independent runs**. Each run must reach its configured
+seed and execute built-in verification. `partial` is allowed only when the
+coverage issue is understood and disclosed. The
+[gate checker](../scripts/check-distribution-benchmark.py) enforces the
+measurable part; run it with three separate `--summary` arguments. The current
+baseline is **5/8 findings**, with three positive labs below target; its speed
+passes, but the distribution benchmark fails.
+
+Before a release candidate, a human must reproduce all eight claimed findings
+and find **zero false `verified` verdicts** in these labs and the patched
+controls. `make verify` and the package/checksum gate must pass on the release
+commit. These requirements reflect the need to measure both true and false
+positives, as in the [OWASP Benchmark scoring model](https://owasp.org/projects/benchmark?tab=scoring).
+Passing this local gate is necessary to promote Anubis beyond the current
+supervised Linux/amd64 beta. It does not validate unattended scans or
+real-world detection accuracy.
+
 ## 1. Go / no-go by engagement type
 
 | Engagement | Decision | Conditions |

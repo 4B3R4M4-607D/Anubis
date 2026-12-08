@@ -33,6 +33,11 @@ validated for every application. See the [method and per-lab request/RSS data](d
 python3 scripts/benchmark-homelab.py
 ```
 
+**Distribution target:** at least 8 verified findings across the six vulnerable
+apps, with the per-app minimums met in no more than 60 seconds per scan, in three
+independent runs. The current result is 5/8; see the [release gate and its
+limits](docs/readiness.md#distribution-benchmark-gate).
+
 The separate in-memory regression suite passed **69/69 labelled cases**. That
 is a test-suite result, not a lab challenge-completion score.
 
