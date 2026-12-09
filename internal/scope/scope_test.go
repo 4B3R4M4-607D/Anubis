@@ -82,3 +82,19 @@ func TestInvalidRules(t *testing.T) {
 		}
 	}
 }
+
+func TestOfflineBareHostCandidateUsesHTTPSAndExclusions(t *testing.T) {
+	p, err := New([]string{"*.example.com"}, []string{"private.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		input   string
+		allowed bool
+	}{{"api.example.com", true}, {"private.example.com", false}, {"https://api.example.com/path", true}, {"api.example.com/path", false}} {
+		ok, _ := p.AllowsCandidate(tc.input)
+		if ok != tc.allowed {
+			t.Fatalf("candidate %q allowed=%v", tc.input, ok)
+		}
+	}
+}

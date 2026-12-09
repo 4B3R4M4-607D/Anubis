@@ -21,13 +21,13 @@ files and WPScan. Request-file examples are in the
 ## 1. Install the release
 
 Download the Linux/amd64 archive and `SHA256SUMS` from the
-[beta.6 release](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.6).
+[beta.7 release](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.7).
 Run these commands in the download directory:
 
 ```sh
 sha256sum -c SHA256SUMS
 mkdir -p "$HOME/opt/anubis"
-tar -C "$HOME/opt/anubis" -xzf anubis_0.2.0-beta.6_linux_amd64.tar.gz
+tar -C "$HOME/opt/anubis" -xzf anubis_0.2.0-beta.7_linux_amd64.tar.gz
 export PATH="$HOME/opt/anubis:$PATH"
 export ANUBIS_HOME="$HOME/.local/share/anubis"
 
@@ -36,14 +36,14 @@ anubis --home "$ANUBIS_HOME" init
 ```
 
 Installation is user-local and needs no sudo. This first path uses built-in
-checks, so it does not install external tools, templates or wordlists.
+checks, so it does not install external plugins, templates or wordlists.
 
-Tool binaries and dependencies are shared between data homes. The default shared
-store is `$XDG_DATA_HOME/anubis/tools` (`~/.local/share/anubis/tools`); override
-it with an absolute `ANUBIS_TOOL_HOME`. Reports and databases remain under the
-selected `ANUBIS_HOME`.
+Plugin binaries and dependencies are shared between data homes. The default shared
+store is `$XDG_DATA_HOME/anubis/plugins` (`~/.local/share/anubis/plugins`); override
+it with an absolute `ANUBIS_PLUGIN_HOME`. Existing `anubis/tools` stores are reused. Reports and databases remain
+under the selected `ANUBIS_HOME`.
 
-The `--home` value stores results for this example. Managed tool installations,
+The `--home` value stores results for this example. Managed plugin installations,
 when enabled later, use a separate shared user-local store. See
 [operations](operations.md#2-private-data-home).
 

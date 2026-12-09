@@ -138,7 +138,7 @@ func (m Manager) Install(ctx context.Context, name string) (Lock, error) {
 	}
 	repo, ok := repos[name]
 	if !ok {
-		return Lock{}, fmt.Errorf("%s requires a managed Python environment; use tools import for an existing working launcher", name)
+		return Lock{}, fmt.Errorf("%s requires a managed Python environment; use plugins import for an existing working launcher", name)
 	}
 	guard, e := acquire(m.Dir)
 	if e != nil {

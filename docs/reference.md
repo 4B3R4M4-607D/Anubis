@@ -35,10 +35,10 @@ anubis scan --target https://app.example.com \
 | Flag | Meaning |
 | --- | --- |
 | `--threads`, `--rate` | Maximum concurrency and requests per second |
-| `--max-requests` | Total request cap across crawl, retries, tools and verification |
+| `--max-requests` | Total request cap across crawl, retries, plugins and verification |
 | `--max-pages`, `--depth` | Built-in crawler page count and followed-link depth |
 | `--duration` | Maximum scan time |
-| `--builtin-only --no-update` | Built-in checks without managed scanner tools or downloads; `--browser-crawl` still launches Chromium when selected |
+| `--builtin-only --no-update` | Built-in checks without managed scanner plugins or downloads; `--browser-crawl` still launches Chromium when selected |
 | `--browser-crawl` | Optional Chromium DOM link discovery through the scoped request gateway; requires Chromium, `--max-requests >= 40`, `--max-pages >= 1` and positive `--duration` |
 | `--browser-binary` | Explicit Chromium executable for `--browser-crawl` |
 
@@ -117,7 +117,7 @@ with download and confirmed single or multi selection deletion, and per-scan sit
 shows scan diagrams and recent engine activity. Report deletion removes a
 finished scan's database rows and exported files; active scans are protected.
 It launches the same engine as `anubis scan`; CLI workflows remain usable.
-External scanner tools are opt-in per profile, and saved headers stay in private
+External scanner plugins are opt-in per profile, and saved headers stay in private
 profile files rather than appearing in the browser after save.
 Exit code `0` means the command completed, not that a target is safe. `--fail-on`
 can make a completed scan exit nonzero for selected finding classes after results
@@ -131,7 +131,11 @@ anubis scan --resume-from SCAN_ID
 
 Resume starts a new builtin-only scan from saved pending GET URLs. It restores
 scope but requires private session inputs again. It does not replay POSTs,
-workflows, request files or external tools. For an eligible completed anonymous
+workflows, request files or external plugins. For an eligible completed anonymous
 crawl, `--resume-semgrep` can reuse unchanged Semgrep results; the scanner checks
 scope, asset bytes, tool version, rules and output digest before reuse. Review
 coverage issues for anything it could not restore.
+
+## Remote UI
+
+Set private credentials with `anubis auth set --user NAME --password-stdin`. For a VPS, run `anubis serve --listen 0.0.0.0:6969 --self-signed --tls-host PUBLIC_IP_OR_DNS`. The generated certificate and key are stored under `<ANUBIS_HOME>/ui/tls/` and reused. The certificate is self-signed, so clients must trust it explicitly. You can instead supply `--tls-cert CERT --tls-key KEY`. Public binding without TLS is rejected. `ANUBIS_CPU_WORKERS` sets Go CPU workers; otherwise Anubis uses half the available workers unless `GOMAXPROCS` is explicitly set.

@@ -15,7 +15,7 @@ import (
 	"anubis/internal/wordlists"
 )
 
-func toolsCommand(ctx context.Context, args []string, paths config.Paths, out, errOut io.Writer) error {
+func pluginsCommand(ctx context.Context, args []string, paths config.Paths, out, errOut io.Writer) error {
 	if len(args) == 0 {
 		return fmt.Errorf("usage: anubis plugins status|install|update|import|rollback")
 	}
@@ -42,7 +42,7 @@ func toolsCommand(ctx context.Context, args []string, paths config.Paths, out, e
 		return json.NewEncoder(out).Encode(statuses)
 	case "install", "update":
 		if len(args) < 2 {
-			return fmt.Errorf("specify tool names or all")
+			return fmt.Errorf("specify plugin names or all")
 		}
 		names := args[1:]
 		if len(names) == 1 && names[0] == "all" {
@@ -62,13 +62,13 @@ func toolsCommand(ctx context.Context, args []string, paths config.Paths, out, e
 			fmt.Fprintf(out, "[toolchain] %s %s ready\n", lock.Name, lock.Version)
 		}
 		if failures > 0 {
-			return fmt.Errorf("%d tool installations/updates failed; previous versions retained", failures)
+			return fmt.Errorf("%d plugin installations/updates failed; previous versions retained", failures)
 		}
 		return nil
 	case "import":
 		fs := flag.NewFlagSet("plugins import", flag.ContinueOnError)
 		fs.SetOutput(errOut)
-		name := fs.String("name", "", "approved tool name")
+		name := fs.String("name", "", "approved plugin name")
 		source := fs.String("path", "", "existing executable")
 		if e := fs.Parse(args[1:]); e != nil {
 			return e

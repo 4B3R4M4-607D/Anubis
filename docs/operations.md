@@ -40,8 +40,8 @@ anubis templates update       # pinned Nuclei snapshot with recorded digest
 
 Keep one data home per engagement when evidence must stay separated. Managed
 tools and their language dependencies are shared across those homes from
-`$XDG_DATA_HOME/anubis/tools` (override with absolute `ANUBIS_TOOL_HOME`). The
-`anubis-data/` directory in this repository is a development lab home, not an
+`$XDG_DATA_HOME/anubis/plugins` (override with absolute `ANUBIS_PLUGIN_HOME`). Existing `anubis/tools` stores are reused.
+The `anubis-data/` directory in this repository is a development lab home, not an
 engagement home. Existing `<ANUBIS_HOME>/tools` directories are not automatically
 deleted or migrated.
 

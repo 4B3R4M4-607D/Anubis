@@ -16,7 +16,7 @@ rate against the current authorization before sending requests. Commands assume
 ## Optional: enable managed checks
 
 ```sh
-anubis --home "$ANUBIS_HOME" tools install all
+anubis --home "$ANUBIS_HOME" plugins install all
 anubis --home "$ANUBIS_HOME" templates update
 anubis --home "$ANUBIS_HOME" doctor
 ```

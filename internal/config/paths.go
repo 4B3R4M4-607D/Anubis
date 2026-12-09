@@ -34,10 +34,13 @@ func Resolve(root string) (Paths, error) {
 	if err != nil {
 		return Paths{}, err
 	}
-	toolRoot := os.Getenv("ANUBIS_TOOL_HOME")
+	toolRoot := os.Getenv("ANUBIS_PLUGIN_HOME")
+	if toolRoot == "" {
+		toolRoot = os.Getenv("ANUBIS_TOOL_HOME")
+	} // legacy installations
 	if toolRoot != "" {
 		if !filepath.IsAbs(toolRoot) {
-			return Paths{}, fmt.Errorf("ANUBIS_TOOL_HOME must be absolute")
+			return Paths{}, fmt.Errorf("plugin home must be absolute")
 		}
 	} else {
 		base := os.Getenv("XDG_DATA_HOME")
@@ -51,7 +54,11 @@ func Resolve(root string) (Paths, error) {
 		if !filepath.IsAbs(base) {
 			return Paths{}, fmt.Errorf("XDG_DATA_HOME must be absolute")
 		}
-		toolRoot = filepath.Join(base, "anubis", "tools")
+		toolRoot = filepath.Join(base, "anubis", "plugins")
+		legacy := filepath.Join(base, "anubis", "tools")
+		if _, err := os.Stat(legacy); err == nil {
+			toolRoot = legacy
+		}
 	}
 	toolRoot, err = filepath.Abs(toolRoot)
 	if err != nil {

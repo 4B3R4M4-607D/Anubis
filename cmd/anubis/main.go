@@ -5,16 +5,44 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"runtime"
+	"strconv"
 	"syscall"
 
 	"anubis/internal/cli"
 )
 
 func main() {
+	if err := configureCPU(); err != nil {
+		fmt.Fprintln(os.Stderr, "anubis:", err)
+		os.Exit(1)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := cli.Run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "anubis:", err)
 		os.Exit(1)
 	}
+}
+
+func configureCPU() error {
+	if raw := os.Getenv("ANUBIS_CPU_WORKERS"); raw != "" {
+		workers, err := strconv.Atoi(raw)
+		if err != nil || workers < 1 {
+			return fmt.Errorf("ANUBIS_CPU_WORKERS must be a positive integer")
+		}
+		runtime.GOMAXPROCS(workers)
+		return nil
+	}
+	if os.Getenv("GOMAXPROCS") == "" {
+		runtime.GOMAXPROCS(halfWorkers(runtime.GOMAXPROCS(0)))
+	}
+	return nil
+}
+
+func halfWorkers(available int) int {
+	if available < 2 {
+		return 1
+	}
+	return (available + 1) / 2
 }

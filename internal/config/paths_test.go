@@ -17,14 +17,14 @@ func TestHomePrecedenceAndPermissions(t *testing.T) {
 	if p.Root != filepath.Join(root, "explicit") {
 		t.Fatal(p)
 	}
-	if p.Tools != filepath.Join(root, "xdg", "anubis", "tools") {
+	if p.Tools != filepath.Join(root, "xdg", "anubis", "plugins") {
 		t.Fatalf("explicit data home isolated shared tools: %+v", p)
 	}
 	p, e = Resolve("")
 	if e != nil || p.Root != filepath.Join(root, "env") {
 		t.Fatal(p, e)
 	}
-	if p.Tools != filepath.Join(root, "xdg", "anubis", "tools") {
+	if p.Tools != filepath.Join(root, "xdg", "anubis", "plugins") {
 		t.Fatalf("ANUBIS_HOME isolated shared tools: %+v", p)
 	}
 	t.Setenv("ANUBIS_HOME", "")
@@ -65,5 +65,26 @@ func TestToolHomeOverrideSharedAcrossEngagementHomes(t *testing.T) {
 	}
 	if one.Root == two.Root || one.Tools != shared || two.Tools != shared {
 		t.Fatalf("toolchain was not shared independently of data roots: one=%+v two=%+v", one, two)
+	}
+}
+
+func TestPluginHomePrefersNewOverrideAndReusesLegacyDirectory(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", root)
+	t.Setenv("ANUBIS_PLUGIN_HOME", "")
+	t.Setenv("ANUBIS_TOOL_HOME", "")
+	legacy := filepath.Join(root, "anubis", "tools")
+	if err := os.MkdirAll(legacy, 0700); err != nil {
+		t.Fatal(err)
+	}
+	p, err := Resolve("")
+	if err != nil || p.Tools != legacy {
+		t.Fatalf("legacy location: %+v %v", p, err)
+	}
+	newer := filepath.Join(root, "chosen-plugins")
+	t.Setenv("ANUBIS_PLUGIN_HOME", newer)
+	p, err = Resolve("")
+	if err != nil || p.Tools != newer {
+		t.Fatalf("new override: %+v %v", p, err)
 	}
 }

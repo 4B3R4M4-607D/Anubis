@@ -103,6 +103,19 @@ func New(include, exclude []string) (Policy, error) {
 	return p, nil
 }
 
+// AllowsCandidate is for offline asset lists. A bare host means its HTTPS
+// origin; explicit HTTP URLs retain their scheme and path.
+func (p Policy) AllowsCandidate(raw string) (bool, string) {
+	if strings.Contains(raw, "://") {
+		return p.Allows(raw)
+	}
+	h, err := host(raw)
+	if err != nil {
+		return false, "invalid-host"
+	}
+	return p.Allows("https://" + h + "/")
+}
+
 func (p Policy) Allows(raw string) (bool, string) {
 	u, e := parseURL(raw)
 	if e != nil {

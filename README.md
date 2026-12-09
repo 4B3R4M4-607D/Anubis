@@ -1,7 +1,7 @@
 # Anubis
 
 Anubis is a local web vulnerability scanner for authorized assessments. It
-combines scoped crawling, built-in verification, optional managed tools, and
+combines scoped crawling, built-in verification, optional managed plugins, and
 redacted evidence. It runs without an LLM service.
 
 **Status:** supervised beta for Linux/amd64. Confirm scope and request limits
@@ -71,7 +71,17 @@ make build
 ./bin/anubis version
 ```
 
-The [latest release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.6) contain a static binary. The archive is unsigned; verify the checksum before use.
+The [latest release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.7) contain a static binary. The archive is unsigned; verify the checksum before use.
+
+
+For VPS access, configure a private password through stdin, then create a user-local self-signed certificate for the address clients will use:
+
+```sh
+anubis auth set --user anubis --password-stdin
+anubis serve --listen 0.0.0.0:6969 --self-signed --tls-host 203.0.113.10
+```
+
+Supply a password of at least 12 characters on stdin, preferably from a password manager or a shell read without echo. Replace the example IP with your VPS public IP or DNS name. The certificate is stored under `<ANUBIS_HOME>/ui/tls/` and browsers must trust it explicitly. `--tls-cert` and `--tls-key` remain available for an existing certificate. Anubis uses half the available Go CPU workers by default; `ANUBIS_CPU_WORKERS` or an explicit `GOMAXPROCS` overrides this setting. Request concurrency and rate limits are configured separately.
 
 First check the exact authorized origin and exclusions **offline**:
 
@@ -103,7 +113,7 @@ selects another path.
 ## CLI help: `anubis -h`
 
 Run `./bin/anubis -h` after building, or `anubis -h` after installing it on
-`PATH`. The top-level help lists the available commands (shown from beta.6):
+`PATH`. The top-level help lists the available commands (shown from beta.7):
 
 ```text
 Anubis — local security assessment engine
@@ -124,7 +134,7 @@ Commands:
   scan          Run the built-in scoped web profile (flags before targets)
   benchmark     Run the labelled in-memory engine benchmark
   auth set      Configure remote UI credentials from stdin
-  serve         Open local scanner workspace at http://127.0.0.1:6969
+  serve         Open loopback UI or HTTPS UI (--self-signed --tls-host HOST)
   version       Print version
 
 Example:
@@ -155,7 +165,7 @@ explicitly targeted URL origins receive those headers:
 ```
 
 For a reviewed set of targets, use private include, exclusion, and candidate
-files. `--require-all` fails the offline check if any candidate is denied:
+files. `--require-all` fails the offline check if any candidate is denied. Candidate files can contain HTTPS URLs or bare hosts; a bare host means its HTTPS origin:
 
 ```sh
 ./bin/anubis scope check \
@@ -166,7 +176,7 @@ files. `--require-all` fails the offline check if any candidate is denied:
 
 The [scan recipes](docs/recipes.md) cover wildcard scope, target files, WPScan,
 and local Docker labs. The [command reference](docs/reference.md) covers request
-files, optional tools, TLS, and recovery.
+files, optional plugins, TLS, and recovery.
 
 ## Read results and limitations
 

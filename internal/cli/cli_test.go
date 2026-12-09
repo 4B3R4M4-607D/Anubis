@@ -354,3 +354,25 @@ func TestSelectSQLMapTargetRejectsUnsafeOrMalformedQuery(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginsCommandHasNoToolsAlias(t *testing.T) {
+	var out, stderr bytes.Buffer
+	if err := Run(context.Background(), []string{"tools", "status"}, &out, &stderr); err == nil || !strings.Contains(err.Error(), "unknown") {
+		t.Fatalf("legacy alias remains: %v", err)
+	}
+	home := t.TempDir()
+	if err := Run(context.Background(), []string{"--home", home, "plugins", "status"}, &out, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"status"`) || strings.Contains(out.String(), "version_output") {
+		t.Fatalf("unexpected plugin status: %s", out.String())
+	}
+}
+
+func TestPublicSelfSignedUIRequiresCertificateHost(t *testing.T) {
+	var out, stderr bytes.Buffer
+	err := Run(context.Background(), []string{"--home", t.TempDir(), "serve", "--listen", "0.0.0.0:6969", "--self-signed"}, &out, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "--tls-host is required") {
+		t.Fatalf("public self-signed host accepted: %v", err)
+	}
+}
