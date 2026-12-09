@@ -13,6 +13,6 @@ flags and defaults.
 | Understand the design | [Architecture](architecture.md) |
 | Run the labelled test corpus | [Labs](labs.md) |
 
-The [beta.9 release notes](release-notes-0.2.0-beta.9.md) describe the latest
+The [rc.1 release notes](release-notes-0.2.0-rc.1.md) describe the latest
 published changes. For a source build, run `make verify` before distribution;
 this checks the built-in labelled corpus and packaging, not real-target accuracy.

@@ -71,7 +71,7 @@ make build
 ./bin/anubis version
 ```
 
-The [latest release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.9) contain a static binary. The archive is unsigned; verify the checksum before use.
+The [latest release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-rc.1) contain a static binary. The archive is unsigned; verify the checksum before use.
 
 
 For VPS access, configure a private password through stdin, then create a user-local self-signed certificate for the address clients will use:

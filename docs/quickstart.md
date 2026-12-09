@@ -21,13 +21,13 @@ files and WPScan. Request-file examples are in the
 ## 1. Install the release
 
 Download the Linux/amd64 archive and `SHA256SUMS` from the
-[beta.9 release](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.9).
+[rc.1 release](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-rc.1).
 Run these commands in the download directory:
 
 ```sh
 sha256sum -c SHA256SUMS
 mkdir -p "$HOME/opt/anubis"
-tar -C "$HOME/opt/anubis" -xzf anubis_0.2.0-beta.9_linux_amd64.tar.gz
+tar -C "$HOME/opt/anubis" -xzf anubis_0.2.0-rc.1_linux_amd64.tar.gz
 export PATH="$HOME/opt/anubis:$PATH"
 export ANUBIS_HOME="$HOME/.local/share/anubis"
 
