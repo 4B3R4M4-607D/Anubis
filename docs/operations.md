@@ -33,8 +33,8 @@ anubis scope check --include 'https://app.example.com' --exclude 'https://app.ex
 ```sh
 export ANUBIS_HOME=$HOME/.local/share/anubis-prod
 anubis init
-anubis doctor                 # 10/10 expected after `tools install all`
-anubis tools install all      # user-local, no sudo; needs registry/release access
+anubis doctor                 # 10/10 expected after `plugins install all`
+anubis plugins install all      # user-local, no sudo; needs registry/release access
 anubis templates update       # pinned Nuclei snapshot with recorded digest
 ```
 

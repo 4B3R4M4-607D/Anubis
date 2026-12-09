@@ -22,7 +22,7 @@ import (
 // Version, Commit and BuildDate are stamped at build time by the Makefile so a
 // distributed binary can be tied back to an exact source revision.
 var (
-	Version   = "0.2.0-beta.5"
+	Version   = "0.2.0-beta.6"
 	Commit    = "unknown"
 	BuildDate = "unknown"
 )
@@ -64,7 +64,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return e
 	}
 	switch args[0] {
-	case "init", "doctor", "scans", "scan", "serve", "lab", "tools", "templates", "oast", "wordlists":
+	case "init", "doctor", "scans", "scan", "serve", "benchmark", "tools", "plugins", "templates", "oast", "wordlists", "auth":
 	default:
 		return fmt.Errorf("unknown or not implemented command %q; run anubis help", args[0])
 	}
@@ -77,6 +77,30 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if e = paths.Ensure(); e != nil {
 		return e
 	}
+	if args[0] == "auth" {
+		if len(args) < 2 || args[1] != "set" {
+			return fmt.Errorf("usage: anubis auth set --user NAME --password-stdin")
+		}
+		fs := flag.NewFlagSet("auth set", flag.ContinueOnError)
+		fs.SetOutput(errOut)
+		user := fs.String("user", "", "login username")
+		passwordStdin := fs.Bool("password-stdin", false, "read password from stdin")
+		if err := fs.Parse(args[2:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 || !*passwordStdin {
+			return fmt.Errorf("usage: anubis auth set --user NAME --password-stdin")
+		}
+		password, err := bufio.NewReader(io.LimitReader(os.Stdin, 2048)).ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		if err := webui.SetCredentials(paths.Root, *user, strings.TrimRight(password, "\r\n")); err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "UI credentials saved")
+		return nil
+	}
 	db, e := store.Open(paths.Database)
 	if e != nil {
 		return e
@@ -87,18 +111,20 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return oastCommand(ctx, args[1:], paths, out, errOut)
 	case "templates":
 		return templatesCommand(ctx, args[1:], paths, out, errOut)
-	case "tools":
+	case "tools", "plugins":
 		return toolsCommand(ctx, args[1:], paths, out, errOut)
 	case "wordlists":
 		return wordlistsCommand(ctx, args[1:], paths, out, errOut)
 	case "scan":
 		return scanCommand(ctx, args[1:], paths, db, out, errOut)
-	case "lab":
-		return labCommand(ctx, args[1:], paths, db, out, errOut)
+	case "benchmark":
+		return benchmarkCommand(ctx, args[1:], paths, out, errOut)
 	case "serve":
 		fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 		fs.SetOutput(errOut)
-		addr := fs.String("listen", "127.0.0.1:6969", "loopback UI address")
+		addr := fs.String("listen", "127.0.0.1:6969", "UI address")
+		cert := fs.String("tls-cert", "", "TLS certificate for remote UI")
+		key := fs.String("tls-key", "", "TLS private key for remote UI")
 		if e = fs.Parse(args[1:]); e != nil {
 			return e
 		}
@@ -108,6 +134,13 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		exe, err := os.Executable()
 		if err != nil {
 			return err
+		}
+		if *cert != "" || *key != "" {
+			if *cert == "" || *key == "" {
+				return fmt.Errorf("both --tls-cert and --tls-key are required")
+			}
+			fmt.Fprintf(out, "Anubis workspace: https://%s\n", *addr)
+			return webui.ServeAppTLS(ctx, *addr, *cert, *key, db, paths.Root, exe)
 		}
 		fmt.Fprintf(out, "Anubis workspace: http://%s\n", *addr)
 		return webui.ServeApp(ctx, *addr, db, paths.Root, exe)
@@ -136,7 +169,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 				fmt.Fprintln(errOut, s.Error)
 			}
 		}
-		fmt.Fprintln(out, "Install/update: anubis tools install all | Import: anubis tools import --name TOOL --path BINARY")
+		fmt.Fprintln(out, "Install/update: anubis plugins install all | Import: anubis plugins import --name TOOL --path BINARY")
 		return nil
 	case "scans":
 		scans, e := db.ListScans(ctx)
@@ -246,7 +279,7 @@ Usage: anubis [--home PATH] COMMAND
 Commands:
   init          Create private directories and migrate SQLite
   doctor        Inspect the managed toolchain (--json for structured output)
-  tools         Install, update, import, inspect or roll back managed binaries
+  plugins       Install, update, import, inspect or roll back optional plugins
   templates     Update, import or inspect Nuclei template snapshots
   wordlists     List, install/update or verify pinned curated payload lists
   oast serve    Run a bounded loopback callback collector (collection only)
@@ -255,8 +288,8 @@ Commands:
   scope check   Evaluate URL scope without making network requests
   scans list    List stored scans as JSON
   scan          Run the built-in scoped web profile (flags before targets)
-  lab test      Test the synthetic lab without opening a socket (--patched)
-  lab serve     Serve a loopback-only synthetic lab
+  benchmark     Run the labelled in-memory engine benchmark
+  auth set      Configure remote UI credentials from stdin
   serve         Open local scanner workspace at http://127.0.0.1:6969
   version       Print version
 

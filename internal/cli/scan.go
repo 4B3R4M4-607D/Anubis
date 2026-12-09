@@ -32,7 +32,6 @@ import (
 	"anubis/internal/stagecache"
 	"anubis/internal/store"
 	"anubis/internal/toolchain"
-	"anubis/internal/webui"
 	"anubis/internal/wordlists"
 )
 
@@ -452,7 +451,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			versions[name] = lock.Version + " sha256:" + lock.SHA256
 			progress.SetStage("toolchain", "Ready "+name+" "+lock.Version)
 		} else {
-			message := fmt.Sprintf("required tool unavailable (%s); install it with `anubis tools install %s` or rerun without --no-update", name, name)
+			message := fmt.Sprintf("required tool unavailable (%s); install it with `anubis plugins install %s` or rerun without --no-update", name, name)
 			issues = append(issues, model.Issue{Stage: "toolchain", Reason: e.Scrub(message + ": " + snapshotErr.Error())})
 		}
 	}
@@ -1401,81 +1400,24 @@ func semgrepStageFingerprint(manager toolchain.Manager, engine *scan.Engine, js 
 	return fingerprint, count, err
 }
 
-func labCommand(ctx context.Context, args []string, paths config.Paths, db *store.Store, out, errOut io.Writer) error {
-	if len(args) == 0 {
-		return fmt.Errorf("usage: anubis lab test|serve|benchmark|cases [--patched|--case ID]")
+func benchmarkCommand(ctx context.Context, args []string, paths config.Paths, out, errOut io.Writer) error {
+	if len(args) != 0 {
+		return fmt.Errorf("usage: anubis benchmark")
 	}
-	fs := flag.NewFlagSet("lab", flag.ContinueOnError)
-	fs.SetOutput(errOut)
-	patched := fs.Bool("patched", false, "serve/test the patched application")
-	caseID := fs.String("case", "", "labelled regression case ID (lab cases lists IDs)")
-	addr := fs.String("listen", "127.0.0.1:38108", "loopback lab address")
-	if err := fs.Parse(args[1:]); err != nil {
+	benchmark, benchErr := lab.RunBenchmark(ctx)
+	data, err := lab.EncodeBenchmark(benchmark)
+	if err != nil {
 		return err
 	}
-	if fs.NArg() > 0 {
-		return fmt.Errorf("unexpected lab arguments")
+	path := filepath.Join(paths.Artifacts, "lab-benchmark-"+time.Now().UTC().Format("20060102T150405.000000000")+".json")
+	if err = os.WriteFile(path, data, 0600); err != nil {
+		return err
 	}
-	var selected *lab.Case
-	if *caseID != "" {
-		for _, c := range lab.Cases() {
-			if c.ID == *caseID {
-				copy := c
-				selected = &copy
-				break
-			}
-		}
-		if selected == nil {
-			return fmt.Errorf("unknown lab case %q", *caseID)
-		}
-		if *patched {
-			return fmt.Errorf("choose --patched or --case, not both")
+	for _, c := range benchmark.Cases {
+		if !c.Passed {
+			fmt.Fprintf(errOut, "[fail] %s (%s): %s\n", c.Case.ID, c.Case.Category, strings.Join(c.Failures, "; "))
 		}
 	}
-	switch args[0] {
-	case "cases":
-		return json.NewEncoder(out).Encode(lab.Cases())
-	case "benchmark":
-		benchmark, benchErr := lab.RunBenchmark(ctx)
-		data, err := lab.EncodeBenchmark(benchmark)
-		if err != nil {
-			return err
-		}
-		path := filepath.Join(paths.Artifacts, "lab-benchmark-"+time.Now().UTC().Format("20060102T150405.000000000")+".json")
-		if err = os.WriteFile(path, data, 0600); err != nil {
-			return err
-		}
-		for _, c := range benchmark.Cases {
-			if !c.Passed {
-				fmt.Fprintf(errOut, "[fail] %s (%s): %s\n", c.Case.ID, c.Case.Category, strings.Join(c.Failures, "; "))
-			}
-		}
-		fmt.Fprintf(out, "Cases: %d passed / %d failed (%s)\nVerified detectors: TP=%d FP=%d FN=%d TN=%d\nHTML-reflection signals: TP=%d FP=%d FN=%d TN=%d\nAPI JSON echo observations: TP=%d FP=%d FN=%d TN=%d\nCoverage/access gates: TP=%d FP=%d FN=%d TN=%d\nThese metrics apply only to this labelled corpus; reflection is not verified XSS, API echo is not a vulnerability, and coverage gaps are not vulnerabilities.\nResults: %s\n", benchmark.Passed, benchmark.Failed, benchmark.Duration, benchmark.Verified.TP, benchmark.Verified.FP, benchmark.Verified.FN, benchmark.Verified.TN, benchmark.Reflection.TP, benchmark.Reflection.FP, benchmark.Reflection.FN, benchmark.Reflection.TN, benchmark.APIReflection.TP, benchmark.APIReflection.FP, benchmark.APIReflection.FN, benchmark.APIReflection.TN, benchmark.Coverage.TP, benchmark.Coverage.FP, benchmark.Coverage.FN, benchmark.Coverage.TN, path)
-		return benchErr
-	case "test":
-		var r model.Result
-		var err error
-		if selected != nil {
-			r, err = lab.RunCase(ctx, *selected)
-		} else {
-			r, err = lab.Run(ctx, *patched)
-		}
-		if err != nil {
-			return err
-		}
-		if err = db.CreateScan(ctx, r.ID, map[string]any{"profile": "lab", "patched": *patched}); err != nil {
-			return err
-		}
-		return persistResult(db, paths, r, out)
-	case "serve":
-		// Reuse the UI listener checks and shutdown lifecycle through ServeHandler.
-		fmt.Fprintf(out, "Lab: http://%s (patched=%v)\n", *addr, *patched)
-		handler := lab.Handler(*patched)
-		if selected != nil {
-			handler = selected.Handler()
-		}
-		return webui.ServeHandler(ctx, *addr, handler)
-	default:
-		return fmt.Errorf("unknown lab command")
-	}
+	fmt.Fprintf(out, "Cases: %d passed / %d failed (%s)\nVerified detectors: TP=%d FP=%d FN=%d TN=%d\nHTML-reflection signals: TP=%d FP=%d FN=%d TN=%d\nAPI JSON echo observations: TP=%d FP=%d FN=%d TN=%d\nCoverage/access gates: TP=%d FP=%d FN=%d TN=%d\nThese metrics apply only to this labelled corpus; reflection is not verified XSS, API echo is not a vulnerability, and coverage gaps are not vulnerabilities.\nResults: %s\n", benchmark.Passed, benchmark.Failed, benchmark.Duration, benchmark.Verified.TP, benchmark.Verified.FP, benchmark.Verified.FN, benchmark.Verified.TN, benchmark.Reflection.TP, benchmark.Reflection.FP, benchmark.Reflection.FN, benchmark.Reflection.TN, benchmark.APIReflection.TP, benchmark.APIReflection.FP, benchmark.APIReflection.FN, benchmark.APIReflection.TN, benchmark.Coverage.TP, benchmark.Coverage.FP, benchmark.Coverage.FN, benchmark.Coverage.TN, path)
+	return benchErr
 }

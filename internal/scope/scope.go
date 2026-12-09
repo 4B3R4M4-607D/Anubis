@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"path"
 	"strings"
 )
 
 type Rule struct {
 	Host     string `json:"host"`
 	Wildcard bool   `json:"wildcard"`
+	Pattern  bool   `json:"pattern,omitempty"`
 	Scheme   string `json:"scheme,omitempty"`
 	Port     string `json:"port,omitempty"`
 	Path     string `json:"path,omitempty"`
@@ -23,6 +25,10 @@ func Parse(raw string) (Rule, error) {
 	if raw == "" {
 		return Rule{}, fmt.Errorf("empty scope rule")
 	}
+	if strings.HasPrefix(raw, "http://.") || strings.HasPrefix(raw, "https://.") {
+		scheme, rest, _ := strings.Cut(raw, "://")
+		raw = scheme + "://*" + rest
+	}
 	if strings.HasPrefix(raw, "*.") {
 		h, err := host(raw[2:])
 		if err != nil {
@@ -34,12 +40,36 @@ func Parse(raw string) (Rule, error) {
 		return Rule{Host: h, Wildcard: true}, nil
 	}
 	if !strings.Contains(raw, "://") {
+		if strings.Contains(raw, "*") {
+			pattern, err := hostPattern(raw)
+			return Rule{Host: pattern, Pattern: true}, err
+		}
 		h, err := host(raw)
 		return Rule{Host: h}, err
 	}
 	u, err := parseURL(raw)
 	if err != nil {
 		return Rule{}, err
+	}
+	if strings.HasPrefix(u.Hostname(), "*.") {
+		h, err := host(u.Hostname()[2:])
+		if err != nil || net.ParseIP(h) != nil {
+			return Rule{}, fmt.Errorf("invalid wildcard host")
+		}
+		if u.RawQuery != "" || u.Fragment != "" {
+			return Rule{}, fmt.Errorf("scope URL must not contain query or fragment")
+		}
+		return Rule{Host: h, Wildcard: true, Scheme: u.Scheme, Port: port(u), Path: strings.TrimSuffix(u.Path, "/")}, nil
+	}
+	if strings.Contains(u.Hostname(), "*") {
+		pattern, err := hostPattern(u.Hostname())
+		if err != nil {
+			return Rule{}, err
+		}
+		if u.RawQuery != "" || u.Fragment != "" {
+			return Rule{}, fmt.Errorf("scope URL must not contain query or fragment")
+		}
+		return Rule{Host: pattern, Pattern: true, Scheme: u.Scheme, Port: port(u), Path: strings.TrimSuffix(u.Path, "/")}, nil
 	}
 	h, err := host(u.Hostname())
 	if err != nil {
@@ -96,7 +126,11 @@ func (p Policy) Allows(raw string) (bool, string) {
 }
 
 func (r Rule) matches(u *url.URL, h string) bool {
-	if h != r.Host && !(r.Wildcard && strings.HasSuffix(h, "."+r.Host)) {
+	matched := h == r.Host || (r.Wildcard && strings.HasSuffix(h, "."+r.Host))
+	if r.Pattern {
+		matched = matchHostPattern(r.Host, h)
+	}
+	if !matched {
 		return false
 	}
 	if r.Scheme != "" && (u.Scheme != r.Scheme || port(u) != r.Port) {
@@ -104,6 +138,42 @@ func (r Rule) matches(u *url.URL, h string) bool {
 	}
 	path := u.Path
 	return r.Path == "" || path == r.Path || strings.HasPrefix(path, r.Path+"/")
+}
+
+func hostPattern(raw string) (string, error) {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	labels := strings.Split(raw, ".")
+	if len(labels) < 2 || len(raw) > 253 || !strings.Contains(raw, "*") {
+		return "", fmt.Errorf("invalid wildcard host")
+	}
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || strings.Trim(label, "*") == "" && label != "*" {
+			return "", fmt.Errorf("invalid wildcard label")
+		}
+		for _, c := range label {
+			if c != '*' && c != '-' && (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+				return "", fmt.Errorf("invalid wildcard host")
+			}
+		}
+	}
+	if strings.Contains(labels[len(labels)-1], "*") {
+		return "", fmt.Errorf("wildcard top-level domain is not supported")
+	}
+	return raw, nil
+}
+
+func matchHostPattern(pattern, hostname string) bool {
+	want, got := strings.Split(pattern, "."), strings.Split(hostname, ".")
+	if len(want) != len(got) {
+		return false
+	}
+	for i := range want {
+		ok, err := path.Match(want[i], got[i])
+		if err != nil || !ok || got[i] == "" {
+			return false
+		}
+	}
+	return true
 }
 
 func parseURL(raw string) (*url.URL, error) {

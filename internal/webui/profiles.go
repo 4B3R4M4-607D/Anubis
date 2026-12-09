@@ -22,6 +22,7 @@ type Profile struct {
 	ID               string   `json:"id"`
 	Name             string   `json:"name"`
 	Target           string   `json:"target"`
+	Includes         []string `json:"includes,omitempty"`
 	Excludes         []string `json:"excludes,omitempty"`
 	Seeds            []string `json:"seeds,omitempty"`
 	Headers          []string `json:"headers,omitempty"`
@@ -43,31 +44,40 @@ type Profile struct {
 
 func defaultProfile() Profile {
 	return Profile{Threads: 1, Rate: 1, MaxPages: 30, Depth: 2,
-		MaxRequests: 120, DurationSeconds: 180, Robots: true, Sitemap: true}
+		MaxRequests: 120, DurationSeconds: 1800, Robots: true, Sitemap: true}
 }
 
 func (p Profile) validate() error {
 	if len(strings.TrimSpace(p.Name)) < 2 || len(p.Name) > 80 || strings.ContainsAny(p.Name, "\r\n\x00") {
 		return errors.New("name must contain 2–80 plain characters")
 	}
-	u, err := url.Parse(p.Target)
-	if err != nil || u == nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
-		(u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return errors.New("target must be an exact HTTP(S) origin or path without credentials or query")
+	includes := p.Includes
+	if len(includes) == 0 && p.Target != "" {
+		includes = []string{p.Target}
 	}
-	policy, err := scope.New([]string{p.Target}, p.Excludes)
+	policy, err := scope.New(includes, p.Excludes)
 	if err != nil {
 		return fmt.Errorf("scope: %w", err)
 	}
-	if ok, _ := policy.Allows(p.Target); !ok {
-		return errors.New("target is excluded by its own scope")
+	targets := concreteTargets(includes)
+	if len(targets) == 0 {
+		return errors.New("add at least one exact domain or URL; wildcard rules filter scope but are not expanded automatically")
 	}
-	if len(p.Excludes) > 20 || len(p.Seeds) > 20 || len(p.Headers) > 20 {
-		return errors.New("at most 20 exclusions, seeds and headers are allowed")
+	for _, target := range targets {
+		if ok, _ := policy.Allows(target); !ok {
+			return errors.New("an exact target is excluded by its own scope")
+		}
+	}
+	activePolicy, err := scope.New(targets, p.Excludes)
+	if err != nil {
+		return fmt.Errorf("active scope: %w", err)
+	}
+	if len(includes) > 20 || len(p.Excludes) > 20 || len(p.Seeds) > 20 || len(p.Headers) > 20 {
+		return errors.New("at most 20 inclusions, exclusions, seeds and headers are allowed")
 	}
 	for _, seed := range p.Seeds {
-		if ok, _ := policy.Allows(seed); !ok {
-			return errors.New("every seed must be inside the target scope")
+		if ok, _ := activePolicy.Allows(seed); !ok {
+			return errors.New("every seed must be inside an exact active target scope")
 		}
 	}
 	if _, err := scan.ParseHeaders(p.Headers); err != nil {
@@ -83,6 +93,23 @@ func (p Profile) validate() error {
 		return errors.New("browser crawl requires at least 40 requests")
 	}
 	return nil
+}
+
+func concreteTargets(includes []string) []string {
+	var targets []string
+	for _, raw := range includes {
+		rule, err := scope.Parse(raw)
+		if err != nil || rule.Wildcard || rule.Pattern {
+			continue
+		}
+		if !strings.Contains(raw, "://") {
+			raw = "https://" + raw
+		}
+		if u, err := url.Parse(raw); err == nil && u != nil && u.Hostname() != "" {
+			targets = append(targets, raw)
+		}
+	}
+	return targets
 }
 
 type profileStore struct {
@@ -201,22 +228,36 @@ func (s *profileStore) delete(id string) error {
 func profileFromForm(values url.Values, old Profile) (Profile, error) {
 	p := old
 	p.Name = strings.TrimSpace(values.Get("name"))
-	p.Target = strings.TrimSpace(values.Get("target"))
-	p.Excludes = splitLines(values.Get("excludes"))
+	if values.Has("in_scope") {
+		p.Includes = splitLines(values.Get("in_scope"))
+		if targets := concreteTargets(p.Includes); len(targets) > 0 {
+			p.Target = targets[0]
+		} else {
+			p.Target = ""
+		}
+	} else {
+		p.Target = strings.TrimSpace(values.Get("target"))
+		p.Includes = []string{p.Target}
+	}
+	if values.Has("out_of_scope") {
+		p.Excludes = splitLines(values.Get("out_of_scope"))
+	} else {
+		p.Excludes = splitLines(values.Get("excludes"))
+	}
 	p.Seeds = splitLines(values.Get("seeds"))
 	for _, field := range []struct {
 		name string
 		dest *int
 	}{{"threads", &p.Threads}, {"rate", &p.Rate}, {"max_pages", &p.MaxPages},
-		{"depth", &p.Depth}, {"max_requests", &p.MaxRequests}, {"duration_seconds", &p.DurationSeconds}} {
+		{"depth", &p.Depth}, {"max_requests", &p.MaxRequests}} {
 		n, err := strconv.Atoi(values.Get(field.name))
 		if err != nil {
 			return p, fmt.Errorf("%s must be a number", field.name)
 		}
 		*field.dest = n
 	}
-	p.Robots = values.Has("robots")
-	p.Sitemap = values.Has("sitemap")
+	p.Robots = true
+	p.Sitemap = true
 	p.APICatalog = values.Has("api_catalog")
 	p.ContentDiscovery = values.Has("content_discovery")
 	p.AllowPrivate = values.Has("allow_private")

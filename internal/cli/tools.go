@@ -6,6 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"regexp"
+	"strings"
 
 	"anubis/internal/config"
 	"anubis/internal/redact"
@@ -15,15 +17,29 @@ import (
 
 func toolsCommand(ctx context.Context, args []string, paths config.Paths, out, errOut io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: anubis tools status|install|update|import|rollback")
+		return fmt.Errorf("usage: anubis plugins status|install|update|import|rollback")
 	}
 	m := toolchain.Manager{Dir: paths.Tools}
 	switch args[0] {
 	case "status":
 		if len(args) != 1 {
-			return fmt.Errorf("unexpected tools status arguments")
+			return fmt.Errorf("unexpected plugins status arguments")
 		}
-		return json.NewEncoder(out).Encode(toolchain.Inspect(ctx, paths.Tools))
+		type pluginStatus struct {
+			Name    string `json:"name"`
+			Status  string `json:"status"`
+			Path    string `json:"path"`
+			Version string `json:"version"`
+		}
+		statuses := make([]pluginStatus, 0, len(toolchain.Registry))
+		for _, item := range toolchain.Inspect(ctx, paths.Tools) {
+			state := item.State
+			if state == "detected" {
+				state = "ok"
+			}
+			statuses = append(statuses, pluginStatus{item.Name, state, item.Path, pluginVersion(item.VersionOutput)})
+		}
+		return json.NewEncoder(out).Encode(statuses)
 	case "install", "update":
 		if len(args) < 2 {
 			return fmt.Errorf("specify tool names or all")
@@ -50,7 +66,7 @@ func toolsCommand(ctx context.Context, args []string, paths config.Paths, out, e
 		}
 		return nil
 	case "import":
-		fs := flag.NewFlagSet("tools import", flag.ContinueOnError)
+		fs := flag.NewFlagSet("plugins import", flag.ContinueOnError)
 		fs.SetOutput(errOut)
 		name := fs.String("name", "", "approved tool name")
 		source := fs.String("path", "", "existing executable")
@@ -58,7 +74,7 @@ func toolsCommand(ctx context.Context, args []string, paths config.Paths, out, e
 			return e
 		}
 		if *name == "" || *source == "" || fs.NArg() != 0 {
-			return fmt.Errorf("usage: tools import --name TOOL --path BINARY")
+			return fmt.Errorf("usage: plugins import --name TOOL --path BINARY")
 		}
 		lock, e := m.Import(ctx, *name, *source)
 		if e != nil {
@@ -67,12 +83,28 @@ func toolsCommand(ctx context.Context, args []string, paths config.Paths, out, e
 		return json.NewEncoder(out).Encode(lock)
 	case "rollback":
 		if len(args) != 2 {
-			return fmt.Errorf("usage: tools rollback TOOL")
+			return fmt.Errorf("usage: plugins rollback TOOL")
 		}
 		return m.Rollback(args[1])
 	default:
-		return fmt.Errorf("unknown tools command")
+		return fmt.Errorf("unknown plugins command")
 	}
+}
+
+var pluginVersionPattern = regexp.MustCompile(`(?i)(?:current\s+)?version\s*:?\s*v?(\d+(?:\.\d+)+(?:[#\w.-]*)?)|\bv?(\d+(?:\.\d+)+)(?:[#\w.-]*)?\b`)
+var ansiPattern = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
+
+func pluginVersion(output string) string {
+	clean := ansiPattern.ReplaceAllString(output, "")
+	for _, line := range strings.Split(clean, "\n") {
+		if match := pluginVersionPattern.FindStringSubmatch(line); match != nil {
+			if match[1] != "" {
+				return match[1]
+			}
+			return match[2]
+		}
+	}
+	return "unknown"
 }
 
 func wordlistsCommand(ctx context.Context, args []string, paths config.Paths, out, errOut io.Writer) error {

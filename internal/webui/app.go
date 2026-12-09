@@ -37,6 +37,7 @@ type App struct {
 	mu       sync.Mutex
 	job      jobState
 	run      func(context.Context, Profile, string) error
+	remote   bool
 }
 
 type jobState struct {
@@ -49,7 +50,8 @@ type jobState struct {
 
 type scanView struct {
 	store.Scan
-	Target string
+	Target          string
+	ProgressPercent int
 }
 
 type activityEntry struct {
@@ -121,16 +123,33 @@ func ServeApp(ctx context.Context, addr string, db *store.Store, home, exe strin
 	return ServeHandler(ctx, addr, a)
 }
 
+func ServeAppTLS(ctx context.Context, addr, cert, key string, db *store.Store, home, exe string) error {
+	a, err := NewApp(ctx, db, home, exe)
+	if err != nil {
+		return err
+	}
+	a.remote = true
+	h, err := authenticatedHandler(a, home)
+	if err != nil {
+		return err
+	}
+	return ServeHandlerTLS(ctx, addr, cert, key, h)
+}
+
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
-	if host != "127.0.0.1" && host != "localhost" && host != "::1" {
+	if !a.remote && host != "127.0.0.1" && host != "localhost" && host != "::1" {
 		http.Error(w, "invalid host", http.StatusForbidden)
 		return
 	}
-	if origin := r.Header.Get("Origin"); origin != "" && !allowedOrigin(origin, r.Host) {
+	if a.remote && r.TLS == nil {
+		http.Error(w, "HTTPS required", http.StatusForbidden)
+		return
+	}
+	if origin := r.Header.Get("Origin"); origin != "" && ((!a.remote && !allowedOrigin(origin, r.Host)) || (a.remote && origin != "https://"+r.Host)) {
 		http.Error(w, "cross-origin request denied", http.StatusForbidden)
 		return
 	}
@@ -161,12 +180,14 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch {
+	case r.URL.Path == "/api/status" && r.Method == http.MethodGet:
+		a.statusAPI(w, r)
 	case r.URL.Path == "/" && r.Method != http.MethodPost:
 		a.dashboard(w, r, nonce)
 	case r.URL.Path == "/projects" && r.Method != http.MethodPost:
 		a.projects(w, r, nonce)
 	case r.URL.Path == "/projects/new" && r.Method != http.MethodPost:
-		a.render(w, r, http.StatusOK, viewData{View: "form", Title: "New target", Profile: defaultProfile(), Nonce: nonce})
+		a.render(w, r, http.StatusOK, viewData{View: "form", Title: "New project", Profile: defaultProfile(), Nonce: nonce})
 	case r.URL.Path == "/projects" && r.Method == http.MethodPost:
 		a.saveProject(w, r, nonce, Profile{})
 	case r.URL.Path == "/scans" && r.Method != http.MethodPost:
@@ -253,7 +274,7 @@ func (a *App) base(r *http.Request, nonce string) (viewData, error) {
 		if len(scope.Include) > 0 {
 			target = scope.Include[0]
 		}
-		item := scanView{Scan: scan, Target: target}
+		item := scanView{Scan: scan, Target: target, ProgressPercent: estimatedProgress(scan)}
 		data.Scans = append(data.Scans, item)
 		switch scan.Status {
 		case "running", "created":
@@ -304,6 +325,68 @@ func (a *App) base(r *http.Request, nonce string) (viewData, error) {
 	return data, nil
 }
 
+func estimatedProgress(scan store.Scan) int {
+	if scan.Status != "running" && scan.Status != "created" {
+		return 100
+	}
+	switch scan.Progress.Stage {
+	case "prepare":
+		return 5
+	case "toolchain":
+		return 12
+	case "templates":
+		return 18
+	case "discovery":
+		return 28
+	case "crawl":
+		return 48
+	case "verification":
+		return 70
+	case "sast":
+		return 85
+	case "oast":
+		return 94
+	case "complete":
+		return 99
+	default:
+		return 1
+	}
+}
+
+func (a *App) statusAPI(w http.ResponseWriter, r *http.Request) {
+	scans, err := a.db.ListScans(r.Context())
+	if err != nil {
+		http.Error(w, "status unavailable", http.StatusInternalServerError)
+		return
+	}
+	type row struct {
+		ID      string `json:"id"`
+		Status  string `json:"status"`
+		Stage   string `json:"stage"`
+		Percent int    `json:"percent"`
+	}
+	result := struct {
+		Running   int   `json:"running"`
+		Completed int   `json:"completed"`
+		Partial   int   `json:"partial"`
+		Total     int   `json:"total"`
+		Scans     []row `json:"scans"`
+	}{Scans: make([]row, 0, len(scans)), Total: len(scans)}
+	for _, scan := range scans {
+		switch scan.Status {
+		case "running", "created":
+			result.Running++
+		case "completed":
+			result.Completed++
+		case "partial":
+			result.Partial++
+		}
+		result.Scans = append(result.Scans, row{scan.ID, scan.Status, scan.Progress.Stage, estimatedProgress(scan)})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(result)
+}
+
 func (a *App) render(w http.ResponseWriter, r *http.Request, status int, data viewData) {
 	base, err := a.base(r, data.Nonce)
 	if err != nil {
@@ -323,7 +406,7 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request, nonce string) {
 	a.render(w, r, 200, viewData{View: "dashboard", Title: "Dashboard", Nonce: nonce})
 }
 func (a *App) projects(w http.ResponseWriter, r *http.Request, nonce string) {
-	a.render(w, r, 200, viewData{View: "projects", Title: "Targets", Nonce: nonce})
+	a.render(w, r, 200, viewData{View: "projects", Title: "Projects", Nonce: nonce})
 }
 func (a *App) scans(w http.ResponseWriter, r *http.Request, nonce string) {
 	a.render(w, r, 200, viewData{View: "scans", Title: "Scans", Nonce: nonce})
@@ -667,10 +750,17 @@ func (a *App) start(p Profile, mode string) error {
 }
 
 func (a *App) runScan(ctx context.Context, p Profile, mode string) error {
-	args := []string{"--home", a.home, "scan", "--target", p.Target, "--no-update",
+	args := []string{"--home", a.home, "scan", "--no-update",
 		"--threads", strconv.Itoa(p.Threads), "--rate", strconv.Itoa(p.Rate),
 		"--max-pages", strconv.Itoa(p.MaxPages), "--depth", strconv.Itoa(p.Depth),
 		"--max-requests", strconv.Itoa(p.MaxRequests), "--duration", strconv.Itoa(p.DurationSeconds) + "s"}
+	includes := p.Includes
+	if len(includes) == 0 {
+		includes = []string{p.Target}
+	}
+	for _, target := range concreteTargets(includes) {
+		args = append(args, "--target", target)
+	}
 	if !p.ExternalTools {
 		args = append(args, "--builtin-only")
 	}

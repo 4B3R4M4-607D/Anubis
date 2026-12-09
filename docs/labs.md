@@ -22,13 +22,13 @@ explicit lab target directly with the engine:
 docker compose -f lab/docker/compose.yaml --profile extended --profile legacy --profile source --profile api up -d
 curl --noproxy '*' http://127.0.0.1:38109/createdb
 curl --noproxy '*' http://127.0.0.1:38110/createdb
-./bin/anubis lab benchmark
+./bin/anubis benchmark
 ./bin/anubis scan --target http://127.0.0.1:38101/ --allow-private \
   --builtin-only --no-update --threads 2 --rate 10 \
   --max-pages 60 --depth 3 --max-requests 500 --duration 90s
 ```
 
-`lab benchmark` runs the self-contained 69-case corpus; the `scan` command
+`benchmark` runs the self-contained 69-case corpus; the `scan` command
 measures the selected Docker target. The nine-instance release score used
 separate scans with lab-specific seeds and sessions.
 
@@ -134,7 +134,7 @@ because it could not serve as a whole-lab denominator.
 To measure your own Docker lab, prepare its login/session, then run `anubis scan`
 against each explicitly authorized target with the same bounded flags. The
 release record is a maintainer measurement using seeded, authenticated lab
-sessions; `anubis lab benchmark` is a separate self-contained 69-case fixture
+sessions; `anubis benchmark` is a separate self-contained 69-case fixture
 benchmark. It does not claim the nine-app Docker score.
 
 ## Current 69 scenarios
@@ -152,7 +152,7 @@ benchmark. It does not claim the nine-app Docker score.
 
 Every case can assert findings, forbidden findings, coverage issues, forbidden
 issue stages, expected scan status, and a raw canary that must never survive
-redaction into evidence, PoC, URL or issue text. `anubis lab benchmark` prints
+redaction into evidence, PoC, URL or issue text. `anubis benchmark` prints
 the reason each failing case failed.
 
 Reflection positives mean **input reflection signal**, not XSS ground truth.
@@ -178,19 +178,14 @@ the seed/path-scope coverage gates now hold those fixes.
 ## Run
 
 ```sh
-./bin/anubis --home ./anubis-data lab benchmark
-./bin/anubis lab cases
-./bin/anubis --home ./anubis-data lab test --case git-soft404
-./bin/anubis lab serve --case redirect-flaky
+./bin/anubis --home ./anubis-data benchmark
 ```
 
 The benchmark writes a JSON artifact containing case labels, complete results,
 timing and confusion matrices. A mismatch fails the command. A network/error-only
 result cannot pass a negative case: requests must complete and fetch endpoints.
 
-`lab test` stores one fixture scan in SQLite and exports evidence. `lab serve`
-defaults to 127.0.0.1:38108; it can be used for curl or scanner integration when the
-host allows sockets. No Docker or sudo is needed for the 69-case benchmark.
+No Docker or sudo is needed for the 69-case benchmark. Synthetic lab cases remain internal test fixtures.
 
 ## Quality boundary
 

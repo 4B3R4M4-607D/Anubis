@@ -91,7 +91,7 @@ identity endpoint; each is limited to three entries per scan. Both report only
 ## Managed checks
 
 ```sh
-anubis tools install all
+anubis plugins install all
 anubis templates update
 anubis doctor
 ```

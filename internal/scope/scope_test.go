@@ -39,6 +39,27 @@ func TestSingleDomainDoesNotExpand(t *testing.T) {
 	}
 }
 
+func TestBoundedHostPatternsAndExclusion(t *testing.T) {
+	p, err := New([]string{"https://.example.com", "api.*.example.org", "web-*.example.net"},
+		[]string{"internal.*.example.org", "web-admin.example.net"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		url     string
+		allowed bool
+	}{
+		{"https://a.example.com", true}, {"http://a.example.com", false},
+		{"https://api.a.example.org", true}, {"https://api.a.b.example.org", false},
+		{"https://web-test.example.net", true}, {"https://web-admin.example.net", false},
+		{"https://internal.a.example.org", false}, {"https://web.example.net", false},
+	} {
+		if got, _ := p.Allows(tc.url); got != tc.allowed {
+			t.Errorf("%s: got %t want %t", tc.url, got, tc.allowed)
+		}
+	}
+}
+
 func TestURLOriginAndPath(t *testing.T) {
 	p, e := New([]string{"https://example.com/api"}, nil)
 	if e != nil {

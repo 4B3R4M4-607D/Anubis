@@ -20,17 +20,17 @@ measured on 2026-12-08 at 23:36–23:40 WIB with the exact Anubis
 `0.2.0-beta.5` release binary.
 The table shows the third run:
 
-| Lab instance | Verified findings | Potential API leads | Scan time |
-| --- | ---: | ---: | ---: |
-| OWASP Juice Shop | **1** | — | 6.8 s |
-| DVWA | **2** | — | 11.5 s |
-| OWASP VulnerableApp | **1** | — | 7.3 s |
-| WebGoat | **1** | — | 4.4 s |
-| WebWolf (WebGoat helper) | **0** | — | 3.8 s |
-| bWAPP | **1** | — | 11.3 s |
-| VulnNodeApp | **2** | — | 25.9 s |
-| VAmPI vulnerable mode | **0** | **2** | 1.9 s |
-| VAmPI mode-0 control | **0** | **0** | 1.8 s |
+| Lab instance | Verified findings within one minute | One-minute window | Actual scan time | Potential API leads |
+| --- | ---: | ---: | ---: | ---: |
+| OWASP Juice Shop | **1** | 1 minute | 6.8 s | — |
+| DVWA | **2** | 1 minute | 11.5 s | — |
+| OWASP VulnerableApp | **1** | 1 minute | 7.3 s | — |
+| WebGoat | **1** | 1 minute | 4.4 s | — |
+| WebWolf (WebGoat helper) | **0** | 1 minute | 3.8 s | — |
+| bWAPP | **1** | 1 minute | 11.3 s | — |
+| VulnNodeApp | **2** | 1 minute | 25.9 s | — |
+| VAmPI vulnerable mode | **0** | 1 minute | 1.9 s | **2** |
+| VAmPI mode-0 control | **0** | 1 minute | 1.8 s | **0** |
 
 Times measure the Anubis process only. All nine scans took about 74.8 seconds
 per sequential run; the seven-app subset took 71.1 seconds. The 60-second gate
@@ -44,7 +44,7 @@ validated for every application. See the [method and per-lab request/RSS data](d
 the engine's self-contained labelled benchmark directly:
 
 ```sh
-./bin/anubis lab benchmark
+./bin/anubis benchmark
 ```
 
 **Distribution target:** at least 8 verified findings across the six vulnerable
@@ -60,7 +60,9 @@ is a test-suite result, not a lab challenge-completion score.
 
 ## Quick start
 
-Build from source with Go 1.24+ and a C compiler:
+Download the **static Linux/amd64 binary** from the latest release, verify its SHA256 checksum, and extract it. No Go compiler or `sudo` is required to run Anubis. `sudo` is only needed if you choose a system-wide Go installation to build from source. All Anubis data and plugins can stay under your user account.
+
+To build from source with Go 1.24+ and a C compiler:
 
 ```sh
 git clone https://github.com/4B3R4M4-607D/Anubis.git
@@ -69,9 +71,7 @@ make build
 ./bin/anubis version
 ```
 
-A [Linux/amd64 release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.5)
-are also available. The archive is unsigned and uses CGO; check the checksum
-before installing it.
+The [latest release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.6) contain a static binary. The archive is unsigned; verify the checksum before use.
 
 First check the exact authorized origin and exclusions **offline**:
 
@@ -103,7 +103,7 @@ selects another path.
 ## CLI help: `anubis -h`
 
 Run `./bin/anubis -h` after building, or `anubis -h` after installing it on
-`PATH`. The top-level help lists the available commands (shown from beta.5):
+`PATH`. The top-level help lists the available commands (shown from beta.6):
 
 ```text
 Anubis — local security assessment engine
@@ -113,7 +113,7 @@ Usage: anubis [--home PATH] COMMAND
 Commands:
   init          Create private directories and migrate SQLite
   doctor        Inspect the managed toolchain (--json for structured output)
-  tools         Install, update, import, inspect or roll back managed binaries
+  plugins       Install, update, import, inspect or roll back optional plugins
   templates     Update, import or inspect Nuclei template snapshots
   wordlists     List, install/update or verify pinned curated payload lists
   oast serve    Run a bounded loopback callback collector (collection only)
@@ -122,8 +122,8 @@ Commands:
   scope check   Evaluate URL scope without making network requests
   scans list    List stored scans as JSON
   scan          Run the built-in scoped web profile (flags before targets)
-  lab test      Test the synthetic lab without opening a socket (--patched)
-  lab serve     Serve a loopback-only synthetic lab
+  benchmark     Run the labelled in-memory engine benchmark
+  auth set      Configure remote UI credentials from stdin
   serve         Open local scanner workspace at http://127.0.0.1:6969
   version       Print version
 
@@ -143,7 +143,7 @@ Use `./bin/anubis scan --help` for scan flags, request budgets, and concurrency.
 | List saved scans | `./bin/anubis scans list` |
 | Open scanner workspace | `./bin/anubis serve` |
 | Check tool availability | `./bin/anubis doctor` |
-| List lab cases | `./bin/anubis lab cases` |
+| Run labelled benchmark | `./bin/anubis benchmark` |
 
 For an authorized session, put headers in an untracked private file. Only
 explicitly targeted URL origins receive those headers:
@@ -174,7 +174,7 @@ files, optional tools, TLS, and recovery.
 repeated observation. `potential` is a lead; `observation` is informational.
 `partial` records a coverage, access, budget, or tool gap. Zero findings never
 proves a target safe. Reports and `result.json` live in
-`<ANUBIS_HOME>/artifacts/<scan-id>/`; `anubis serve` opens the local workspace with target profiles, bounded scan configuration, path finder, findings, site maps, and a separate Reports menu. The dashboard charts scan status and request volume alongside recent activity. Reports can be downloaded or deleted individually or through multi selection; deletion removes the finished scans' SQLite rows and exported artifact directories after confirmation. Active scans cannot be deleted. The workspace has Obsidian and Papyrus themes; the browser remembers the selected theme. Profiles are private files under `<ANUBIS_HOME>/ui/`; scans still run through the same CLI engine.
+`<ANUBIS_HOME>/artifacts/<scan-id>/`; `anubis serve` opens the local workspace with target profiles, bounded scan configuration, path finder, findings, site maps, and a separate Reports menu. The dashboard charts scan status and request volume alongside recent activity. Reports can be downloaded or deleted individually or through multi selection; deletion removes the finished scans' SQLite rows and exported artifact directories after confirmation. Active scans cannot be deleted. The workspace has Obsidian and Papyrus themes; the browser remembers the selected theme. Projects are private files under `<ANUBIS_HOME>/ui/`; scans still run through the same CLI engine. Remote binding requires a TLS certificate and credentials configured with `anubis auth set --user NAME --password-stdin`; there is no published default password. For example, `anubis serve --listen 0.0.0.0:6969 --tls-cert cert.pem --tls-key key.pem`.
 
 | Documentation | Purpose |
 | --- | --- |
