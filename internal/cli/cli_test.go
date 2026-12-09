@@ -221,29 +221,29 @@ func TestNucleiTemplateSelectorRejectsPaths(t *testing.T) {
 }
 
 func TestVerifierToolPlanHonorsNucleiSkip(t *testing.T) {
-	got := verifierToolPlan(true, true, true, true, false)
+	got := verifierToolPlan(true, true, true, false)
 	if strings.Join(got, ",") != "sqlmap" {
 		t.Fatalf("skipped verifiers retained in tool budget plan: %v", got)
 	}
-	got = verifierToolPlan(false, false, false, true, true)
-	if strings.Join(got, ",") != "katana,nuclei,wpscan,dalfox,sqlmap" {
+	got = verifierToolPlan(false, false, true, true)
+	if strings.Join(got, ",") != "nuclei,wpscan,dalfox,sqlmap" {
 		t.Fatalf("default phase order changed: %v", got)
 	}
 }
 
 func TestRequiredScanTools(t *testing.T) {
-	if got := requiredScanTools(true, false, false, false, false, false, false, true); len(got) != 0 {
+	if got := requiredScanTools(true, false, false, false, false, false); len(got) != 0 {
 		t.Fatalf("builtin scan required tools = %v", got)
 	}
-	if got := requiredScanTools(true, true, false, false, false, false, false, false); strings.Join(got, ",") != "semgrep" {
+	if got := requiredScanTools(true, true, false, false, false, false); strings.Join(got, ",") != "semgrep" {
 		t.Fatalf("Semgrep resume tools = %v", got)
 	}
-	got := requiredScanTools(false, false, true, true, true, true, false, true)
-	if strings.Join(got, ",") != "semgrep,dom-sast,subfinder,sqlmap" {
+	got := requiredScanTools(false, false, true, true, true, false)
+	if strings.Join(got, ",") != "semgrep,dom-sast,sqlmap" {
 		t.Fatalf("selected scan tools = %v", got)
 	}
-	got = requiredScanTools(false, false, false, false, false, false, false, false)
-	if strings.Join(got, ",") != "semgrep,dom-sast,katana,nuclei,dalfox" {
+	got = requiredScanTools(false, false, false, false, false, false)
+	if strings.Join(got, ",") != "semgrep,dom-sast,nuclei,dalfox" {
 		t.Fatalf("default scan tools = %v", got)
 	}
 }

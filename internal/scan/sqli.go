@@ -24,7 +24,7 @@ import (
 // Boolean differential detection cannot reach that bar from the outside: a body
 // that changes when `AND 1=1` becomes `AND 1=2` is consistent with injection but
 // also with application logic. It therefore stays `potential` and says so.
-const maxSQLParameters = 40
+const maxSQLParameters = 500
 
 // sqlProbeLimit scales the number of parameters that receive SQL probes with the
 // scan budget: a 40-request scan cannot afford 40 candidates, and a 500-request
@@ -33,7 +33,7 @@ func (e *Engine) sqlProbeLimit() int {
 	if e.options.MaxRequests == 0 {
 		return maxSQLParameters
 	}
-	return max(8, min(e.options.MaxRequests/12, maxSQLParameters))
+	return max(8, min(e.options.MaxRequests/8, maxSQLParameters))
 }
 
 // Database error signatures are concrete driver/framework phrases. Generic words
@@ -166,7 +166,7 @@ func (e *Engine) sqlInjection(ctx context.Context, t sqlTarget) {
 		e.sqlSeen[seen] = true
 	}
 	original := t.Values.Get(t.Key)
-	if len(original) > 256 {
+	if len(original) > 1024 {
 		return
 	}
 	baseline := t.Baseline
@@ -369,7 +369,7 @@ func bodySimilarity(a, b []byte) float64 {
 		return 0
 	}
 	step := 1
-	if n := max(len(a), len(b)); n > 200_000 {
+	if n := max(len(a), len(b)); n > 2_000_000 {
 		step = n/200_000 + 1
 	}
 	sa, sb := shingles(a, step), shingles(b, step)

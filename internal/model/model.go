@@ -3,20 +3,24 @@ package model
 import "time"
 
 type Finding struct {
-	RequiredHeaders []string `json:"required_headers,omitempty"` // Names only; operator supplies values for reproduction.
-	ContextID       string   `json:"context_id,omitempty"`
-	Method          string   `json:"method,omitempty"`
-	EvidenceID      string   `json:"evidence_id,omitempty"`
-	CorrelationID   string   `json:"correlation_id,omitempty"`
-	ID              string   `json:"id"`
-	Status          string   `json:"status"`
-	Severity        string   `json:"severity"`
-	Title           string   `json:"title"`
-	URL             string   `json:"url"`
-	Parameter       string   `json:"parameter,omitempty"`
-	Tool            string   `json:"tool"`
-	Evidence        string   `json:"evidence"`
-	PoC             string   `json:"poc"`
+	RequiredHeaders  []string    `json:"required_headers,omitempty"` // Names only; operator supplies values for reproduction.
+	ContextID        string      `json:"context_id,omitempty"`
+	Method           string      `json:"method,omitempty"`
+	EvidenceID       string      `json:"evidence_id,omitempty"`
+	CorrelationID    string      `json:"correlation_id,omitempty"`
+	ID               string      `json:"id"`
+	Status           string      `json:"status"`
+	Severity         string      `json:"severity"`
+	SeverityBasis    string      `json:"severity_basis,omitempty"`
+	Confidence       string      `json:"confidence,omitempty"`
+	NeedsManualCheck bool        `json:"needs_manual_check"`
+	CVSS             *CVSSRating `json:"cvss,omitempty"`
+	Title            string      `json:"title"`
+	URL              string      `json:"url"`
+	Parameter        string      `json:"parameter,omitempty"`
+	Tool             string      `json:"tool"`
+	Evidence         string      `json:"evidence"`
+	PoC              string      `json:"poc"`
 }
 
 type Endpoint struct {
@@ -47,6 +51,8 @@ type Surface struct {
 }
 
 type Result struct {
+	ExecutionStatus    string              `json:"execution_status,omitempty"`
+	CoverageStatus     string              `json:"coverage_status,omitempty"`
 	EvidenceVersion    int                 `json:"evidence_version,omitempty"`
 	CrawlCursor        string              `json:"crawl_origin_cursor,omitempty"`
 	FrontierLimited    bool                `json:"frontier_limited,omitempty"`
@@ -75,17 +81,20 @@ type Result struct {
 	// RequestsByStage splits the request budget into crawl, tool-gateway and
 	// built-in verification traffic. Verification traffic is reserved, so a zero
 	// verify count means the deterministic checks were never exercised.
-	RequestsByTool          map[string]int    `json:"requests_by_tool,omitempty"`
-	RequestsByStage         map[string]int    `json:"requests_by_stage,omitempty"`
-	Endpoints               []Endpoint        `json:"endpoints"`
-	Surfaces                []Surface         `json:"surfaces,omitempty"`
-	Findings                []Finding         `json:"findings"`
-	Issues                  []Issue           `json:"issues"`
-	Toolchain               map[string]string `json:"toolchain"`
-	TLSCustomCA             bool              `json:"tls_custom_ca,omitempty"`
-	TLSVerificationDisabled bool              `json:"tls_verification_disabled,omitempty"`
-	RequestHeaders          []string          `json:"request_headers,omitempty"` // Names only.
-	HeaderOrigins           []string          `json:"header_origins,omitempty"`
+	AssetAttemptTelemetry   bool                      `json:"asset_attempt_telemetry,omitempty"`
+	AssetAttempts           map[string]map[string]int `json:"asset_attempts,omitempty"`
+	AssetCoverage           []AssetCoverage           `json:"asset_coverage,omitempty"`
+	RequestsByTool          map[string]int            `json:"requests_by_tool,omitempty"`
+	RequestsByStage         map[string]int            `json:"requests_by_stage,omitempty"`
+	Endpoints               []Endpoint                `json:"endpoints"`
+	Surfaces                []Surface                 `json:"surfaces,omitempty"`
+	Findings                []Finding                 `json:"findings"`
+	Issues                  []Issue                   `json:"issues"`
+	Toolchain               map[string]string         `json:"toolchain"`
+	TLSCustomCA             bool                      `json:"tls_custom_ca,omitempty"`
+	TLSVerificationDisabled bool                      `json:"tls_verification_disabled,omitempty"`
+	RequestHeaders          []string                  `json:"request_headers,omitempty"` // Names only.
+	HeaderOrigins           []string                  `json:"header_origins,omitempty"`
 }
 
 // ToolRun ties one execution to its binary/template provenance and request use.

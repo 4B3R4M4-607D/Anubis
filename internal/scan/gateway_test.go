@@ -45,37 +45,6 @@ func TestGatewayScopeMethodAndSideEffects(t *testing.T) {
 	}
 }
 
-func TestGatewayInterceptsKatanaBurpDetectionProbeLocally(t *testing.T) {
-	calls := 0
-	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 10, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-		calls++
-		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("unexpected upstream"))}, nil
-	})})
-	if err != nil {
-		t.Fatal(err)
-	}
-	g := &Gateway{engine: e, toolName: "katana"}
-	r := httptest.NewRequest(http.MethodGet, "http://burpsuite/", nil)
-	w := httptest.NewRecorder()
-	g.ServeHTTP(w, r.WithContext(context.Background()))
-	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "proxy probe intercepted") {
-		t.Fatalf("Katana Burp probe was not identified: status=%d body=%s", w.Code, w.Body.String())
-	}
-	if calls != 0 || len(g.Issues()) != 0 {
-		t.Fatalf("probe reached upstream or became a target coverage issue: requests=%d issues=%+v", calls, g.Issues())
-	}
-
-	// Only Katana's exact built-in probe is special; ordinary requests for the
-	// same out-of-scope host still pass through standard scope-denial reporting.
-	other := &Gateway{engine: e, toolName: "nuclei"}
-	r = httptest.NewRequest(http.MethodGet, "http://burpsuite/?not-probe", nil)
-	w = httptest.NewRecorder()
-	other.ServeHTTP(w, r.WithContext(context.Background()))
-	if w.Code != http.StatusBadGateway || len(other.Issues()) != 1 || calls != 0 {
-		t.Fatalf("non-probe off-scope request bypassed scope reporting: status=%d issues=%+v upstream=%d", w.Code, other.Issues(), calls)
-	}
-}
-
 func TestGatewayRejectsHEADRequestBody(t *testing.T) {
 	calls := 0
 	e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, MaxPages: 1, MaxRequests: 5, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {

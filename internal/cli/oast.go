@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"anubis/internal/config"
+	"anubis/internal/model"
 	"anubis/internal/oast"
 	"anubis/internal/runner"
 	"anubis/internal/toolchain"
@@ -97,21 +98,26 @@ func oastCorrelateCommand(args []string, out, errOut io.Writer) error {
 	}
 	correlation := oast.Correlate(registry, hits, time.Now().UTC())
 	type finding struct {
-		Title     string    `json:"title"`
-		Status    string    `json:"status"`
-		Severity  string    `json:"severity"`
-		RequestID string    `json:"request_id"`
-		Parameter string    `json:"parameter"`
-		URL       string    `json:"url"`
-		Method    string    `json:"method"`
-		HitCount  int       `json:"hit_count"`
-		First     time.Time `json:"first"`
-		Last      time.Time `json:"last"`
-		Methods   []string  `json:"methods,omitempty"`
+		Title            string    `json:"title"`
+		Status           string    `json:"status"`
+		Severity         string    `json:"severity"`
+		SeverityBasis    string    `json:"severity_basis,omitempty"`
+		Confidence       string    `json:"confidence,omitempty"`
+		NeedsManualCheck bool      `json:"needs_manual_check"`
+		RequestID        string    `json:"request_id"`
+		Parameter        string    `json:"parameter"`
+		URL              string    `json:"url"`
+		Method           string    `json:"method"`
+		HitCount         int       `json:"hit_count"`
+		First            time.Time `json:"first"`
+		Last             time.Time `json:"last"`
+		Methods          []string  `json:"methods,omitempty"`
 	}
 	findings := []finding{}
+	rating := model.RateFinding(model.Finding{Status: "potential", Severity: "medium"})
 	for _, match := range correlation.Matched {
-		findings = append(findings, finding{Title: "Target-originated OAST callback", Status: "potential", Severity: "medium",
+		findings = append(findings, finding{Title: "Target-originated OAST callback", Status: rating.Status, Severity: rating.Severity,
+			SeverityBasis: rating.SeverityBasis, Confidence: rating.Confidence, NeedsManualCheck: rating.NeedsManualCheck,
 			RequestID: match.Token.RequestID, Parameter: match.Token.Parameter, URL: match.Token.URL, Method: match.Token.Method,
 			HitCount: match.HitCount, First: match.First, Last: match.Last, Methods: match.Methods})
 	}
@@ -145,7 +151,12 @@ func oastCorrelateCommand(args []string, out, errOut io.Writer) error {
 		payload.Matched, len(hits.Hits), correlation.UnknownHits, correlation.ExpiredHits, correlation.DuplicateHits, correlation.OutsideWindow,
 		map[bool]string{true: " (hit limit reached)", false: ""}[correlation.Truncated])
 	for _, item := range findings {
-		fmt.Fprintf(out, "  %s %s parameter=%s hits=%d methods=%v\n", item.RequestID, item.Method, item.Parameter, item.HitCount, item.Methods)
+		fmt.Fprintf(out, "  %s %s parameter=%s hits=%d methods=%v | %s %s | Confidence: %s",
+			item.RequestID, item.Method, item.Parameter, item.HitCount, item.Methods, item.Severity, item.Status, item.Confidence)
+		if item.NeedsManualCheck {
+			fmt.Fprint(out, " | Needs manual check")
+		}
+		fmt.Fprintln(out)
 	}
 	fmt.Fprintln(out, oast.CorrelationNote)
 	return nil

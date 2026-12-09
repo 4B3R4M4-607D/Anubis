@@ -42,7 +42,7 @@ func sitemapLocations(body []byte) ([]string, bool, error) {
 					return nil, false, err
 				}
 				locations = append(locations, strings.TrimSpace(value))
-				if len(locations) > 200 {
+				if len(locations) > 5000 {
 					return locations[:200], root == "sitemapindex", fmt.Errorf("sitemap URL limit exceeded")
 				}
 			}
@@ -110,14 +110,14 @@ func (e *Engine) discoverMetadata(ctx context.Context, push func(string, string,
 				push(target, "robots", 1)
 			}
 			count++
-			if count >= 200 {
+			if count >= 5000 {
 				e.issue("coverage", raw, "robots directive limit reached")
 				break
 			}
 		}
 	}
 	seen := map[string]bool{}
-	for len(maps) > 0 && len(seen) < 10 && ctx.Err() == nil {
+	for len(maps) > 0 && len(seen) < 100 && ctx.Err() == nil {
 		raw := maps[0]
 		maps = maps[1:]
 		if seen[raw] {

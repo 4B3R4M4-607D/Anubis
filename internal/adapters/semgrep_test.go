@@ -52,7 +52,7 @@ func TestSemgrepAuditSummaryOmitsSourceCodeAndFindingMessages(t *testing.T) {
 }
 
 func TestSemgrepArgumentsUseBoundedPerRuleTimeout(t *testing.T) {
-	want := []string{"scan", "--oss-only", "--config", "rules.yaml", "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", "--max-target-bytes", "4194304", "src"}
+	want := []string{"scan", "--oss-only", "--config", "rules.yaml", "--json", "--metrics=off", "--disable-version-check", "--no-git-ignore", "--timeout", "10", "--max-target-bytes", "8388608", "src"}
 	if got := semgrepArguments("rules.yaml", "src"); !reflect.DeepEqual(got, want) {
 		t.Fatalf("semgrepArguments() = %#v, want %#v", got, want)
 	}
@@ -68,7 +68,7 @@ func TestSemgrepPerFileLimitStaysWithinAggregateJSBudget(t *testing.T) {
 }
 
 func TestSemgrepFingerprintOptionsMatchRuntimeLimit(t *testing.T) {
-	want := []string{"max-target-bytes=4194304", "timeout=3m", "json-output", "verified-inline-js-sourcemaps=100-files,4MiB"}
+	want := []string{"max-target-bytes=8388608", "timeout=3m", "json-output", "verified-inline-js-sourcemaps=100-files,16MiB"}
 	if got := SemgrepFingerprintOptions(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("SemgrepFingerprintOptions() = %#v, want %#v", got, want)
 	}

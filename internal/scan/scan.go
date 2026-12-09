@@ -48,7 +48,6 @@ type Options struct {
 	Transport                                      http.RoundTripper // Test seam; never exposed through CLI.
 	Progress                                       func(string)
 	Seeds                                          []string
-	Discovered                                     map[string]bool
 	Headers                                        http.Header // Runtime only; never persisted.
 	RuntimeSecrets                                 []string    // Scrubbed from tool output and evidence.
 
@@ -157,7 +156,7 @@ func (e *Engine) AllowToolPost(rawURL, contentType, body string) bool {
 			break
 		}
 	}
-	if !authorized || !strings.HasPrefix(strings.ToLower(contentType), "application/x-www-form-urlencoded") || len(body) > 65536 {
+	if !authorized || !strings.HasPrefix(strings.ToLower(contentType), "application/x-www-form-urlencoded") || len(body) > 1<<20 {
 		return false
 	}
 	values, err := url.ParseQuery(body)
@@ -183,19 +182,19 @@ func (e *Engine) AllowToolPost(rawURL, contentType, body string) bool {
 var gitHEAD = regexp.MustCompile(`^(ref: refs/heads/[A-Za-z0-9._/-]+|[a-f0-9]{40}|[a-f0-9]{64})\r?\n?$`)
 
 func New(opts Options) (*Engine, error) {
-	if opts.Threads < 1 || opts.Threads > 128 || opts.Rate < 1 || opts.Rate > 1000 || opts.MaxPages < 0 || opts.MaxDepth < 0 || opts.MaxRequests < 0 {
-		return nil, fmt.Errorf("threads must be 1..128, rate 1..1000; request, page, and depth limits must be non-negative")
+	if opts.Threads < 1 || opts.Threads > 512 || opts.Rate < 1 || opts.Rate > 5000 || opts.MaxPages < 0 || opts.MaxDepth < 0 || opts.MaxRequests < 0 {
+		return nil, fmt.Errorf("threads must be 1..512, rate 1..5000; request, page, and depth limits must be non-negative")
 	}
-	if len(opts.Workflows) > 10 {
-		return nil, fmt.Errorf("workflow limit is 10")
+	if len(opts.Workflows) > 50 {
+		return nil, fmt.Errorf("workflow limit is 50")
 	}
 	for _, w := range opts.Workflows {
-		if len(w.Steps) == 0 || len(w.Steps) > 50 || len(w.Variables) > 100 {
+		if len(w.Steps) == 0 || len(w.Steps) > 200 || len(w.Variables) > 500 {
 			return nil, fmt.Errorf("workflow limits exceeded")
 		}
 		for _, value := range w.Variables {
-			if len(value) > 4096 {
-				return nil, fmt.Errorf("workflow variable exceeds 4096 bytes")
+			if len(value) > 65536 {
+				return nil, fmt.Errorf("workflow variable exceeds 65536 bytes")
 			}
 		}
 		for _, step := range w.Steps {
@@ -247,8 +246,8 @@ func New(opts Options) (*Engine, error) {
 		}
 		if spec.EnumerationProbe != nil {
 			enumerationProbes++
-			if enumerationProbes > 3 {
-				return nil, fmt.Errorf("enumeration probes limited to three explicit login requests")
+			if enumerationProbes > 100 {
+				return nil, fmt.Errorf("enumeration probes limited to 100 explicit login requests")
 			}
 			secrets = append(secrets, spec.EnumerationProbe.AbsentValue)
 			var body map[string]any
@@ -261,8 +260,8 @@ func New(opts Options) (*Engine, error) {
 			if allowed, _ := p.Allows(spec.ObjectAccessProbe.SessionCheckURL); !allowed {
 				return nil, fmt.Errorf("object access session check URL is outside scope")
 			}
-			if objectAccessProbes > 3 || opts.Cookies != nil || opts.Headers.Get("Authorization") != "" || opts.Headers.Get("Cookie") != "" {
-				return nil, fmt.Errorf("object access probes require at most three explicit session pairs without global credentials")
+			if objectAccessProbes > 100 || opts.Cookies != nil || opts.Headers.Get("Authorization") != "" || opts.Headers.Get("Cookie") != "" {
+				return nil, fmt.Errorf("object access probes require at most 100 explicit session pairs without global credentials")
 			}
 			alternateLines := []string{}
 			for name, values := range spec.ObjectAccessProbe.AlternateHeaders {
@@ -333,12 +332,6 @@ func (e *Engine) AllowBrowserURL(raw string) bool {
 	}
 	ok, _ := e.policy.Allows(raw)
 	return ok
-}
-func (e *Engine) DiscoveryCompleted(root string) {
-	if e.options.Discovered == nil {
-		e.options.Discovered = map[string]bool{}
-	}
-	e.options.Discovered[root] = true
 }
 func (e *Engine) issue(stage, raw, reason string) {
 	if stage == "budget" {
@@ -463,8 +456,8 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				push("https://"+h, "seed", 0)
 				push("http://"+h, "seed", 0)
 			}
-			if r.Wildcard && !e.options.Discovered[r.Host] {
-				e.issue("discovery", r.Host, "wildcard root seeded; subdomain discovery requires the managed Subfinder adapter")
+			if r.Wildcard {
+				e.issue("discovery", r.Host, "wildcard root seeded; use anubis inventory subdomains to review additional hosts")
 			}
 		}
 	}
@@ -683,11 +676,11 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 				}
 				sort.Strings(bases)
 				e.scriptReferences(o.p.url, string(o.r.Body), bases, o.p.depth, push)
-				if e.jsBytes+len(o.r.Body) <= 16<<20 {
+				if e.jsBytes+len(o.r.Body) <= 64<<20 {
 					e.JavaScript[o.p.url] = o.r.Body
 					e.jsBytes += len(o.r.Body)
 				} else {
-					e.issue("coverage", o.p.url, "static JavaScript budget of 16 MiB reached")
+					e.issue("coverage", o.p.url, "static JavaScript budget of 64 MiB reached")
 				}
 			}
 			e.parameters(ctx, o.p.url, o.r)
@@ -734,6 +727,8 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	}
 	e.result.Requests, e.result.Retries = e.HTTPStats()
 	e.result.RequestsByStage = e.StageStats()
+	e.result.AssetAttempts = e.AssetAttemptStats()
+	e.result.AssetAttemptTelemetry = true
 	e.result.DiscoveryCacheHits = e.CacheHits()
 	if len(e.options.Headers) > 0 || e.options.Cookies != nil {
 		if e.options.Cookies != nil {
@@ -756,6 +751,7 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 		e.issue("tls", "", "a private TLS root CA was supplied; peer identity depends on the operator-provided CA file")
 	}
 	e.result.Duration = time.Since(e.result.Started)
+	e.result.Findings = model.RatedFindings(e.result.Findings)
 	sort.Slice(e.result.Findings, func(i, j int) bool { return e.result.Findings[i].ID < e.result.Findings[j].ID })
 	e.SanitizeResult(&e.result)
 	return e.result
@@ -890,9 +886,9 @@ func (e *Engine) parameters(ctx context.Context, raw string, baseline response) 
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	if len(keys) > 10 {
-		e.issue("coverage", raw, "parameter checks limited to first 10 keys")
-		keys = keys[:10]
+	if len(keys) > 200 {
+		e.issue("coverage", raw, "parameter checks limited to first 200 keys")
+		keys = keys[:200]
 	}
 	for _, key := range keys {
 		if ctx.Err() != nil {

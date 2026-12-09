@@ -12,7 +12,7 @@ import (
 )
 
 func TestReservedBudget(t *testing.T) {
-	cases := map[int]int{1: 0, 4: 0, 15: 0, 16: 4, 20: 5, 100: 25, 240: 50, 500: 50}
+	cases := map[int]int{1: 0, 4: 0, 15: 0, 16: 4, 20: 5, 100: 25, 240: 60, 500: 125, 2000: 500, 100000: 500}
 	for max, want := range cases {
 		if got := reservedBudget(max); got != want {
 			t.Fatalf("reservedBudget(%d) = %d, want %d", max, got, want)

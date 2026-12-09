@@ -594,7 +594,7 @@ func TestPathTraversalWordlistRequestRequiresExplicitBoundedSelector(t *testing.
 	}
 	cases := []PathTraversalSpec{
 		{Parameter: "filename", Wordlist: "lfi-path-test", Marker: "root:x:0:0", MaxCandidates: 12},
-		{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "etc/passwd", Marker: "root:x:0:0", MaxCandidates: 26},
+		{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "etc/passwd", Marker: "root:x:0:0", MaxCandidates: 1001},
 		{Parameter: "filename", Wordlist: "lfi-path-test", CandidateContains: "etc/passwd", Marker: "root:x:0:0", MaxCandidates: 2, Payload: "../etc/passwd"},
 	}
 	for _, p := range cases {

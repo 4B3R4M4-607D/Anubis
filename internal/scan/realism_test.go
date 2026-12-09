@@ -241,7 +241,7 @@ func TestOversizeBodyTruncatedAndRecorded(t *testing.T) {
 		w.WriteHeader(200)
 		_, _ = w.Write([]byte("<html><body>"))
 		chunk := strings.Repeat("A", 64*1024)
-		for i := 0; i < 40; i++ {
+		for i := 0; i < 140; i++ {
 			if _, err := w.Write([]byte(chunk)); err != nil {
 				return
 			}
@@ -281,6 +281,8 @@ func TestJavaScriptUsesLargerBoundedBodyLimit(t *testing.T) {
 		if r.URL.Path == "/too-big.js" {
 			w.Header().Set("Content-Type", "application/javascript")
 			size = maxJavaScriptBody + 1
+		} else if r.URL.Path == "/page" {
+			size = maxBody + 1
 		}
 		_, _ = io.WriteString(w, strings.Repeat("x", size))
 	}))

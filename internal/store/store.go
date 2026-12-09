@@ -6,15 +6,29 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
+	"path/filepath"
 	"time"
 
 	"anubis/internal/model"
 
-	_ "github.com/mattn/go-sqlite3"
+	"github.com/mattn/go-sqlite3"
 )
 
-type Store struct{ db *sql.DB }
+type Store struct{ db, exportDB *sql.DB }
+
+const driverName = "anubis-sqlite"
+
+func init() {
+	sql.Register(driverName, &sqlite3.SQLiteDriver{ConnectHook: func(conn *sqlite3.SQLiteConn) error {
+		return conn.RegisterFunc("anubis_severity_rank", func(fields string) int {
+			var f model.Finding
+			_ = json.Unmarshal([]byte(fields), &f)
+			return model.SeverityRank(model.RateFinding(f).Severity)
+		}, true)
+	}})
+}
 
 var ErrActiveScan = errors.New("scan is still active")
 
@@ -50,7 +64,7 @@ func Open(path string) (*Store, error) {
 	if e = f.Close(); e != nil {
 		return nil, e
 	}
-	db, e := sql.Open("sqlite3", path)
+	db, e := sql.Open(driverName, path)
 	if e != nil {
 		return nil, e
 	}
@@ -68,10 +82,22 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, e
 	}
+	absolute, e := filepath.Abs(path)
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	uri := url.URL{Scheme: "file", Path: absolute, RawQuery: "mode=ro&_busy_timeout=5000&_query_only=1"}
+	s.exportDB, e = sql.Open(driverName, uri.String())
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	s.exportDB.SetMaxOpenConns(1)
 	return s, nil
 }
 
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error { return errors.Join(s.exportDB.Close(), s.db.Close()) }
 
 func (s *Store) migrate(ctx context.Context) error {
 	tx, e := s.db.BeginTx(ctx, nil)
@@ -83,8 +109,8 @@ func (s *Store) migrate(ctx context.Context) error {
 	if e = tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); e != nil {
 		return e
 	}
-	if version > 4 {
-		return fmt.Errorf("database schema %d is newer than supported schema 4", version)
+	if version > 5 {
+		return fmt.Errorf("database schema %d is newer than supported schema 5", version)
 	}
 	if version == 0 {
 		_, e = tx.ExecContext(ctx, `
@@ -149,6 +175,21 @@ PRAGMA user_version=1;
 			return e
 		}
 	}
+	if version < 5 {
+		if _, e = tx.ExecContext(ctx, `CREATE TABLE finding_reviews (
+ id INTEGER PRIMARY KEY, scan_id TEXT NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+ finding_id TEXT NOT NULL, review_key TEXT NOT NULL,
+ decision TEXT NOT NULL CHECK(decision IN ('confirmed','false_positive','accepted_risk','needs_review')),
+ note TEXT NOT NULL, reviewed_at TEXT NOT NULL);
+ CREATE INDEX finding_reviews_history ON finding_reviews(review_key,id);
+ CREATE INDEX finding_reviews_scan ON finding_reviews(scan_id);
+ PRAGMA user_version=5;`); e != nil {
+			return e
+		}
+	}
+	if _, e = tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS scans_created_order ON scans(created_at DESC,id DESC); CREATE INDEX IF NOT EXISTS finding_reviews_latest ON finding_reviews(scan_id,finding_id,id DESC)`); e != nil {
+		return e
+	}
 	return tx.Commit()
 }
 
@@ -164,6 +205,7 @@ func (s *Store) SaveCheckpoint(ctx context.Context, r model.Result) error {
 }
 
 func (s *Store) saveResult(ctx context.Context, r model.Result, normalize bool) error {
+	r.Findings = model.RatedFindings(r.Findings)
 	b, e := json.Marshal(r)
 	if e != nil {
 		return e
@@ -192,7 +234,7 @@ func (s *Store) saveResult(ctx context.Context, r model.Result, normalize bool) 
 		if e != nil {
 			return e
 		}
-		if _, e = tx.ExecContext(ctx, `INSERT INTO findings(scan_id,fingerprint,status,severity,title,evidence_json) VALUES(?,?,?,?,?,?) ON CONFLICT(scan_id,fingerprint) DO UPDATE SET status=excluded.status,evidence_json=excluded.evidence_json`, r.ID, f.ID, f.Status, f.Severity, f.Title, string(evidence)); e != nil {
+		if _, e = tx.ExecContext(ctx, `INSERT INTO findings(scan_id,fingerprint,status,severity,title,evidence_json) VALUES(?,?,?,?,?,?) ON CONFLICT(scan_id,fingerprint) DO UPDATE SET status=excluded.status,severity=excluded.severity,evidence_json=excluded.evidence_json`, r.ID, f.ID, f.Status, f.Severity, f.Title, string(evidence)); e != nil {
 			return e
 		}
 	}
@@ -200,12 +242,33 @@ func (s *Store) saveResult(ctx context.Context, r model.Result, normalize bool) 
 }
 
 func (s *Store) Result(ctx context.Context, id string) (model.Result, error) {
-	var raw string
+	return s.result(ctx, id, 0)
+}
+
+var ErrResultTooLarge = errors.New("result exceeds the rebuild budget")
+
+// ResultForRebuild bounds the old exporter, which still decodes a full result.
+func (s *Store) ResultForRebuild(ctx context.Context, id string) (model.Result, error) {
+	return s.result(ctx, id, 128<<20)
+}
+
+func (s *Store) result(ctx context.Context, id string, limit int) (model.Result, error) {
+	var raw sql.NullString
 	var r model.Result
-	if e := s.db.QueryRowContext(ctx, "SELECT result_json FROM scan_results WHERE scan_id=?", id).Scan(&raw); e != nil {
+	db := s.db
+	if limit > 0 {
+		db = s.exportDB
+	}
+	if e := db.QueryRowContext(ctx, `SELECT CASE WHEN ?=0 OR length(CAST(result_json AS BLOB))<=? THEN result_json END FROM scan_results WHERE scan_id=?`, limit, limit, id).Scan(&raw); e != nil {
 		return r, e
 	}
-	e := json.Unmarshal([]byte(raw), &r)
+	if !raw.Valid {
+		return r, ErrResultTooLarge
+	}
+	e := json.Unmarshal([]byte(raw.String), &r)
+	if e == nil {
+		r.Findings = model.RatedFindings(r.Findings)
+	}
 	return r, e
 }
 
@@ -257,6 +320,9 @@ func (s *Store) RecoverInterrupted(ctx context.Context) error {
 	}
 	for _, r := range snapshots {
 		r.Status = "interrupted"
+		r.ExecutionStatus = "interrupted"
+		r.CoverageStatus = "limited"
+		r.Findings = model.RatedFindings(r.Findings)
 		encoded, err := json.Marshal(r)
 		if err != nil {
 			return err
@@ -274,7 +340,7 @@ func (s *Store) RecoverInterrupted(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			if _, err = tx.ExecContext(ctx, `INSERT INTO findings(scan_id,fingerprint,status,severity,title,evidence_json) VALUES(?,?,?,?,?,?) ON CONFLICT(scan_id,fingerprint) DO UPDATE SET status=excluded.status,evidence_json=excluded.evidence_json`, r.ID, f.ID, f.Status, f.Severity, f.Title, string(evidence)); err != nil {
+			if _, err = tx.ExecContext(ctx, `INSERT INTO findings(scan_id,fingerprint,status,severity,title,evidence_json) VALUES(?,?,?,?,?,?) ON CONFLICT(scan_id,fingerprint) DO UPDATE SET status=excluded.status,severity=excluded.severity,evidence_json=excluded.evidence_json`, r.ID, f.ID, f.Status, f.Severity, f.Title, string(evidence)); err != nil {
 				return err
 			}
 		}

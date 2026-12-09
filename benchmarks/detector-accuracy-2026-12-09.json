@@ -1,0 +1,185 @@
+{
+  "build": {
+    "version": "0.2.0-beta.8",
+    "commit": "c6cfb21-dirty",
+    "build_date": "2026-12-09T09:27:18Z",
+    "binary_sha256": "de379e237be9e10b899d941fc35b8294a9b9b0366a60a5ebf66e7b37fe57f019"
+  },
+  "corpus_sha256": "3ec424b1f3ca893051120cd8778f738effb99e89979d5e903f72775aea546856",
+  "template_snapshot": "not_used",
+  "detectors": {
+    "access": {
+      "verdict": "coverage_issue",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 2
+      }
+    },
+    "api-json-echo": {
+      "verdict": "observation",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 1
+      }
+    },
+    "availability": {
+      "verdict": "coverage_issue",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 1
+      }
+    },
+    "dotenv": {
+      "verdict": "observation",
+      "matrix": {
+        "TP": 2,
+        "FP": 0,
+        "FN": 0,
+        "TN": 4
+      }
+    },
+    "ds-store": {
+      "verdict": "verified",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 5
+      }
+    },
+    "git-config": {
+      "verdict": "verified",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 1
+      }
+    },
+    "git-head": {
+      "verdict": "verified",
+      "matrix": {
+        "TP": 4,
+        "FP": 0,
+        "FN": 0,
+        "TN": 6
+      }
+    },
+    "git-reflog": {
+      "verdict": "verified",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 1
+      }
+    },
+    "html-reflection": {
+      "verdict": "potential",
+      "matrix": {
+        "TP": 5,
+        "FP": 0,
+        "FN": 0,
+        "TN": 4
+      }
+    },
+    "htpasswd": {
+      "verdict": "verified",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 0
+      }
+    },
+    "js-key-material": {
+      "verdict": "observation",
+      "matrix": {
+        "TP": 2,
+        "FP": 0,
+        "FN": 0,
+        "TN": 1
+      }
+    },
+    "private-key": {
+      "verdict": "verified",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 0
+      }
+    },
+    "redirect": {
+      "verdict": "verified",
+      "matrix": {
+        "TP": 3,
+        "FP": 0,
+        "FN": 0,
+        "TN": 6
+      }
+    },
+    "source-map": {
+      "verdict": "observation",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 2
+      }
+    },
+    "sqli-boolean": {
+      "verdict": "potential",
+      "matrix": {
+        "TP": 1,
+        "FP": 0,
+        "FN": 0,
+        "TN": 2
+      }
+    },
+    "sqli-error": {
+      "verdict": "verified",
+      "matrix": {
+        "TP": 3,
+        "FP": 0,
+        "FN": 0,
+        "TN": 4
+      }
+    }
+  },
+  "started": "2026-12-09T09:27:19.811958614Z",
+  "duration_ns": 1047578630,
+  "Passed": 69,
+  "Failed": 0,
+  "Verified": {
+    "TP": 15,
+    "FP": 0,
+    "FN": 0,
+    "TN": 38
+  },
+  "Reflection": {
+    "TP": 5,
+    "FP": 0,
+    "FN": 0,
+    "TN": 4
+  },
+  "api_input_echo": {
+    "TP": 1,
+    "FP": 0,
+    "FN": 0,
+    "TN": 1
+  },
+  "Coverage": {
+    "TP": 2,
+    "FP": 0,
+    "FN": 0,
+    "TN": 3
+  },
+  "scope": "Labelled in-memory fixtures for native detectors and coverage gates. Managed plugin templates were not measured."
+}

@@ -165,12 +165,12 @@ func treeSHA256(root string) (string, error) {
 		if infoErr != nil {
 			return infoErr
 		}
-		if !info.Mode().IsRegular() || info.Size() > 64<<20 {
+		if !info.Mode().IsRegular() || info.Size() > 256<<20 {
 			return fmt.Errorf("invalid WPScan package file")
 		}
 		total += info.Size()
 		files++
-		if total > 512<<20 || files > 50000 {
+		if total > 2<<30 || files > 200000 {
 			return fmt.Errorf("WPScan package exceeds file/size limits")
 		}
 		data, readErr := os.ReadFile(path)

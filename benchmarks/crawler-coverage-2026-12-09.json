@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "expected_routes": {
+    "/": "entry",
+    "/linked": "html",
+    "/nested": "html",
+    "/redirect": "html",
+    "/redirect-final": "redirect",
+    "/sitemap-only": "sitemap",
+    "/rendered": "chromium"
+  },
+  "excluded_route": "/excluded",
+  "runs": {
+    "katana_legacy": {
+      "covered": [
+        "/",
+        "/linked",
+        "/nested",
+        "/redirect"
+      ],
+      "missed": [
+        "/redirect-final",
+        "/rendered",
+        "/sitemap-only"
+      ],
+      "excluded_requests": 0,
+      "emitted_without_fixture_visit": []
+    },
+    "anubis_static": {
+      "covered": [
+        "/",
+        "/linked",
+        "/nested",
+        "/redirect",
+        "/redirect-final"
+      ],
+      "missed": [
+        "/rendered",
+        "/sitemap-only"
+      ],
+      "excluded_requests": 0,
+      "emitted_without_fixture_visit": []
+    },
+    "anubis_with_metadata": {
+      "covered": [
+        "/",
+        "/linked",
+        "/nested",
+        "/redirect",
+        "/redirect-final",
+        "/sitemap-only"
+      ],
+      "missed": [
+        "/rendered"
+      ],
+      "excluded_requests": 0,
+      "emitted_without_fixture_visit": []
+    },
+    "anubis_with_metadata_and_chromium": {
+      "covered": [
+        "/",
+        "/linked",
+        "/nested",
+        "/redirect",
+        "/redirect-final",
+        "/rendered",
+        "/sitemap-only"
+      ],
+      "missed": [],
+      "excluded_requests": 0,
+      "emitted_without_fixture_visit": []
+    }
+  }
+}

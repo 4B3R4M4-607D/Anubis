@@ -113,6 +113,9 @@ func (p Policy) AllowsCandidate(raw string) (bool, string) {
 	if err != nil {
 		return false, "invalid-host"
 	}
+	if strings.Contains(h, ":") {
+		h = "[" + h + "]"
+	}
 	return p.Allows("https://" + h + "/")
 }
 

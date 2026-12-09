@@ -27,8 +27,14 @@ Ruby 3.3+ and RubyGems. Install `web-content-common` only if you plan to use
 
 ## Optional: scan wildcard scope
 
-Quote wildcard targets so the shell does not expand them. Confirm that the program
-allows the root and every discovered subdomain before running this command:
+Quote wildcard targets so the shell does not expand them. Use the built-in
+inventory to review candidate hosts from public certificate records.
+
+```sh
+anubis inventory subdomains --exclude admin.example.com example.com
+```
+
+Confirm the authorized scope before selecting exact hosts for assessment.
 
 ```sh
 anubis scope check \
@@ -43,9 +49,10 @@ anubis --home "$ANUBIS_HOME" scan \
   --max-requests 400 --duration 30m
 ```
 
-Wildcard scope invokes subdomain discovery. Wildcard-only targets are skipped by
-the hidden-path wordlist stage. To test hidden paths on the root, add the root as
-an explicit target too, if it is authorized, for example:
+The wildcard seeds the root and allows matching hosts inside the scan scope.
+Supply reviewed subdomains as exact targets to include them from the start.
+Wildcard-only targets are skipped by the hidden-path wordlist stage. To test
+hidden paths on an authorized root, add the root as an explicit target, such as
 `--target 'https://example.com' --target '*.example.com'`.
 
 ## Optional: load wildcard and single targets from files
@@ -85,9 +92,9 @@ anubis --home "$ANUBIS_HOME" scan \
   --max-requests 400 --duration 30m
 ```
 
-For wildcard rules Anubis runs subdomain discovery. A normal single-host rule is
-scanned directly. Keep the target and exclusion files private and include only
-assets currently authorized by the program.
+Wildcard rules seed the root. Single-host rules seed the specified host. Keep
+the target and exclusion files private and include only assets currently
+authorized by the program.
 
 ## Optional WordPress scan
 

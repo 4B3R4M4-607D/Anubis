@@ -23,13 +23,13 @@ import (
 // Keep per-file analysis below the scan's 16 MiB aggregate JavaScript budget,
 // while allowing ordinary minified application bundles such as Juice Shop's
 // 1.24 MB main.js. Oversized files remain explicit coverage gaps.
-const semgrepMaxTargetBytes = 4 << 20
+const semgrepMaxTargetBytes = 8 << 20
 
 const semgrepAdapterVersion = "semgrep-js-v3"
 
 // SemgrepFingerprintOptions returns policy settings that affect stage reuse.
 func SemgrepFingerprintOptions() []string {
-	return []string{fmt.Sprintf("max-target-bytes=%d", semgrepMaxTargetBytes), "timeout=3m", "json-output", "verified-inline-js-sourcemaps=100-files,4MiB"}
+	return []string{fmt.Sprintf("max-target-bytes=%d", semgrepMaxTargetBytes), "timeout=3m", "json-output", "verified-inline-js-sourcemaps=100-files,16MiB"}
 }
 
 // CoverageIncompleteError means Semgrep ran or inputs were assessed, but one or
@@ -95,7 +95,7 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 	if e = os.WriteFile(rules, []byte(jsRules), 0600); e != nil {
 		return nil, e
 	}
-	r, e := runner.Run(ctx, runner.Request{Binary: binary, Args: semgrepArguments(rules, sourceDir), Dir: dir, Env: []string{"HOME=" + dir, "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0"}, NoTimeout: true, OutputLimit: 8 << 20})
+	r, e := runner.Run(ctx, runner.Request{Binary: binary, Args: semgrepArguments(rules, sourceDir), Dir: dir, Env: []string{"HOME=" + dir, "SEMGREP_SEND_METRICS=off", "SEMGREP_ENABLE_VERSION_CHECK=0"}, NoTimeout: true, OutputLimit: 64 << 20})
 	auditResult := r
 	auditResult.Stdout = semgrepAuditSummary(r.Stdout)
 	if auditErr := audit(scratch, "semgrep", lock.Version, binary, []string{"scan", "--oss-only", "--config", "bundled-rules", "--json", "--metrics=off"}, auditResult, scrub...); auditErr != nil {
@@ -153,7 +153,7 @@ func Semgrep(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 			}
 			locations = append(locations, clean)
 		}
-		if len(locations) > 3 {
+		if len(locations) > 50 {
 			locations = append(locations[:3], fmt.Sprintf("and %d more", len(locations)-3))
 		}
 		issues = append(issues, fmt.Sprintf("%d JavaScript assets exceed the %d-byte per-file limit and were not analyzed by Semgrep (%s)", len(skipped), semgrepMaxTargetBytes, strings.Join(locations, ", ")))
@@ -256,7 +256,7 @@ func summarizeSemgrepErrors(rawErrors []json.RawMessage, urls map[string]string,
 		description := kind + " at " + location
 		if len(skippedRanges) > 0 {
 			shown := skippedRanges
-			if len(shown) > 3 {
+			if len(shown) > 50 {
 				shown = append(append([]string(nil), shown[:3]...), fmt.Sprintf("+%d more", len(shown)-3))
 			}
 			description += fmt.Sprintf(" (%d skipped token ranges: %s)", len(skippedRanges), strings.Join(shown, ", "))

@@ -35,6 +35,26 @@ Limited external pilots remained `partial` and do not measure production coverag
 or false-positive/false-negative rates. Broader assessment requires current,
 authenticated program scope and rules.
 
+## Package and upgrade verification
+
+`make verify` runs vet and the race suite, verifies the checksum, and extracts
+the release tarball into a clean temporary directory. It compares the packaged
+version and embedded build metadata, runs the labelled benchmark with the
+extracted binary, and exercises local and TLS Web UI access. The TLS smoke test
+uses a trusted loopback certificate and checks that sign-out revokes the session.
+
+Supply the verified prior tarball as `PREVIOUS_PACKAGE=/absolute/path/to/...`
+to test migration and rollback from beta.8. The verifier uses synthetic data in
+a separate data home. It checks project scope, reports, the saved GET checkpoint,
+settings after restart, and restoration with the old binary. The packaging
+verifier uses Python 3 and its standard library.
+
+Record the verification output alongside the exact archive SHA256. Use
+`doctor --provenance-only --json` with the optional plugin home being qualified
+to capture binary, package, and template snapshot digests. The built-in corpus
+qualifies native behavior and does not run managed plugins. The distribution
+review and manual finding gate below are separate from package verification.
+
 ## Distribution benchmark gate
 
 This is Anubis's **internal release target**, not an OWASP pass mark. It uses

@@ -33,7 +33,7 @@ func (f *fetcher) withFreshToken(ctx context.Context, spec RequestSpec, stage st
 			count++
 		}
 	})
-	if count != 1 || token == "" || len(token) > 4096 {
+	if count != 1 || token == "" || len(token) > 65536 {
 		return spec, fmt.Errorf("token field absent, ambiguous or oversized")
 	}
 	// Token traffic uses the same limiter/budget. Keep values only in memory.

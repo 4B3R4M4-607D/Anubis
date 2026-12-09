@@ -67,7 +67,7 @@ func discoverHTML(base string, body []byte) document {
 		}
 	})
 	addLink := func(raw, kind string) {
-		if len(d.Links) >= 1000 {
+		if len(d.Links) >= 20000 {
 			d.Limited = true
 			return
 		}
@@ -91,7 +91,7 @@ func discoverHTML(base string, body []byte) document {
 		case "script":
 			if hasAttr(n, "src") {
 				addLink(attr(n, "src"), "script")
-			} else if len(d.Scripts) < 50 {
+			} else if len(d.Scripts) < 200 {
 				typ := strings.ToLower(attr(n, "type"))
 				if typ == "" || typ == "module" || typ == "text/javascript" || typ == "application/javascript" {
 					var script strings.Builder
@@ -109,7 +109,7 @@ func discoverHTML(base string, body []byte) document {
 			}
 		case "form":
 			d.LoginForm = d.LoginForm || hasLoginForm(n, d.Base)
-			if len(d.Forms) >= 50 {
+			if len(d.Forms) >= 500 {
 				d.Limited = true
 				return
 			}
@@ -143,7 +143,7 @@ func discoverHTML(base string, body []byte) document {
 					return
 				}
 				count++
-				if count > 100 {
+				if count > 500 {
 					d.Limited = true
 					return
 				}
@@ -153,7 +153,7 @@ func discoverHTML(base string, body []byte) document {
 					// the form. Its default type is submit, unlike an <input>.
 					if typ == "" || typ == "submit" {
 						value := attr(input, "value")
-						if len(value) > 256 || sensitiveInput(name) {
+						if len(value) > 1024 || sensitiveInput(name) {
 							value = ""
 						}
 						names[name] = true
@@ -173,7 +173,7 @@ func discoverHTML(base string, body []byte) document {
 						if value == "" {
 							value = "Submit"
 						}
-						if len(value) > 256 || sensitiveInput(name) {
+						if len(value) > 1024 || sensitiveInput(name) {
 							value = "Submit"
 						}
 						names[name] = true
@@ -219,7 +219,7 @@ func discoverHTML(base string, body []byte) document {
 				if value == "" {
 					value = "anubis"
 				}
-				if len(value) > 256 {
+				if len(value) > 1024 {
 					value = "anubis"
 				}
 				if typ == "password" || sensitiveInput(name) {
@@ -253,7 +253,7 @@ func sensitiveInput(name string) bool {
 }
 
 func (e *Engine) surface(method, raw, source string, inputs []string, reason string, explicitlyScheduled bool) bool {
-	if len(e.result.Surfaces) >= 2000 {
+	if len(e.result.Surfaces) >= 50000 {
 		if !e.surfaceLimited {
 			e.issue("coverage", "", "input surface limit reached")
 			e.surfaceLimited = true
@@ -290,7 +290,7 @@ func (e *Engine) scriptBase(script, base string) {
 	if e.scriptBases[script] == nil {
 		e.scriptBases[script] = map[string]bool{}
 	}
-	if len(e.scriptBases[script]) < 8 {
+	if len(e.scriptBases[script]) < 64 {
 		e.scriptBases[script][base] = true
 	}
 }
@@ -298,7 +298,7 @@ func (e *Engine) scriptBase(script, base string) {
 func (e *Engine) scriptReferences(source, body string, bases []string, depth int, push func(string, string, int)) {
 	refs, limited := discoverJSWithCoverage(body)
 	if limited {
-		e.issue("coverage", source, "JavaScript literal discovery stopped after 250000 tokens")
+		e.issue("coverage", source, "JavaScript literal discovery stopped after 1000000 tokens")
 	}
 	for _, ref := range refs {
 		contexts := bases

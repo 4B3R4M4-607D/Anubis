@@ -22,8 +22,8 @@ type SessionCookies struct {
 func (s *SessionCookies) Cookies(u *url.URL) []*http.Cookie { return s.jar.Cookies(u) }
 
 func ParseCookies(data []byte) (*SessionCookies, error) {
-	if len(data) > 4<<20 {
-		return nil, fmt.Errorf("cookie file exceeds 4 MiB")
+	if len(data) > 64<<20 {
+		return nil, fmt.Errorf("cookie file exceeds 64 MiB")
 	}
 	jar, _ := cookiejar.New(&cookiejar.Options{PublicSuffixList: publicsuffix.List})
 	result := &SessionCookies{jar: jar}

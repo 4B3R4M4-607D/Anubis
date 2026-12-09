@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -45,7 +46,7 @@ func FindBinary() (string, error) {
 }
 
 func Crawl(ctx context.Context, opts Options) (Result, error) {
-	if opts.Binary == "" || opts.Proxy == "" || opts.Scratch == "" || opts.Allow == nil || opts.MaxPages < 1 || opts.MaxPages > 10 || opts.MaxDepth < 1 || opts.MaxDepth > 5 {
+	if opts.Binary == "" || opts.Proxy == "" || opts.Scratch == "" || opts.Allow == nil || opts.MaxPages < 1 || opts.MaxPages > 100 || opts.MaxDepth < 1 || opts.MaxDepth > 10 {
 		return Result{}, errors.New("invalid bounded browser crawl configuration")
 	}
 	proxy, err := url.Parse(opts.Proxy)
@@ -75,7 +76,10 @@ func Crawl(ctx context.Context, opts Options) (Result, error) {
 		"--ignore-certificate-errors", "about:blank",
 	}
 	cmd := exec.CommandContext(ctx, opts.Binary, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// Keep the creating thread alive until the subprocess has been reaped.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	if err := cmd.Start(); err != nil {
 		return Result{}, err
 	}
@@ -138,7 +142,7 @@ func Crawl(ctx context.Context, opts Options) (Result, error) {
 			result.Rejected++
 			continue
 		}
-		_ = conn.waitEvent(ctx, "Page.loadEventFired", baseline, 6*time.Second)
+		_ = conn.waitEvent(ctx, "Page.loadEventFired", baseline, 15*time.Second)
 		select {
 		case <-ctx.Done():
 			return result, ctx.Err()
@@ -203,9 +207,9 @@ type cdp struct {
 }
 
 func pageConnection(ctx context.Context, port int) (*cdp, error) {
-	client := &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 2 * time.Second}
+	client := &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 5 * time.Second}
 	endpoint := fmt.Sprintf("http://127.0.0.1:%d/json/list", port)
-	for attempt := 0; attempt < 20; attempt++ {
+	for attempt := 0; attempt < 40; attempt++ {
 		request, _ := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 		res, err := client.Do(request)
 		if err == nil {
@@ -277,7 +281,7 @@ func (c *cdp) call(ctx context.Context, method string, params any, result any) e
 		return err
 	}
 	for {
-		message, err := c.receive(ctx, 8*time.Second)
+		message, err := c.receive(ctx, 20*time.Second)
 		if err != nil {
 			return err
 		}

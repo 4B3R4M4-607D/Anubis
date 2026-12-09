@@ -37,6 +37,13 @@ func TestVulnerableAndPatched(t *testing.T) {
 		if r.Requests == 0 {
 			t.Fatal("no requests exercised")
 		}
+		attempts := r.AssetAttempts["lab.example"]
+		if !r.AssetAttemptTelemetry || attempts["crawl"] == 0 || attempts["verify"] == 0 {
+			t.Fatalf("missing per-host request telemetry: %+v", r.AssetAttempts)
+		}
+		if total := attempts["crawl"] + attempts["verify"]; total != r.Requests {
+			t.Fatalf("per-host attempts %d, total requests %d", total, r.Requests)
+		}
 	}
 }
 
@@ -56,6 +63,26 @@ func TestLabelledCorpus(t *testing.T) {
 	// A labelled corpus with no negative controls would prove nothing.
 	if b.Verified.TN == 0 || b.Reflection.TN == 0 || b.Coverage.TN == 0 {
 		t.Fatalf("corpus lacks patched controls: %+v", b)
+	}
+	if len(b.CorpusSHA256) != 64 || b.TemplateSnapshot != "not_used" {
+		t.Fatalf("invalid benchmark provenance: %q, %q", b.CorpusSHA256, b.TemplateSnapshot)
+	}
+	for name, want := range map[string]Matrix{
+		"git-head": {TP: 4, TN: 6}, "dotenv": {TP: 2, TN: 4}, "api-json-echo": {TP: 1, TN: 1},
+		"sqli-error": {TP: 3, TN: 4}, "sqli-boolean": {TP: 1, TN: 2},
+		"access": {TP: 1, TN: 2}, "availability": {TP: 1, TN: 1},
+	} {
+		if got := b.Detectors[name].Matrix; got != want {
+			t.Errorf("%s matrix %+v, want %+v", name, got, want)
+		}
+	}
+	n := 0
+	for _, d := range b.Detectors {
+		m := d.Matrix
+		n += m.TP + m.FP + m.FN + m.TN
+	}
+	if n != b.Passed+b.Failed {
+		t.Errorf("detector matrices score %d cases, corpus ran %d", n, b.Passed+b.Failed)
 	}
 	if b.APIReflection != (Matrix{TP: 1, TN: 1}) {
 		t.Fatalf("API echo observations lack a positive/negative pair: %+v", b.APIReflection)

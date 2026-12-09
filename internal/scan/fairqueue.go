@@ -93,7 +93,7 @@ func (f *crawlFrontier) snapshot() []page {
 			queue = append(queue, entry.page)
 		}
 	}
-	if len(f.entries) > 4096 && len(f.entries) > 2*f.count {
+	if len(f.entries) > 65536 && len(f.entries) > 2*f.count {
 		fresh := newCrawlFrontier()
 		for _, p := range queue {
 			fresh.push(p)

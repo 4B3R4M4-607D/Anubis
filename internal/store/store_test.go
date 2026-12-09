@@ -10,6 +10,31 @@ import (
 	"testing"
 )
 
+func TestResultRatesLegacyFindingOnRead(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "state.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	const id = "legacy-rating"
+	if err := s.CreateScan(ctx, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"id":"legacy-rating","findings":[{"status":"potential","severity":"High"}]}`
+	if _, err := s.db.ExecContext(ctx, "INSERT INTO scan_results(scan_id,result_json) VALUES(?,?)", id, legacy); err != nil {
+		t.Fatal(err)
+	}
+	result, err := s.Result(ctx, id)
+	if err != nil || len(result.Findings) != 1 {
+		t.Fatalf("legacy result = %+v, error = %v", result, err)
+	}
+	f := result.Findings[0]
+	if f.Severity != "high" || f.Confidence != "tentative" || !f.NeedsManualCheck || f.CVSS != nil {
+		t.Fatalf("legacy finding = %+v", f)
+	}
+}
+
 func TestDeleteScanRemovesRelatedRowsAndRejectsActiveScan(t *testing.T) {
 	s, err := Open(filepath.Join(t.TempDir(), "state.db"))
 	if err != nil {
@@ -136,7 +161,7 @@ func TestSchemaTwoMigrationPreservesRowsAndSeparatesContexts(t *testing.T) {
 	if err = s.CreateScan(ctx, "legacy", nil); err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.db.Exec(`ALTER TABLE scans DROP COLUMN progress_json;DROP TABLE endpoints;CREATE TABLE endpoints(id INTEGER PRIMARY KEY,scan_id TEXT NOT NULL REFERENCES scans(id),method TEXT NOT NULL,url TEXT NOT NULL,source TEXT NOT NULL,UNIQUE(scan_id,method,url));INSERT INTO endpoints VALUES(19,'legacy','POST','http://lab.example/','legacy-source');PRAGMA user_version=2;`)
+	_, err = s.db.Exec(`ALTER TABLE scans DROP COLUMN progress_json;DROP TABLE finding_reviews;DROP TABLE endpoints;CREATE TABLE endpoints(id INTEGER PRIMARY KEY,scan_id TEXT NOT NULL REFERENCES scans(id),method TEXT NOT NULL,url TEXT NOT NULL,source TEXT NOT NULL,UNIQUE(scan_id,method,url));INSERT INTO endpoints VALUES(19,'legacy','POST','http://lab.example/','legacy-source');PRAGMA user_version=2;`)
 	if err != nil {
 		t.Fatal(err)
 	}

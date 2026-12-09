@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,5 +151,59 @@ func TestDOMSASTEmbeddedNpmLockIsPinned(t *testing.T) {
 	combined := sha256.Sum256(append(append(append([]byte(nil), config...), 0), scriptConfig...))
 	if got := hex.EncodeToString(combined[:]); got != domSASTCombinedConfigSHA256 {
 		t.Fatalf("embedded combined config digest = %s", got)
+	}
+}
+
+func TestProvenanceSurvivesOfflineUpdateAndRejectsTampering(t *testing.T) {
+	ctx := context.Background()
+	m := Manager{Dir: t.TempDir(), Client: &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		return nil, errors.New("fixture network unavailable")
+	})}}
+	executable := filepath.Join(t.TempDir(), "fixture-plugin")
+	if err := os.WriteFile(executable, []byte("#!/bin/sh\nprintf 'fixture version\\n'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := m.Import(ctx, "nuclei", executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	templates := t.TempDir()
+	if err := os.WriteFile(filepath.Join(templates, "fixture.yaml"), []byte("id: fixture\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	templateLock, err := m.ImportTemplates(templates)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Install(ctx, "nuclei"); err == nil || !strings.Contains(err.Error(), "fixture network unavailable") {
+		t.Fatalf("offline download result: %v", err)
+	}
+	lookup := func() Status {
+		t.Helper()
+		for _, status := range InspectProvenance(m.Dir) {
+			if status.Name == "nuclei" {
+				return status
+			}
+		}
+		t.Fatal("nuclei status missing")
+		return Status{}
+	}
+	status := lookup()
+	if status.State != "verified" || status.Version != lock.Version || status.BinarySHA256 != lock.SHA256 ||
+		status.TemplateState != "verified" || status.TemplateSHA256 != templateLock.SHA256 {
+		t.Fatalf("offline update changed installed provenance: %+v", status)
+	}
+	_, snapshot, err := m.TemplateSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(status.Path, []byte("modified"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(snapshot, "fixture.yaml"), []byte("id: modified\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if status = lookup(); status.State != "invalid-snapshot" || status.TemplateState != "invalid-snapshot" || status.BinarySHA256 != "" || status.TemplateSHA256 != "" {
+		t.Fatalf("tampering accepted: %+v", status)
 	}
 }

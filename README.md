@@ -71,7 +71,7 @@ make build
 ./bin/anubis version
 ```
 
-The [latest release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.8) contain a static binary. The archive is unsigned; verify the checksum before use.
+The [latest release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.9) contain a static binary. The archive is unsigned; verify the checksum before use.
 
 
 For VPS access, configure a private password through stdin, then create a user-local self-signed certificate for the address clients will use:
@@ -81,7 +81,7 @@ anubis auth set --user anubis --password-stdin
 anubis serve --listen 0.0.0.0:6969 --self-signed --tls-host 203.0.113.10
 ```
 
-Supply a password of at least 12 characters on stdin, preferably from a password manager or a shell read without echo. Replace the example IP with your VPS public IP or DNS name. The certificate is stored under `<ANUBIS_HOME>/ui/tls/` and browsers must trust it explicitly. `--tls-cert` and `--tls-key` remain available for an existing certificate. Anubis uses half the available Go CPU workers by default; `ANUBIS_CPU_WORKERS` or an explicit `GOMAXPROCS` overrides this setting. Request concurrency and rate limits are configured separately.
+Supply a password of at least 12 characters on stdin, preferably from a password manager or a shell read without echo. Replace the example IP with your VPS public IP or DNS name. The certificate is stored under `<ANUBIS_HOME>/ui/tls/` and browsers must trust it explicitly. `--tls-cert` and `--tls-key` remain available for an existing certificate. Anubis uses half the available Go CPU workers by default, rounded down with a minimum of one; `ANUBIS_CPU_WORKERS` or an explicit `GOMAXPROCS` overrides this setting. Request concurrency and rate limits are configured separately.
 
 First check the exact authorized origin and exclusions **offline**:
 
@@ -110,10 +110,35 @@ and remains discovery only; see the [command reference](docs/reference.md).
 Results go to the user-local Anubis data home unless `--home` or `ANUBIS_HOME`
 selects another path.
 
+## Passive subdomain inventory
+
+```sh
+anubis inventory subdomains --exclude admin.example.com --json example.com
+```
+
+Anubis combines crt.sh, the Wayback Machine, public urlscan.io results, and
+HackerTarget. It also supports providers that require API keys and a local
+inventory file. [Provider configuration](docs/reference.md#passive-subdomain-inventory)
+A wildcard in a scan sets its scope and seeds the root domain.
+
+In the Web UI, open **Subdomain Discovery** from a project and set **In scope**
+and **Out of scope**. **Discover subdomains** checks HTTP by default. Review
+the sources and HTTP results, select responding URLs to add to **In scope**,
+and save the project.
+
+The same inventory command can inspect an exact hostname, check one URL's HTTP
+status, or map HTML navigation on a single origin.
+
+```sh
+anubis inventory dns --type A example.com
+anubis inventory http https://example.com/
+anubis inventory links --max-pages 10 https://example.com/
+```
+
 ## CLI help: `anubis -h`
 
 Run `./bin/anubis -h` after building, or `anubis -h` after installing it on
-`PATH`. The top-level help lists the available commands (shown from beta.8):
+`PATH`. The top-level help lists the available commands.
 
 ```text
 Anubis — local security assessment engine
@@ -130,6 +155,7 @@ Commands:
   oast correlate Map received callbacks to injected tokens (verdict only)
   oast listen   Collect callbacks from an explicit Interactsh provider
   scope check   Evaluate URL scope without making network requests
+  inventory     Inspect subdomains, DNS records, HTTP status or site links
   scans list    List stored scans as JSON
   scan          Run the built-in scoped web profile (flags before targets)
   benchmark     Run the labelled in-memory engine benchmark
@@ -165,7 +191,7 @@ explicitly targeted URL origins receive those headers:
 ```
 
 For a reviewed set of targets, use private include, exclusion, and candidate
-files. `--require-all` fails the offline check if any candidate is denied. Candidate files can contain HTTPS URLs or bare hosts; a bare host means its HTTPS origin:
+files. `--require-all` fails the offline check if any candidate is denied. Candidate files accept HTTP(S) URLs, hostnames, and IP addresses. A bare hostname or IP address is checked as an HTTPS origin. The command reports one decision per candidate without contacting any host:
 
 ```sh
 ./bin/anubis scope check \

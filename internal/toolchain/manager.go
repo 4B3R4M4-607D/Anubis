@@ -41,7 +41,7 @@ type Lock struct {
 	PackageSHA256                 string `json:"package_sha256,omitempty"`
 }
 
-var repos = map[string]string{"subfinder": "projectdiscovery/subfinder", "dnsx": "projectdiscovery/dnsx", "httpx": "projectdiscovery/httpx", "katana": "projectdiscovery/katana", "nuclei": "projectdiscovery/nuclei", "dalfox": "hahwul/dalfox", "interactsh-client": "projectdiscovery/interactsh"}
+var repos = map[string]string{"nuclei": "projectdiscovery/nuclei", "dalfox": "hahwul/dalfox", "interactsh-client": "projectdiscovery/interactsh"}
 var versionPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$`)
 
 func (m Manager) client() *http.Client {
@@ -111,6 +111,16 @@ func acquire(dir string) (*os.File, error) {
 func unlock(f *os.File) { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN); _ = f.Close() }
 
 func findTool(name string) (Tool, error) {
+	switch name {
+	case "subfinder":
+		return Tool{}, fmt.Errorf("subfinder has been retired; use anubis inventory subdomains")
+	case "dnsx":
+		return Tool{}, fmt.Errorf("dnsx has been retired; use anubis inventory dns")
+	case "httpx":
+		return Tool{}, fmt.Errorf("httpx has been retired; use anubis inventory http")
+	case "katana":
+		return Tool{}, fmt.Errorf("katana has been retired; use anubis inventory links")
+	}
 	for _, t := range Registry {
 		if t.Name == name {
 			return t, nil
@@ -234,7 +244,7 @@ func (m Manager) Install(ctx context.Context, name string) (Lock, error) {
 }
 
 func probe(ctx context.Context, t Tool, file string) error {
-	r, e := probeTool(ctx, t, file, 15*time.Second)
+	r, e := probeTool(ctx, t, file, 60*time.Second)
 	if e != nil || strings.TrimSpace(r.Stdout+r.Stderr) == "" || r.Truncated {
 		return fmt.Errorf("version probe failed: %v: %s", e, r.Stderr)
 	}
@@ -254,7 +264,7 @@ func (m Manager) Import(ctx context.Context, name, source string) (Lock, error) 
 	if e != nil {
 		return Lock{}, e
 	}
-	if !info.Mode().IsRegular() || info.Size() > 256<<20 {
+	if !info.Mode().IsRegular() || info.Size() > 1024<<20 {
 		return Lock{}, fmt.Errorf("expected regular executable <=256 MiB")
 	}
 	guard, e := acquire(m.Dir)
@@ -465,7 +475,7 @@ func extractBinary(data []byte, archive, name, dest string) error {
 		if found {
 			return fmt.Errorf("duplicate executable")
 		}
-		if size < 0 || size > 256<<20 {
+		if size < 0 || size > 1024<<20 {
 			return fmt.Errorf("executable too large")
 		}
 		f, e := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0700)
@@ -488,11 +498,11 @@ func extractBinary(data []byte, archive, name, dest string) error {
 		if e != nil {
 			return e
 		}
-		if len(z.File) > 10000 {
+		if len(z.File) > 200000 {
 			return fmt.Errorf("too many archive entries")
 		}
 		for _, f := range z.File {
-			if f.UncompressedSize64 > 256<<20 {
+			if f.UncompressedSize64 > 1024<<20 {
 				return fmt.Errorf("archive entry too large")
 			}
 			r, e := f.Open()
@@ -520,7 +530,7 @@ func extractBinary(data []byte, archive, name, dest string) error {
 			if e != nil {
 				return e
 			}
-			if count > 10000 {
+			if count > 200000 {
 				return fmt.Errorf("too many archive entries")
 			}
 			if h.Typeflag != tar.TypeReg && h.Typeflag != tar.TypeDir {

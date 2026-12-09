@@ -97,18 +97,18 @@ func TestPersistentFrontierMatchesFairBatchAcrossPushAndTake(t *testing.T) {
 
 func TestPersistentFrontierCompactsWithoutDroppingPendingPages(t *testing.T) {
 	frontier := newCrawlFrontier()
-	for i := 0; i < 5000; i++ {
+	for i := 0; i < 100000; i++ {
 		frontier.push(page{url: fmt.Sprintf("https://example.test/%d", i)})
 	}
-	taken, last := frontier.take(3000, "")
-	if len(taken) != 3000 {
+	taken, last := frontier.take(60000, "")
+	if len(taken) != 60000 {
 		t.Fatalf("took %d pages", len(taken))
 	}
 	pending := frontier.snapshot()
-	if len(pending) != 2000 || len(frontier.entries) != 2000 {
+	if len(pending) != 40000 || len(frontier.entries) != 40000 {
 		t.Fatalf("compaction lost pending pages: count=%d entries=%d", len(pending), len(frontier.entries))
 	}
-	if pending[0].url != "https://example.test/3000" {
+	if pending[0].url != "https://example.test/60000" {
 		t.Fatalf("compaction changed first pending page: %+v", pending[0])
 	}
 	next, _ := frontier.take(1, last)

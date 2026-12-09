@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-const maxOpenAPIPaths = 250
-const maxOpenAPIOperations = 1000
+const maxOpenAPIPaths = 10000
+const maxOpenAPIOperations = 100000
 
 type openAPIOperation struct {
 	Method        string
@@ -20,7 +20,7 @@ type openAPIOperation struct {
 // request bodies. The crawler may fetch only safe, same-origin GET paths that do
 // not require path parameters; all other methods remain operator-visible surfaces.
 func parseOpenAPICatalog(documentURL string, body []byte) ([]openAPIOperation, bool, bool) {
-	if len(body) == 0 || len(body) > 2<<20 {
+	if len(body) == 0 || len(body) > 16<<20 {
 		return nil, false, false
 	}
 	var root map[string]json.RawMessage
@@ -86,7 +86,7 @@ func parseOpenAPICatalog(documentURL string, body []byte) ([]openAPIOperation, b
 			truncated = true
 			break
 		}
-		if !strings.HasPrefix(path, "/") || len(path) > 2048 || strings.ContainsAny(path, "?#\\\\") {
+		if !strings.HasPrefix(path, "/") || len(path) > 8192 || strings.ContainsAny(path, "?#\\\\") {
 			continue
 		}
 		resolved := catalogPath(base, path)

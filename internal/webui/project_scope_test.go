@@ -13,6 +13,7 @@ func TestProjectScopeFormKeepsExclusionsAndDefaultDiscovery(t *testing.T) {
 		"in_scope":     {"app.example.com\n*.example.com\napi.*.example.com"},
 		"out_of_scope": {"internal.example.com\napi.dev.example.com"},
 		"threads":      {"1"}, "rate": {"1"}, "max_pages": {"30"}, "depth": {"2"}, "max_requests": {"120"},
+		"duration_seconds": {"1800"},
 	}
 	p, err := profileFromForm(v, defaultProfile())
 	if err != nil {

@@ -339,7 +339,7 @@ func (c *Collector) handle(w http.ResponseWriter, r *http.Request) {
 		query, err := url.ParseQuery(r.URL.RawQuery)
 		if err == nil {
 			for key := range query {
-				if len(keys) >= 10 {
+				if len(keys) >= 100 {
 					break
 				}
 				keys = append(keys, boundedText(strings.ToLower(key), 64))

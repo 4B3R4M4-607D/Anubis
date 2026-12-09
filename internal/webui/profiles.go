@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,8 +42,8 @@ type Profile struct {
 }
 
 func defaultProfile() Profile {
-	return Profile{Threads: 1, Rate: 1, MaxPages: 30, Depth: 2,
-		MaxRequests: 120, DurationSeconds: 1800, Robots: true, Sitemap: true}
+	return Profile{Threads: 2, Rate: 5, MaxPages: 100, Depth: 3,
+		MaxRequests: 1000, DurationSeconds: 1800, Robots: true, Sitemap: true}
 }
 
 func (p Profile) validate() error {
@@ -63,17 +62,18 @@ func (p Profile) validate() error {
 	if len(targets) == 0 {
 		return errors.New("add at least one exact domain or URL; wildcard rules filter scope but are not expanded automatically")
 	}
-	for _, target := range targets {
-		if ok, _ := policy.Allows(target); !ok {
-			return errors.New("an exact target is excluded by its own scope")
-		}
-	}
 	activePolicy, err := scope.New(targets, p.Excludes)
 	if err != nil {
 		return fmt.Errorf("active scope: %w", err)
 	}
-	if len(includes) > 20 || len(p.Excludes) > 20 || len(p.Seeds) > 20 || len(p.Headers) > 20 {
-		return errors.New("at most 20 inclusions, exclusions, seeds and headers are allowed")
+	exclusions := scope.Policy{Include: policy.Exclude}
+	for _, target := range targets {
+		if excluded, _ := exclusions.Allows(target); excluded {
+			return errors.New("an exact target is excluded by its own scope")
+		}
+	}
+	if len(p.Excludes) > 200 || len(p.Seeds) > 200 || len(p.Headers) > 200 {
+		return errors.New("at most 200 exclusions, seeds and headers are allowed")
 	}
 	for _, seed := range p.Seeds {
 		if ok, _ := activePolicy.Allows(seed); !ok {
@@ -83,14 +83,18 @@ func (p Profile) validate() error {
 	if _, err := scan.ParseHeaders(p.Headers); err != nil {
 		return fmt.Errorf("headers: %w", err)
 	}
-	if p.Threads < 1 || p.Threads > 16 || p.Rate < 1 || p.Rate > 100 ||
-		p.MaxPages < 1 || p.MaxPages > 1000 || p.Depth < 1 || p.Depth > 10 ||
-		p.MaxRequests < 10 || p.MaxRequests > 10000 ||
-		p.DurationSeconds < 30 || p.DurationSeconds > 3600 {
-		return errors.New("scanner limits are outside the UI's bounded range")
+	// Threads and Rate follow the native engine's own bounds (1..128 threads,
+	// 1..1000 requests/second) so the UI no longer applies a stricter cap than
+	// the scanner. Max pages, crawl depth and max requests treat 0 as
+	// "unlimited", matching the CLI flags which already accept 0 for those.
+	if p.Threads < 1 || p.Threads > 512 || p.Rate < 1 || p.Rate > 5000 ||
+		p.MaxPages < 0 || p.MaxPages > 1_000_000 || p.Depth < 0 || p.Depth > 1000 ||
+		p.MaxRequests < 0 || p.MaxRequests > 100_000_000 ||
+		p.DurationSeconds < 0 || p.DurationSeconds > 86400 {
+		return errors.New("scanner limits are outside the supported range (0 means unlimited for pages, depth, requests and duration)")
 	}
-	if p.BrowserCrawl && p.MaxRequests < 40 {
-		return errors.New("browser crawl requires at least 40 requests")
+	if p.BrowserCrawl && p.MaxRequests != 0 && p.MaxRequests < 40 {
+		return errors.New("browser crawl requires at least 40 requests or an unlimited request cap")
 	}
 	return nil
 }
@@ -139,27 +143,7 @@ func (s *profileStore) read() ([]Profile, error) {
 }
 
 func (s *profileStore) save(profiles []Profile) error {
-	if err := os.MkdirAll(filepath.Dir(s.path), 0700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".profiles-")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if err = tmp.Chmod(0600); err == nil {
-		err = json.NewEncoder(tmp).Encode(profiles)
-	}
-	if err == nil {
-		err = tmp.Sync()
-	}
-	if closeErr := tmp.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), s.path)
+	return writePrivateJSON(s.path, ".profiles-", profiles)
 }
 
 func (s *profileStore) upsert(p Profile) (Profile, error) {
@@ -229,12 +213,7 @@ func profileFromForm(values url.Values, old Profile) (Profile, error) {
 	p := old
 	p.Name = strings.TrimSpace(values.Get("name"))
 	if values.Has("in_scope") {
-		p.Includes = splitLines(values.Get("in_scope"))
-		if targets := concreteTargets(p.Includes); len(targets) > 0 {
-			p.Target = targets[0]
-		} else {
-			p.Target = ""
-		}
+		p.setIncludes(splitLines(values.Get("in_scope")))
 	} else {
 		p.Target = strings.TrimSpace(values.Get("target"))
 		p.Includes = []string{p.Target}
@@ -246,10 +225,15 @@ func profileFromForm(values url.Values, old Profile) (Profile, error) {
 	}
 	p.Seeds = splitLines(values.Get("seeds"))
 	for _, field := range []struct {
-		name string
-		dest *int
-	}{{"threads", &p.Threads}, {"rate", &p.Rate}, {"max_pages", &p.MaxPages},
-		{"depth", &p.Depth}, {"max_requests", &p.MaxRequests}} {
+		name           string
+		dest           *int
+		allowUnlimited bool
+	}{{"threads", &p.Threads, false}, {"rate", &p.Rate, false}, {"max_pages", &p.MaxPages, true},
+		{"depth", &p.Depth, true}, {"max_requests", &p.MaxRequests, true}, {"duration_seconds", &p.DurationSeconds, true}} {
+		if field.allowUnlimited && values.Has(field.name+"_unlimited") {
+			*field.dest = 0
+			continue
+		}
 		n, err := strconv.Atoi(values.Get(field.name))
 		if err != nil {
 			return p, fmt.Errorf("%s must be a number", field.name)
@@ -269,6 +253,14 @@ func profileFromForm(values url.Values, old Profile) (Profile, error) {
 		p.Headers = entered
 	}
 	return p, p.validate()
+}
+
+func (p *Profile) setIncludes(includes []string) {
+	p.Includes = includes
+	p.Target = ""
+	if targets := concreteTargets(includes); len(targets) > 0 {
+		p.Target = targets[0]
+	}
 }
 
 func splitLines(raw string) []string {

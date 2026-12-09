@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"syscall"
 	"time"
@@ -60,7 +61,7 @@ func Run(ctx context.Context, r Request) (Result, error) {
 		return result, fmt.Errorf("binary path must be absolute")
 	}
 	if r.Timeout <= 0 && !r.NoTimeout {
-		r.Timeout = 30 * time.Second
+		r.Timeout = 300 * time.Second
 	}
 	if r.OutputLimit <= 0 {
 		r.OutputLimit = 1024 * 1024
@@ -83,7 +84,10 @@ func Run(ctx context.Context, r Request) (Result, error) {
 	cmd.Env = append(cmd.Env, r.Env...)
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// Keep the creating thread alive until the subprocess has been reaped.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	cmd.Cancel = func() error {
 		if cmd.Process == nil {
 			return os.ErrProcessDone

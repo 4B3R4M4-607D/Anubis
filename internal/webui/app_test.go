@@ -2,6 +2,8 @@ package webui
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"anubis/internal/model"
 	"anubis/internal/store"
@@ -96,6 +99,42 @@ func TestReportsDashboardAndDelete(t *testing.T) {
 	w = appRequest(a, http.MethodPost, "/reports/"+id+"/delete", url.Values{"csrf": {a.csrf}, "confirm_delete": {id}})
 	if w.Code != 409 {
 		t.Fatalf("active scan deletion: %d", w.Code)
+	}
+}
+
+func TestDashboardChartsIncludeHistoryAndIgnoreActiveFindings(t *testing.T) {
+	a := testApp(t)
+	profile := defaultProfile()
+	profile.Name, profile.Target = "Chart fixture", "https://chart.example"
+	profile, err := a.profiles.upsert(profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	const saved = "111111111111111111111111"
+	const active = "222222222222222222222222"
+	for _, id := range []string{saved, active} {
+		if err := a.db.CreateScan(ctx, id, map[string]string{"project_id": profile.ID}); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.db.SaveResult(ctx, model.Result{ID: id, Status: "partial", Findings: []model.Finding{{ID: "example", Status: "potential", Severity: "high"}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.db.SetStatus(ctx, active, "running"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < historyPageSize; i++ {
+		if err := a.db.CreateScan(ctx, fmt.Sprintf("%024x", i+3), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := appRequest(a, http.MethodGet, "/", nil)
+	body := w.Body.String()
+	for _, expected := range []string{"Scans by project", "Findings by severity", "1 saved across runs", "Chart fixture</a>", `class="bar-count">2</span>`} {
+		if w.Code != http.StatusOK || !strings.Contains(body, expected) {
+			t.Fatalf("dashboard charts returned %d, missing %q", w.Code, expected)
+		}
 	}
 }
 
@@ -268,24 +307,41 @@ func TestAppProfileCRUDAndSecurity(t *testing.T) {
 func TestAppScanLaunchUsesEngineAndBudgets(t *testing.T) {
 	a := testApp(t)
 	form := profileForm(a.csrf)
+	var targets []string
+	for i := 1; i <= 9; i++ {
+		targets = append(targets, "https://asset-"+string(rune('0'+i))+".example.com/api")
+	}
+	form.Set("in_scope", strings.Join(append([]string{"*.example.com"}, targets...), "\n"))
+	form.Del("seeds")
 	if w := appRequest(a, http.MethodPost, "/projects", form); w.Code != 303 {
 		t.Fatalf("create: %d", w.Code)
 	}
 	p, _ := a.profiles.list()
 	argsFile := filepath.Join(t.TempDir(), "args")
+	targetsFile := filepath.Join(t.TempDir(), "targets")
 	script := filepath.Join(t.TempDir(), "engine")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > '"+argsFile+"'\n"), 0700); err != nil {
+	fixture := "#!/bin/sh\nprintf '%s\\n' \"$@\" > '" + argsFile + "'\n" +
+		"while [ \"$#\" -gt 0 ]; do\n  if [ \"$1\" = --targets-file ]; then cat \"$2\" > '" + targetsFile + "'; exit $?; fi\n  shift\ndone\nexit 1\n"
+	if err := os.WriteFile(script, []byte(fixture), 0700); err != nil {
 		t.Fatal(err)
+	}
+	assertTargets := func() {
+		t.Helper()
+		got, err := os.ReadFile(targetsFile)
+		if err != nil || string(got) != strings.Join(targets, "\n")+"\n" {
+			t.Fatalf("launcher lost or broadened stored targets: %q %v", got, err)
+		}
 	}
 	a.exe = script
 	if err := a.runScan(context.Background(), p[0], "pathfinder"); err != nil {
 		t.Fatal(err)
 	}
+	assertTargets()
 	got, err := os.ReadFile(argsFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, flag := range []string{"--target", "--builtin-only", "--max-requests", "--duration", "--rate", "--allow-private", "--robots", "--sitemap", "--content-discovery", "--headers-file"} {
+	for _, flag := range []string{"--targets-file", "--builtin-only", "--max-requests", "--duration", "--rate", "--allow-private", "--robots", "--sitemap", "--content-discovery", "--headers-file"} {
 		if !strings.Contains(string(got), flag+"\n") {
 			t.Errorf("missing engine flag %s in %q", flag, got)
 		}
@@ -294,9 +350,9 @@ func TestAppScanLaunchUsesEngineAndBudgets(t *testing.T) {
 		t.Fatal("secret leaked into argv")
 	}
 	for _, name := range strings.Split(string(got), "\n") {
-		if strings.Contains(name, ".ui-headers-") {
+		if strings.Contains(name, ".ui-headers-") || strings.Contains(name, ".ui-targets-") {
 			if _, err := os.Stat(name); !os.IsNotExist(err) {
-				t.Fatalf("temporary header file remained: %s %v", name, err)
+				t.Fatalf("temporary scan input remained: %s %v", name, err)
 			}
 		}
 	}
@@ -305,6 +361,7 @@ func TestAppScanLaunchUsesEngineAndBudgets(t *testing.T) {
 	if err := a.runScan(context.Background(), p[0], "scan"); err != nil {
 		t.Fatal(err)
 	}
+	assertTargets()
 	got, err = os.ReadFile(argsFile)
 	if err != nil {
 		t.Fatal(err)
@@ -314,5 +371,77 @@ func TestAppScanLaunchUsesEngineAndBudgets(t *testing.T) {
 	}
 	if !strings.Contains(string(got), "--browser-crawl") {
 		t.Fatalf("browser option was not forwarded: %q", got)
+	}
+}
+
+func TestReportShowsSeverityConfidenceAndManualReview(t *testing.T) {
+	a := testApp(t)
+	ctx := context.Background()
+	const id = "0123456789abcdef01234567"
+	if err := a.db.CreateScan(ctx, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	result := model.Result{ID: id, Status: "completed", Findings: []model.Finding{
+		{ID: "low", Title: "Confirmed fixture", Status: "verified", Severity: "low"},
+		{ID: "high", Title: "Candidate fixture", Status: "potential", CVSS: model.AdvisoryCVSS("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "")},
+	}}
+	if err := a.db.SaveResult(ctx, result); err != nil {
+		t.Fatal(err)
+	}
+	w := appRequest(a, http.MethodGet, "/reports/"+id, nil)
+	if w.Code != 200 {
+		t.Fatalf("report returned %d", w.Code)
+	}
+	html := w.Body.String()
+	for _, label := range []string{"severity-critical", "Confidence tentative", "Needs manual check", "CVSS 3.1 base score 9.8", "Confidence certain"} {
+		if !strings.Contains(html, label) {
+			t.Errorf("report missing %q", label)
+		}
+	}
+	if strings.Index(html, "Candidate fixture") > strings.Index(html, "Confirmed fixture") || strings.Count(html, "Needs manual check") != 1 {
+		t.Fatal("report failed to prioritize severity or distinguish a confirmed finding")
+	}
+}
+
+func TestStatusShowsMeasuredProgress(t *testing.T) {
+	a := testApp(t)
+	ctx := context.Background()
+	const id = "1234567890abcdef12345678"
+	if err := a.db.CreateScan(ctx, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.SetStatus(ctx, id, "running"); err != nil {
+		t.Fatal(err)
+	}
+	p := store.Progress{Stage: "crawl", Elapsed: 42 * time.Second, TimeRemaining: 75 * time.Second,
+		Pages: 21, Requests: 50, Endpoints: 20, Findings: 2}
+	if err := a.db.UpdateProgress(ctx, id, p); err != nil {
+		t.Fatal(err)
+	}
+	w := appRequest(a, http.MethodGet, "/api/status", nil)
+	var status struct{ Scans []scanProgressView }
+	if err := json.Unmarshal(w.Body.Bytes(), &status); w.Code != http.StatusOK || err != nil || len(status.Scans) != 1 {
+		t.Fatalf("progress API status=%d scans=%+v error=%v", w.Code, status.Scans, err)
+	}
+	row := status.Scans[0]
+	if row.Percent != nil || row.Stage != "crawl" || row.Pages != 21 || row.Requests != 50 ||
+		row.Elapsed != "42s" || row.TimeBudgetLeft != "1m15s" {
+		t.Fatalf("show measured progress only: %+v", row)
+	}
+	w = appRequest(a, http.MethodGet, "/scan/"+id, nil)
+	body := w.Body.String()
+	for _, label := range []string{"Time budget left", "1m15s", "Pages processed", "42s"} {
+		if w.Code != http.StatusOK || !strings.Contains(body, label) {
+			t.Errorf("scan view did not render %q (status %d)", label, w.Code)
+		}
+	}
+	for _, test := range []struct {
+		status string
+		done   bool
+	}{{"partial", false}, {"failed", false}, {"completed", true}} {
+		row := viewScanProgress(store.Scan{Status: test.status, Progress: p})
+		if (row.Percent != nil) != test.done || row.TimeBudgetLeft != "" {
+			t.Errorf("status %s: %+v", test.status, row)
+		}
 	}
 }

@@ -14,11 +14,11 @@ func TestJavaScriptTokenCapReportsPartialDiscovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := strings.Repeat("a ", 250001) + `fetch("/late")`
+	body := strings.Repeat("a ", 1000001) + `fetch("/late")`
 	e.scriptReferences("https://example.test/app.js", body, nil, 0, func(string, string, int) {})
 	found := false
 	for _, issue := range e.result.Issues {
-		if issue.Stage == "coverage" && strings.Contains(issue.Reason, "250000 tokens") {
+		if issue.Stage == "coverage" && strings.Contains(issue.Reason, "1000000 tokens") {
 			found = true
 		}
 	}

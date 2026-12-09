@@ -84,8 +84,8 @@ func TestInvalidRules(t *testing.T) {
 }
 
 func TestCompoundWildcardAuthorityAndExclusions(t *testing.T) {
-	p, err := New([]string{"*.xxx.yyy.com", "xxx.*.yyy.com", "xxx-*.yyy.com", "https://.example.com"},
-		[]string{"zzz.xxx.yyy.com", "internal.*.yyy.com", "xxx-zzz.yyy.com"})
+	p, err := New([]string{"*.apps.example.com", "portal.*.example.com", "api-*.example.com", "https://.example.com"},
+		[]string{"admin.apps.example.com", "internal.*.example.com", "api-internal.example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,15 +93,15 @@ func TestCompoundWildcardAuthorityAndExclusions(t *testing.T) {
 		host string
 		want bool
 	}{
-		{"api.xxx.yyy.com", true}, {"zzz.xxx.yyy.com", false},
-		{"xxx.api.yyy.com", true}, {"internal.api.yyy.com", false},
-		{"xxx-prod.yyy.com", true}, {"xxx-zzz.yyy.com", false},
+		{"api.apps.example.com", true}, {"admin.apps.example.com", false},
+		{"portal.dev.example.com", true}, {"internal.dev.example.com", false},
+		{"api-prod.example.com", true}, {"api-internal.example.com", false},
 	} {
 		if got, _ := p.Allows("https://" + tc.host); got != tc.want {
 			t.Errorf("%s allowed=%v want=%v", tc.host, got, tc.want)
 		}
 	}
-	if !p.AllowsAuthority("https", "XXX-PROD.YYY.COM", "443") {
+	if !p.AllowsAuthority("https", "API-PROD.EXAMPLE.COM", "443") {
 		t.Fatal("pattern CONNECT authority rejected")
 	}
 	if p.AllowsAuthority("https", "outside.test", "443") {
@@ -126,5 +126,18 @@ func TestOfflineBareHostCandidateUsesHTTPSAndExclusions(t *testing.T) {
 		if ok != tc.allowed {
 			t.Fatalf("candidate %q allowed=%v", tc.input, ok)
 		}
+	}
+}
+
+func TestOfflineBareIPv6Candidate(t *testing.T) {
+	p, err := New([]string{"2001:db8::1", "2001:db8::2"}, []string{"https://[2001:db8::2]"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, reason := p.AllowsCandidate("2001:db8::1"); !ok {
+		t.Fatalf("bare IPv6 rejected: %s", reason)
+	}
+	if ok, reason := p.AllowsCandidate("2001:db8::2"); ok || reason != "explicitly-out-of-scope" {
+		t.Fatalf("IPv6 exclusion missed: %t, %s", ok, reason)
 	}
 }

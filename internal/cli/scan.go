@@ -52,14 +52,15 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	var includes, excludes values
+	projectID := os.Getenv("ANUBIS_PROJECT_ID")
 	robots := fs.Bool("robots", false, "discover scoped robots.txt paths")
 	sitemap := fs.Bool("sitemap", false, "discover scoped sitemap.xml entries")
 	apiCatalog := fs.Bool("api-catalog", false, "probe four common same-origin OpenAPI/Swagger paths using GET")
-	browserCrawl := fs.Bool("browser-crawl", false, "optional bounded Chromium DOM crawl through the scoped HTTP gateway; requires max-pages, max-requests and duration")
+	browserCrawl := fs.Bool("browser-crawl", false, "optional Chromium DOM crawl through the scoped HTTP gateway; requires max-pages or unlimited caps")
 	browserBinary := fs.String("browser-binary", "", "Chromium binary for --browser-crawl (default: find chromium on PATH)")
 	oastCallback := fs.String("oast-callback", "", "explicit OAST callback base URL used by request-file oast_probe entries; no target data is sent to it")
 	oastHits := fs.String("oast-hits", "", "collector hit summary to correlate with injected OAST tokens after the scan")
-	oastWait := fs.Duration("oast-wait", 0, "bounded wait for callbacks before correlating (0..120s)")
+	oastWait := fs.Duration("oast-wait", 0, "wait for callbacks before correlating (0..600s)")
 	tlsCA := fs.String("tls-ca", "", "private PEM root CA bundle for this scan (replaces system roots; enterprise PKI)")
 	tlsInsecure := fs.Bool("tls-insecure", false, "explicitly disable TLS certificate verification for this scan; recorded in the result as degraded evidence")
 	failOn := fs.String("fail-on", "none", "exit non-zero after persisting when findings reach this class: none|verified|any")
@@ -73,7 +74,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	autoContentDiscovery := fs.Bool("content-discovery", false, "probe up to 25 paths from the pinned SecLists common list on explicit targets")
 	var nucleiTemplateIDs values
 	fs.Var(&nucleiTemplateIDs, "nuclei-template-id", "limit managed Nuclei to this reviewed template ID; repeat up to 10")
-	skipKatana := fs.Bool("skip-katana", false, "skip Katana crawling")
+	fs.Bool("skip-katana", false, "deprecated compatibility flag; Katana has been retired")
 	var dalfoxTargets values
 	fs.Var(&dalfoxTargets, "dalfox-target", "explicit scoped GET URL with query parameters for Dalfox; repeat up to 10")
 	var sqlmapTargets values
@@ -128,25 +129,25 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	if *wpscanAPIKey == "" && *wpScanEnabled {
 		*wpscanAPIKey = os.Getenv("WPSCAN_API_TOKEN")
 	}
-	if len(nucleiTemplateIDs) > 10 || len(nucleiTemplateIDs) > 0 && *skipNuclei {
-		return fmt.Errorf("Nuclei template IDs require Nuclei and are limited to 10")
+	if len(nucleiTemplateIDs) > 100 || len(nucleiTemplateIDs) > 0 && *skipNuclei {
+		return fmt.Errorf("Nuclei template IDs require Nuclei and are limited to 100")
 	}
 	for _, id := range nucleiTemplateIDs {
 		if !nucleiTemplateIDPattern.MatchString(id) {
 			return fmt.Errorf("invalid Nuclei template ID %q", id)
 		}
 	}
-	if len(sqlmapTargets) > 3 || (len(sqlmapTargets) > 0 && *sqlmapParam == "") {
-		return fmt.Errorf("sqlmap requires a parameter and at most 3 targets")
+	if len(sqlmapTargets) > 50 || (len(sqlmapTargets) > 0 && *sqlmapParam == "") {
+		return fmt.Errorf("sqlmap requires a parameter and at most 50 targets")
 	}
 	if *sqlmapAuto && (len(sqlmapTargets) > 0 || *sqlmapParam != "") {
 		return fmt.Errorf("--sqlmap-auto cannot be combined with --sqlmap-target or --sqlmap-parameter")
 	}
-	if len(dalfoxTargets) > 10 || len(dalfoxTargets) > 0 && *skipDalfox {
-		return fmt.Errorf("Dalfox requires at most 10 explicit targets and cannot be combined with --skip-dalfox")
+	if len(dalfoxTargets) > 100 || len(dalfoxTargets) > 0 && *skipDalfox {
+		return fmt.Errorf("Dalfox requires at most 100 explicit targets and cannot be combined with --skip-dalfox")
 	}
-	if *oastWait < 0 || *oastWait > 120*time.Second {
-		return fmt.Errorf("--oast-wait must be 0..120s")
+	if *oastWait < 0 || *oastWait > 600*time.Second {
+		return fmt.Errorf("--oast-wait must be 0..600s")
 	}
 	if *oastHits != "" && *oastCallback == "" {
 		return fmt.Errorf("--oast-hits requires --oast-callback so callbacks can be bound to injected tokens")
@@ -183,14 +184,16 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			return err
 		}
 		var saved struct {
-			Include []string `json:"include"`
-			Exclude []string `json:"exclude"`
+			Include   []string `json:"include"`
+			Exclude   []string `json:"exclude"`
+			ProjectID string   `json:"project_id"`
 		}
 		if json.Unmarshal(raw, &saved) != nil {
 			return fmt.Errorf("saved scope is invalid")
 		}
 		includes = append(includes, saved.Include...)
 		excludes = append(excludes, saved.Exclude...)
+		projectID = saved.ProjectID
 		count := 0
 		for _, task := range parent.Frontier {
 			if task.ResumeAllowed {
@@ -211,8 +214,8 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		if err != nil {
 			return err
 		}
-		if len(data) > 2<<20 {
-			return fmt.Errorf("workflow file exceeds 2 MiB")
+		if len(data) > 64<<20 {
+			return fmt.Errorf("workflow file exceeds 64 MiB")
 		}
 		if json.Unmarshal(data, &workflows) != nil {
 			return fmt.Errorf("invalid workflow JSON")
@@ -227,8 +230,20 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 		if err = json.Unmarshal(data, &specs); err != nil {
 			return fmt.Errorf("invalid request JSON")
 		}
-		if len(specs) > 50 {
-			return fmt.Errorf("request file exceeds 50 requests")
+		if len(specs) > 5000 {
+			return fmt.Errorf("request file exceeds 5000 requests")
+		}
+	}
+	for _, spec := range []struct {
+		path string
+		dest *values
+	}{{*input, &includes}, {*oos, &excludes}} {
+		if spec.path != "" {
+			lines, err := readLines(spec.path)
+			if err != nil {
+				return err
+			}
+			*spec.dest = append(*spec.dest, lines...)
 		}
 	}
 	if *autoContentDiscovery {
@@ -288,26 +303,14 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			}
 		}
 	}
-	for _, spec := range []struct {
-		path string
-		dest *values
-	}{{*input, &includes}, {*oos, &excludes}} {
-		if spec.path != "" {
-			lines, err := readLines(spec.path)
-			if err != nil {
-				return err
-			}
-			*spec.dest = append(*spec.dest, lines...)
-		}
-	}
 	if *duration < 0 {
 		return fmt.Errorf("duration must be zero (unlimited) or positive")
 	}
 	if *requests < 0 || *pages < 0 || *depth < 0 {
 		return fmt.Errorf("--max-requests, --max-pages, and --depth must be zero (unlimited) or positive")
 	}
-	if *browserCrawl && (*requests < 40 || *pages < 1 || *duration <= 0) {
-		return fmt.Errorf("--browser-crawl requires --max-requests >=40, --max-pages >=1 and a positive --duration")
+	if *browserCrawl && (*requests != 0 && *requests < 40) {
+		return fmt.Errorf("--browser-crawl requires --max-requests >=40 (or 0 for unlimited)")
 	}
 	for i, raw := range includes {
 		u, parseErr := url.Parse(raw)
@@ -386,7 +389,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	for _, raw := range excludes {
 		cleanExcludes = append(cleanExcludes, e.Scrub(redact.URL(raw)))
 	}
-	if err = db.CreateScan(ctx, e.ID(), map[string]any{"include": cleanIncludes, "exclude": cleanExcludes}); err != nil {
+	if err = db.CreateScan(ctx, e.ID(), map[string]any{"include": cleanIncludes, "exclude": cleanExcludes, "project_id": projectID}); err != nil {
 		return err
 	}
 	if err = db.SetStatus(ctx, e.ID(), "running"); err != nil {
@@ -427,7 +430,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	versions := map[string]string{}
 	m := toolchain.Manager{Dir: paths.Tools}
 	runSQLMap := len(sqlmapTargets) > 0 || *sqlmapAuto
-	requiredTools := requiredScanTools(*builtinOnly, *resumeSemgrep, *skipKatana, *skipNuclei, *skipDalfox, runSQLMap, *wpScanEnabled, hasWildcardScope(e.Policy().Include))
+	requiredTools := requiredScanTools(*builtinOnly, *resumeSemgrep, *skipNuclei, *skipDalfox, runSQLMap, *wpScanEnabled)
 	registry := map[string]toolchain.Tool{}
 	for _, tool := range toolchain.Registry {
 		registry[tool.Name] = tool
@@ -453,7 +456,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			progress.SetStage("toolchain", "Ready "+name+" "+lock.Version)
 		} else {
 			message := fmt.Sprintf("required tool unavailable (%s); install it with `anubis plugins install %s` or rerun without --no-update", name, name)
-			issues = append(issues, model.Issue{Stage: "toolchain", Reason: e.Scrub(message + ": " + snapshotErr.Error())})
+			message = e.Scrub(message + ": " + snapshotErr.Error())
+			fmt.Fprintf(errOut, "[toolchain] %s: %s\n", name, message)
+			issues = append(issues, model.Issue{Stage: "toolchain", Reason: message})
 		}
 	}
 	if !*noUpdate && !*builtinOnly && !*skipNuclei {
@@ -489,12 +494,10 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	initialToolPlan := []string{}
 	if !*builtinOnly {
-		initialToolPlan = verifierToolPlan(*skipKatana, *skipNuclei, *skipDalfox, runSQLMap, *wpScanEnabled)
+		initialToolPlan = verifierToolPlan(*skipNuclei, *skipDalfox, runSQLMap, *wpScanEnabled)
 	}
 	e.SetToolPlan(initialToolPlan)
 	toolRuns := []model.ToolRun{}
-	var gateway *scan.Gateway
-	var network adapters.NetworkOptions
 	seeds := []string{}
 	for i, rule := range e.Policy().Include {
 		if rule.Pattern {
@@ -522,29 +525,6 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			}
 		}
 	}
-	for _, rule := range e.Policy().Include {
-		if *builtinOnly {
-			break
-		}
-		if !rule.Wildcard {
-			continue
-		}
-		progress.SetStage("discovery", "Discovering wildcard scope with Subfinder")
-		progress.StartTool("subfinder", "Discovering subdomains for "+rule.Host)
-		discovery := adapters.NetworkOptions{Manager: m, Threads: *threads, Rate: *rate, Policy: e.Policy(), Scratch: filepath.Join(paths.Artifacts, e.ID()), Scrub: e.Scrub}
-		found, discoveryErr := discovery.Subfinder(ctx, rule.Host)
-		if discoveryErr == nil {
-			e.DiscoveryCompleted(rule.Host)
-		}
-		e.AddSeeds(found)
-		seeds = append(seeds, found...)
-		if discoveryErr != nil {
-			message := e.Scrub(discoveryErr.Error())
-			fmt.Fprintln(errOut, message)
-			issues = append(issues, model.Issue{Stage: "subfinder", Reason: message})
-		}
-		progress.FinishTool("subfinder", fmt.Sprintf("discovered %d in-scope seeds for %s", len(found), rule.Host))
-	}
 	if *browserCrawl && ctx.Err() == nil {
 		binary := *browserBinary
 		var findErr error
@@ -559,12 +539,22 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				issues = append(issues, model.Issue{Stage: "browser", Reason: "browser gateway unavailable: " + e.Scrub(gatewayErr.Error())})
 			} else {
 				e.SetToolPhase("browser")
-				progress.SetStage("discovery", "Running bounded browser DOM crawl")
+				progress.SetStage("discovery", "Running browser DOM crawl")
 				progress.StartTool("browser", "Discovering rendered links through the scoped gateway")
 				started := time.Now()
 				before := e.ToolStats()["browser"]
 				browserCtx, finishBrowser := browserGateway.ToolContext(ctx)
-				browserResult, browserErr := browsercrawl.Crawl(browserCtx, browsercrawl.Options{Binary: binary, Proxy: browserGateway.URL, Scratch: filepath.Join(paths.Artifacts, e.ID()), Seeds: seeds, Allow: e.AllowBrowserURL, MaxPages: min(*pages, 10), MaxDepth: min(max(*depth, 1), 5)})
+				// Browser crawl keeps its own small DOM budget; 0 means the
+				// operator removed the crawler cap, so use the browser ceiling.
+				browserPages := 100
+				if *pages > 0 && *pages < browserPages {
+					browserPages = *pages
+				}
+				browserDepth := 10
+				if *depth > 0 && *depth < browserDepth {
+					browserDepth = *depth
+				}
+				browserResult, browserErr := browsercrawl.Crawl(browserCtx, browsercrawl.Options{Binary: binary, Proxy: browserGateway.URL, Scratch: filepath.Join(paths.Artifacts, e.ID()), Seeds: seeds, Allow: e.AllowBrowserURL, MaxPages: browserPages, MaxDepth: browserDepth})
 				finishBrowser()
 				gatewayIssues := browserGateway.Issues()
 				browserGateway.Close()
@@ -579,40 +569,11 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			}
 		}
 	}
-	if !*builtinOnly && ctx.Err() == nil {
-		// This shared gateway is the Katana crawl boundary. Name it so the
-		// gateway can distinguish Katana's built-in proxy capability probe from
-		// target-derived traffic while retaining the same scope/request policy.
-		gateway, err = e.StartToolGateway(ctx, paths.Artifacts, "katana")
-		if err != nil {
-			message := "external HTTP gateway unavailable: " + e.Scrub(err.Error())
-			fmt.Fprintln(errOut, message)
-			issues = append(issues, model.Issue{Stage: "gateway", Reason: message})
-		} else {
-			defer gateway.Close()
-			progress.SetStage("crawl", "Starting Katana and authenticated endpoint crawling")
-			network = adapters.NetworkOptions{Manager: m, Proxy: gateway.URL, CAFile: gateway.CAFile, Scratch: filepath.Join(paths.Artifacts, e.ID()), Threads: *threads, Rate: *rate, Depth: *depth, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub}
-			if _, _, err = m.Snapshot("katana"); err == nil && !*skipKatana {
-				e.SetToolPhase("katana")
-				progress.StartTool("katana", fmt.Sprintf("Crawling %d seed(s)", len(seeds)))
-				started := time.Now()
-				before := e.ToolStats()["katana"]
-				toolCtx, finishTool := gateway.ToolContext(ctx)
-				discovered, crawlErr := network.Katana(toolCtx, seeds)
-				finishTool()
-				toolRuns = append(toolRuns, makeToolRun("katana", runStatus(crawlErr, ctx, gateway.Issues()...), versions, "", e.ToolStats()["katana"]-before, e.ToolRequestLimits()["katana"], 0, time.Since(started)))
-				e.AddSeeds(discovered)
-				if crawlErr != nil {
-					message := e.Scrub(crawlErr.Error())
-					fmt.Fprintln(errOut, message)
-					issues = append(issues, model.Issue{Stage: "katana", Reason: message})
-				}
-				progress.FinishTool("katana", fmt.Sprintf("finished; discovered %d URL(s)", len(discovered)))
-			} else if !*skipKatana {
-				issues = append(issues, model.Issue{Stage: "katana", Reason: "managed Katana unavailable"})
-			}
-		}
+	network := adapters.NetworkOptions{
+		Manager: m, Scratch: filepath.Join(paths.Artifacts, e.ID()),
+		Threads: *threads, Rate: *rate, Policy: e.Policy(), TemplateDir: templateDir, Scrub: e.Scrub,
 	}
+
 	wpScanTargets := []string{}
 	if *wpScanEnabled {
 		wpScanTargets = selectWPScanTargets(includes, nil, e.Policy())
@@ -637,7 +598,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	}
 	e.SetConcurrentToolPlan(parallelPlan)
 	var wpScanDone chan wpScanCompletion
-	if gateway != nil && len(wpScanTargets) > 0 && ctx.Err() == nil {
+	if !*builtinOnly && len(wpScanTargets) > 0 && ctx.Err() == nil {
 		progress.SetStage("discovery", "Running WordPress scan alongside crawl")
 		wpGateway, startErr := e.StartToolGateway(ctx, paths.Artifacts, "wpscan")
 		wpScanDone = make(chan wpScanCompletion, 1)
@@ -694,7 +655,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			issues = append(issues, model.Issue{Stage: "wpscan", Reason: message})
 		}
 	}
-	if gateway != nil && ctx.Err() == nil {
+	if !*builtinOnly && ctx.Err() == nil {
 		targets := []string{}
 		seenTargets := map[string]bool{}
 		for _, ep := range result.Endpoints {
@@ -729,9 +690,9 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				}
 			}
 		}
-		if len(dalfoxCandidates) > 10 {
-			dalfoxCandidates = dalfoxCandidates[:10]
-			issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 10"})
+		if len(dalfoxCandidates) > 100 {
+			dalfoxCandidates = dalfoxCandidates[:100]
+			issues = append(issues, model.Issue{Stage: "coverage", Reason: "Dalfox candidates limited to 100"})
 		}
 		toolPlan := postCrawlToolPlan(len(targets), len(dalfoxCandidates), len(sqlmapTargets) > 0, *skipNuclei)
 		if len(toolPlan) > 0 {
@@ -834,7 +795,6 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 				issues = append(issues, model.Issue{Stage: tool, Reason: message})
 			}
 		}
-		result.Issues = append(result.Issues, gateway.Issues()...)
 	}
 	result.ToolRuns = append(result.ToolRuns, toolRuns...)
 	var staticFindings []model.Finding
@@ -1005,14 +965,18 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	result.Issues = append(result.Issues, model.Issue{Stage: "coverage", Reason: "browser-based XSS verification has not run; XSS remains a candidate pending runtime verification"})
 	result.Requests, result.Retries = e.HTTPStats()
 	result.RequestsByStage = e.StageStats()
+	result.AssetAttempts = e.AssetAttemptStats()
 	result.RequestsByTool = e.ToolStats()
 	result.DiscoveryCacheHits = e.CacheHits()
 	result.Duration = time.Since(result.Started)
+	result.ExecutionStatus = "finished"
+	result.CoverageStatus = "limited"
 	if result.Status == "completed" {
 		result.Status = "partial"
 	}
 	if ctx.Err() != nil {
 		result.Status = "cancelled"
+		result.ExecutionStatus = "cancelled"
 	}
 	e.SanitizeResult(&result)
 	for i := range result.ToolStages {
@@ -1027,6 +991,7 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 			}
 		}
 	}
+	result.AssetCoverage = model.BuildAssetCoverage(result, cleanIncludes)
 	if err := persistResult(db, paths, result, out); err != nil {
 		return err
 	}
@@ -1083,11 +1048,8 @@ func semgrepStageStatus(stageErr error, cancelled bool) string {
 	return "failed"
 }
 
-func verifierToolPlan(skipKatana, skipNuclei, skipDalfox, runSQLMap, runWPScan bool) []string {
+func verifierToolPlan(skipNuclei, skipDalfox, runSQLMap, runWPScan bool) []string {
 	plan := []string{}
-	if !skipKatana {
-		plan = append(plan, "katana")
-	}
 	if !skipNuclei {
 		plan = append(plan, "nuclei")
 	}
@@ -1103,7 +1065,7 @@ func verifierToolPlan(skipKatana, skipNuclei, skipDalfox, runSQLMap, runWPScan b
 	return plan
 }
 
-func requiredScanTools(builtinOnly, resumeSemgrep, skipKatana, skipNuclei, skipDalfox, runSQLMap, runWPScan, wildcard bool) []string {
+func requiredScanTools(builtinOnly, resumeSemgrep, skipNuclei, skipDalfox, runSQLMap, runWPScan bool) []string {
 	if builtinOnly {
 		if resumeSemgrep {
 			return []string{"semgrep"}
@@ -1111,12 +1073,6 @@ func requiredScanTools(builtinOnly, resumeSemgrep, skipKatana, skipNuclei, skipD
 		return []string{}
 	}
 	required := []string{"semgrep", "dom-sast"}
-	if wildcard {
-		required = append(required, "subfinder")
-	}
-	if !skipKatana {
-		required = append(required, "katana")
-	}
 	if !skipNuclei {
 		required = append(required, "nuclei")
 	}
@@ -1160,15 +1116,6 @@ func domSASTStageFingerprint(manager toolchain.Manager, engine *scan.Engine, js 
 		Include: policy.Include, Exclude: policy.Exclude, AllowPrivate: allowPrivate,
 		Methods: []string{"GET"}, Options: adapters.DOMSASTFingerprintOptions(), Inputs: inputs,
 	})
-}
-
-func hasWildcardScope(rules []scope.Rule) bool {
-	for _, rule := range rules {
-		if rule.Wildcard {
-			return true
-		}
-	}
-	return false
 }
 
 func runStatus(err error, ctx context.Context, gatewayIssues ...model.Issue) string {
@@ -1423,7 +1370,23 @@ func benchmarkCommand(ctx context.Context, args []string, paths config.Paths, ou
 	if len(args) != 0 {
 		return fmt.Errorf("usage: anubis benchmark")
 	}
+	binary, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	file, err := os.Open(binary)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	digest := sha256.New()
+	if _, err := io.Copy(digest, file); err != nil {
+		return fmt.Errorf("hash benchmark build: %w", err)
+	}
 	benchmark, benchErr := lab.RunBenchmark(ctx)
+	benchmark.Build = lab.BenchmarkBuild{
+		Version: Version, Commit: Commit, BuildDate: BuildDate, BinarySHA256: hex.EncodeToString(digest.Sum(nil)),
+	}
 	data, err := lab.EncodeBenchmark(benchmark)
 	if err != nil {
 		return err
@@ -1438,5 +1401,15 @@ func benchmarkCommand(ctx context.Context, args []string, paths config.Paths, ou
 		}
 	}
 	fmt.Fprintf(out, "Cases: %d passed / %d failed (%s)\nVerified detectors: TP=%d FP=%d FN=%d TN=%d\nHTML-reflection signals: TP=%d FP=%d FN=%d TN=%d\nAPI JSON echo observations: TP=%d FP=%d FN=%d TN=%d\nCoverage/access gates: TP=%d FP=%d FN=%d TN=%d\nThese metrics apply only to this labelled corpus; reflection is not verified XSS, API echo is not a vulnerability, and coverage gaps are not vulnerabilities.\nResults: %s\n", benchmark.Passed, benchmark.Failed, benchmark.Duration, benchmark.Verified.TP, benchmark.Verified.FP, benchmark.Verified.FN, benchmark.Verified.TN, benchmark.Reflection.TP, benchmark.Reflection.FP, benchmark.Reflection.FN, benchmark.Reflection.TN, benchmark.APIReflection.TP, benchmark.APIReflection.FP, benchmark.APIReflection.FN, benchmark.APIReflection.TN, benchmark.Coverage.TP, benchmark.Coverage.FP, benchmark.Coverage.FN, benchmark.Coverage.TN, path)
+	names := make([]string, 0, len(benchmark.Detectors))
+	for name := range benchmark.Detectors {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		detector := benchmark.Detectors[name]
+		m := detector.Matrix
+		fmt.Fprintf(out, "  %-18s %-14s TP=%d FP=%d FN=%d TN=%d\n", name, detector.Verdict, m.TP, m.FP, m.FN, m.TN)
+	}
 	return benchErr
 }

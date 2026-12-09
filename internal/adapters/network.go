@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -26,7 +25,7 @@ type NetworkOptions struct {
 	TemplateDir            string
 	Manager                toolchain.Manager
 	Proxy, CAFile, Scratch string
-	Threads, Rate, Depth   int
+	Threads, Rate          int
 	Policy                 scope.Policy
 	Scrub                  func(string) string
 }
@@ -58,7 +57,7 @@ func (o NetworkOptions) execute(ctx context.Context, name string, args []string)
 		}
 	}
 	env := []string{"HOME=" + dir, "XDG_CONFIG_HOME=" + filepath.Join(dir, "config"), "XDG_CACHE_HOME=" + filepath.Join(dir, "cache"), "XDG_DATA_HOME=" + filepath.Join(dir, "data"), "HTTP_PROXY=" + o.Proxy, "HTTPS_PROXY=" + o.Proxy, "http_proxy=" + o.Proxy, "https_proxy=" + o.Proxy, "NO_PROXY=", "SSL_CERT_FILE=" + o.CAFile, "REQUESTS_CA_BUNDLE=" + o.CAFile}
-	r, err := runner.Run(ctx, runner.Request{Binary: binary, Args: args, Dir: dir, Env: env, NoTimeout: true, OutputLimit: 8 << 20})
+	r, err := runner.Run(ctx, runner.Request{Binary: binary, Args: args, Dir: dir, Env: env, NoTimeout: true, OutputLimit: 64 << 20})
 	if auditErr := audit(o.Scratch, name, lock.Version, binary, args, r, o.Scrub); auditErr != nil {
 		return r, lock.Version, fmt.Errorf("cannot persist tool execution log: %w", auditErr)
 	}
@@ -71,109 +70,9 @@ func (o NetworkOptions) execute(ctx context.Context, name string, args []string)
 	return r, lock.Version, nil
 }
 
-func (o NetworkOptions) Katana(ctx context.Context, seeds []string) ([]string, error) {
-	urls := []string{}
-	seen := map[string]bool{}
-	for _, seed := range seeds {
-		if ok, _ := o.Policy.Allows(seed); !ok {
-			continue
-		}
-		args := katanaArguments(seed, o.Proxy, o.Threads, o.Rate, o.Depth)
-		args = append(args, katanaScopeArgs(o.Policy)...)
-		r, _, err := o.execute(ctx, "katana", args)
-		found, parseErr := parseKatanaOutput(r.Stdout, err, o.Policy)
-		for _, raw := range found {
-			if !seen[raw] {
-				seen[raw] = true
-				urls = append(urls, raw)
-			}
-		}
-		if parseErr != nil {
-			return urls, parseErr
-		}
-	}
-	return urls, nil
-}
-
 // Failed subprocess output may end mid-record. Only complete lines are reusable.
 func completeOutputLines(stdout string) string {
 	return stdout[:strings.LastIndex(stdout, "\n")+1]
-}
-
-func parseKatanaOutput(stdout string, runErr error, policy scope.Policy) ([]string, error) {
-	if runErr != nil {
-		stdout = completeOutputLines(stdout)
-	}
-	urls := []string{}
-	seen := map[string]bool{}
-	s := bufio.NewScanner(strings.NewReader(stdout))
-	s.Buffer(make([]byte, 4096), 2<<20)
-	for s.Scan() {
-		var row struct {
-			Request struct {
-				Endpoint string `json:"endpoint"`
-			} `json:"request"`
-		}
-		if err := json.Unmarshal(s.Bytes(), &row); err != nil {
-			return urls, errors.Join(runErr, fmt.Errorf("katana OUTPUT_SCHEMA_MISMATCH: %w", err))
-		}
-		raw := row.Request.Endpoint
-		if ok, _ := policy.Allows(raw); raw != "" && ok && !seen[raw] {
-			seen[raw] = true
-			urls = append(urls, raw)
-		}
-	}
-	return urls, errors.Join(runErr, s.Err())
-}
-
-func katanaArguments(seed, proxy string, threads, rate, depth int) []string {
-	if depth == 0 {
-		depth = int(^uint(0) >> 1) // Katana requires an integer; this represents no practical depth ceiling.
-	}
-	return []string{"-u", seed, "-d", strconv.Itoa(depth), "-c", strconv.Itoa(threads), "-rl", strconv.Itoa(rate), "-proxy", proxy, "-duc", "-jsonl", "-silent", "-nc", "-dr", "-omit-raw", "-omit-body"}
-}
-
-// katanaScopeArgs constrains Katana's own frontier to Anubis policy before a
-// candidate reaches the shared proxy. The gateway and parser scope checks stay
-// in place as independent enforcement layers.
-func katanaScopeArgs(policy scope.Policy) []string {
-	if len(policy.Include) == 0 {
-		return nil
-	}
-	args := []string{"-ns"}
-	for _, rule := range policy.Include {
-		args = append(args, "-cs", katanaRulePattern(rule))
-	}
-	for _, rule := range policy.Exclude {
-		args = append(args, "-cos", katanaRulePattern(rule))
-	}
-	return args
-}
-
-func katanaRulePattern(rule scope.Rule) string {
-	host := regexp.QuoteMeta(rule.Host)
-	if rule.Pattern {
-		host = strings.ReplaceAll(host, `\*`, `[a-z0-9-]*`)
-	}
-	if rule.Wildcard {
-		host = `(?:[a-z0-9-]+\.)*` + host
-	}
-	scheme := `https?`
-	if rule.Scheme != "" {
-		scheme = regexp.QuoteMeta(rule.Scheme)
-	}
-	port := `(?::[0-9]+)?`
-	if rule.Port != "" {
-		port = `:` + regexp.QuoteMeta(rule.Port)
-		if rule.Scheme == "https" && rule.Port == "443" || rule.Scheme == "http" && rule.Port == "80" {
-			port = `(?::` + regexp.QuoteMeta(rule.Port) + `)?`
-		}
-	}
-	path := `(?:/|[?#]|$)`
-	if rule.Path != "" {
-		path = regexp.QuoteMeta(rule.Path) + `(?:/|[?#]|$)`
-	}
-	return `(?i)^` + scheme + `://` + host + port + path
 }
 
 func (o NetworkOptions) Nuclei(ctx context.Context, targets, templateIDs []string) ([]model.Finding, error) {
@@ -216,8 +115,9 @@ func parseNuclei(data, version string, p scope.Policy) ([]model.Finding, error) 
 			Template string `json:"template-id"`
 			URL      string `json:"matched-at"`
 			Info     struct {
-				Name     string `json:"name"`
-				Severity string `json:"severity"`
+				Name           string          `json:"name"`
+				Severity       string          `json:"severity"`
+				Classification json.RawMessage `json:"classification"`
 			} `json:"info"`
 		}
 		if err := json.Unmarshal(s.Bytes(), &row); err != nil {
@@ -230,9 +130,24 @@ func parseNuclei(data, version string, p scope.Policy) ([]model.Finding, error) 
 			continue
 		}
 		sum := sha256.Sum256([]byte(row.Template + row.URL))
-		result = append(result, model.Finding{ID: hex.EncodeToString(sum[:16]), Status: "potential", Severity: row.Info.Severity, Title: row.Info.Name, URL: redact.URL(row.URL), Tool: "nuclei/" + version, Evidence: "Template " + row.Template + " matched. Tool output requires independent verification before promotion.", PoC: "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(row.URL))})
+		result = append(result, model.RateFinding(model.Finding{ID: hex.EncodeToString(sum[:16]), Status: "potential", Severity: row.Info.Severity, CVSS: nucleiCVSS(row.Info.Classification), Title: row.Info.Name, URL: redact.URL(row.URL), Tool: "nuclei/" + version, Evidence: "Template " + row.Template + " matched. Tool output requires independent verification before promotion.", PoC: "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(row.URL))}))
 	}
 	return result, s.Err()
+}
+
+func nucleiCVSS(data json.RawMessage) *model.CVSSRating {
+	var classification struct {
+		Vector string          `json:"cvss-metrics"`
+		Score  json.RawMessage `json:"cvss-score"`
+	}
+	if json.Unmarshal(data, &classification) != nil {
+		return nil
+	}
+	reported := string(classification.Score)
+	if strings.HasPrefix(reported, `"`) {
+		_ = json.Unmarshal(classification.Score, &reported)
+	}
+	return model.AdvisoryCVSS(classification.Vector, reported)
 }
 
 type DalfoxTarget struct {
@@ -308,7 +223,7 @@ func dalfoxArguments(version, target, proxy string, threads, rate int, selectedP
 				}
 			}
 		}
-		return append(args, "--timeout", "10", "--retries", "0", "--scan-timeout", "30")
+		return append(args, "--timeout", "10", "--retries", "0", "--scan-timeout", "300")
 	}
 	return append(args, "--worker", strconv.Itoa(threads), "--delay", strconv.Itoa(max(1, 1000/rate)), "--skip-headless", "--skip-mining-all", "--skip-bav", "--timeout", "10")
 }

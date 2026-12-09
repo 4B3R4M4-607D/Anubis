@@ -63,7 +63,7 @@ func TestTemplateOversizeErrorNamesFileAndLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := (Manager{Dir: t.TempDir()}).ImportTemplates(src)
-	if err == nil || !strings.Contains(err.Error(), "large.yaml") || !strings.Contains(err.Error(), "16 MiB limit") {
+	if err == nil || !strings.Contains(err.Error(), "large.yaml") || !strings.Contains(err.Error(), "64 MiB limit") {
 		t.Fatalf("oversize error lacks actionable context: %v", err)
 	}
 }

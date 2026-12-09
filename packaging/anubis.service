@@ -1,0 +1,14 @@
+[Unit]
+Description=Anubis local Web UI
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/anubis serve --listen 127.0.0.1:6969
+Environment=ANUBIS_JOB_CGROUP=1
+Delegate=yes
+CPUQuota=50%
+MemoryMax=512M
+MemorySwapMax=0
+KillMode=control-group
+TimeoutStopSec=10s
+OOMPolicy=kill

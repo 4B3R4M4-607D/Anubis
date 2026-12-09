@@ -21,7 +21,12 @@ import (
 	"time"
 )
 
-const passwordIterations = 400000
+const (
+	passwordIterations = 400000
+	loginAttemptWindow = time.Minute
+	sessionLifetime    = 12 * time.Hour
+	sessionCookieName  = "anubis_session"
+)
 
 type credentials struct {
 	Username   string `json:"username"`
@@ -73,14 +78,19 @@ func SetCredentials(home, username, password string) error {
 
 func loadCredentials(home string) (credentials, error) {
 	file := filepath.Join(home, "ui", "auth.json")
-	info, err := os.Stat(file)
+	f, err := os.Open(file)
 	if err != nil {
 		return credentials{}, fmt.Errorf("set UI credentials first: %w", err)
 	}
-	if info.Mode().Perm()&0077 != 0 {
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return credentials{}, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > 4096 || info.Mode().Perm()&0077 != 0 {
 		return credentials{}, errors.New("UI credentials file must be private (0600)")
 	}
-	data, err := os.ReadFile(file)
+	data, err := io.ReadAll(io.LimitReader(f, 4097))
 	if err != nil {
 		return credentials{}, err
 	}
@@ -88,13 +98,19 @@ func loadCredentials(home string) (credentials, error) {
 	if err = json.Unmarshal(data, &c); err != nil {
 		return c, err
 	}
-	if c.Iterations != passwordIterations || c.Username == "" {
+	salt, saltErr := hex.DecodeString(c.Salt)
+	hash, hashErr := hex.DecodeString(c.Hash)
+	if c.Iterations != passwordIterations || c.Username == "" || saltErr != nil || hashErr != nil || len(salt) != 16 || len(hash) != sha256.Size {
 		return c, errors.New("invalid UI credentials")
 	}
 	return c, nil
 }
 
 func authenticatedHandler(inner http.Handler, home string) (http.Handler, error) {
+	return authenticatedHandlerWithClock(inner, home, time.Now)
+}
+
+func authenticatedHandlerWithClock(inner http.Handler, home string, now func() time.Time) (http.Handler, error) {
 	creds, err := loadCredentials(home)
 	if err != nil {
 		return nil, err
@@ -106,11 +122,59 @@ func authenticatedHandler(inner http.Handler, home string) (http.Handler, error)
 	var mu sync.Mutex
 	sessions := map[string]time.Time{}
 	attempts := map[string]attempt{}
+	var nextCleanup time.Time
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if r.TLS == nil {
 			http.Error(w, "HTTPS required", http.StatusForbidden)
+			return
+		}
+		at := now()
+		mu.Lock()
+		currentCredentials, credentialsErr := loadCredentials(home)
+		if credentialsErr != nil || currentCredentials != creds {
+			clear(sessions)
+		}
+		if credentialsErr != nil {
+			mu.Unlock()
+			setSessionCookie(w, "", -1)
+			http.Error(w, "credentials unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		creds = currentCredentials
+		if !at.Before(nextCleanup) {
+			for token, expiry := range sessions {
+				if !at.Before(expiry) {
+					delete(sessions, token)
+				}
+			}
+			for ip, activity := range attempts {
+				if at.Sub(activity.since) >= loginAttemptWindow {
+					delete(attempts, ip)
+				}
+			}
+			nextCleanup = at.Add(loginAttemptWindow)
+		}
+		mu.Unlock()
+
+		if r.URL.Path == "/logout" {
+			if r.Method != http.MethodPost {
+				w.Header().Set("Allow", http.MethodPost)
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			if r.Header.Get("Origin") != "https://"+r.Host || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+				http.Error(w, "cross-origin request denied", http.StatusForbidden)
+				return
+			}
+			if cookie, err := r.Cookie(sessionCookieName); err == nil {
+				mu.Lock()
+				delete(sessions, cookie.Value)
+				mu.Unlock()
+			}
+			setSessionCookie(w, "", -1)
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
 		if r.URL.Path == "/login" {
@@ -137,8 +201,8 @@ func authenticatedHandler(inner http.Handler, home string) (http.Handler, error)
 			}
 			mu.Lock()
 			current := attempts[ip]
-			if time.Since(current.since) > time.Minute {
-				current = attempt{since: time.Now()}
+			if at.Sub(current.since) >= loginAttemptWindow {
+				current = attempt{since: at}
 			}
 			current.count++
 			attempts[ip] = current
@@ -148,14 +212,14 @@ func authenticatedHandler(inner http.Handler, home string) (http.Handler, error)
 				http.Error(w, "too many login attempts", http.StatusTooManyRequests)
 				return
 			}
-			salt, saltErr := hex.DecodeString(creds.Salt)
-			want, hashErr := hex.DecodeString(creds.Hash)
+			salt, saltErr := hex.DecodeString(currentCredentials.Salt)
+			want, hashErr := hex.DecodeString(currentCredentials.Hash)
 			if saltErr != nil || hashErr != nil {
 				http.Error(w, "credentials unavailable", 500)
 				return
 			}
-			got := derivePassword(r.PostForm.Get("password"), salt, creds.Iterations)
-			if subtle.ConstantTimeCompare([]byte(r.PostForm.Get("username")), []byte(creds.Username)) != 1 || subtle.ConstantTimeCompare(got, want) != 1 {
+			got := derivePassword(r.PostForm.Get("password"), salt, currentCredentials.Iterations)
+			if subtle.ConstantTimeCompare([]byte(r.PostForm.Get("username")), []byte(currentCredentials.Username)) != 1 || subtle.ConstantTimeCompare(got, want) != 1 {
 				w.WriteHeader(http.StatusUnauthorized)
 				loginPage(w, "Invalid credentials")
 				return
@@ -167,27 +231,44 @@ func authenticatedHandler(inner http.Handler, home string) (http.Handler, error)
 			}
 			value := hex.EncodeToString(token[:])
 			mu.Lock()
-			sessions[value] = time.Now().Add(12 * time.Hour)
+			latest, err := loadCredentials(home)
+			if err != nil || latest != currentCredentials {
+				clear(sessions)
+				mu.Unlock()
+				http.Error(w, "credentials changed; sign in again", http.StatusConflict)
+				return
+			}
+			sessions[value] = now().Add(sessionLifetime)
 			delete(attempts, ip)
 			mu.Unlock()
-			http.SetCookie(w, &http.Cookie{Name: "anubis_session", Value: value, Path: "/", MaxAge: 12 * 3600, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+			setSessionCookie(w, value, int(sessionLifetime/time.Second))
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
 		}
-		cookie, err := r.Cookie("anubis_session")
+		cookie, err := r.Cookie(sessionCookieName)
 		if err != nil {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
 		mu.Lock()
-		expiry, ok := sessions[cookie.Value]
+		expiry, exists := sessions[cookie.Value]
+		active := exists && at.Before(expiry)
+		if exists && !active {
+			delete(sessions, cookie.Value)
+		}
 		mu.Unlock()
-		if !ok || time.Now().After(expiry) {
+		if !active {
+			setSessionCookie(w, "", -1)
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
 		inner.ServeHTTP(w, r)
 	}), nil
+}
+
+func setSessionCookie(w http.ResponseWriter, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: value, Path: "/", MaxAge: maxAge,
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 }
 
 func loginPage(w http.ResponseWriter, message string) {

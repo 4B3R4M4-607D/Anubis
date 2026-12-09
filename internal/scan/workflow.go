@@ -244,12 +244,12 @@ func (e *Engine) runWorkflows(ctx context.Context) {
 					}
 					sort.Strings(keys)
 					for _, key := range keys {
-						if len(vars) >= 100 {
+						if len(vars) >= 500 {
 							err = fmt.Errorf("workflow variable limit reached")
 							break
 						}
 						value, extractErr := extractWorkflowValue(response.Body, step.Extract[key])
-						if extractErr != nil || len(value) > 4096 {
+						if extractErr != nil || len(value) > 65536 {
 							err = fmt.Errorf("workflow extraction failed or value oversized")
 							break
 						}

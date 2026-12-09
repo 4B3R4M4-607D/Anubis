@@ -2,6 +2,12 @@ VERSION ?= $(shell cat VERSION 2>/dev/null || echo 0.2.0-beta.3)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)$(shell test -z "$$(git status --porcelain --untracked-files=no 2>/dev/null)" || printf '%s' '-dirty')
 BUILD_DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 PLATFORM ?= linux_amd64
+DIST_DIR ?= dist
+PREVIOUS_PACKAGE ?=
+
+# Keep one timestamp and revision for both compilation and package verification.
+BUILD_DATE := $(BUILD_DATE)
+COMMIT := $(COMMIT)
 
 # Version provenance is compiled in so a distributed binary can be traced back to
 # an exact revision. -trimpath keeps host paths out of the artifact.
@@ -27,20 +33,19 @@ check:
 	go test -race ./...
 
 verify: check release
-	@bench_home=$$(mktemp -d); trap 'rm -rf "$$bench_home"' EXIT; ./bin/anubis --home "$$bench_home" benchmark
-	cd dist && sha256sum -c SHA256SUMS
+	cd "$(DIST_DIR)" && sha256sum -c SHA256SUMS
+	python3 scripts/verify-release.py "$(DIST_DIR)/anubis_$(VERSION)_$(PLATFORM).tar.gz" "$(VERSION)" "$(COMMIT)" "$(BUILD_DATE)" $(if $(PREVIOUS_PACKAGE),--previous "$(PREVIOUS_PACKAGE)")
 
 # Release tarball for the host architecture. CGO is required for the bundled
 # SQLite driver, so cross-architecture builds need that platform's C toolchain.
 release: static
 	@test "$$(go env GOOS)" = linux && test "$$(go env GOARCH)" = amd64 || { echo 'release supports linux/amd64 only' >&2; exit 1; }
-	rm -rf dist/stage
-	mkdir -p dist/stage
-	cp bin/anubis dist/stage/anubis
-	cp LICENSE README.md VERSION dist/stage/
-	chmod 0755 dist/stage/anubis
-	tar -C dist/stage -czf "dist/anubis_$(VERSION)_$(PLATFORM).tar.gz" .
-	cd dist && sha256sum "anubis_$(VERSION)_$(PLATFORM).tar.gz" > SHA256SUMS
+	mkdir -p "$(DIST_DIR)"
+	@stage=$$(mktemp -d); trap 'rm -rf "$$stage"' EXIT; \
+		cp bin/anubis LICENSE README.md packaging/anubis.service "$$stage/" && \
+		printf '%s\n' "$(VERSION)" > "$$stage/VERSION" && \
+		tar -C "$$stage" -czf "$(DIST_DIR)/anubis_$(VERSION)_$(PLATFORM).tar.gz" .
+	cd "$(DIST_DIR)" && sha256sum "anubis_$(VERSION)_$(PLATFORM).tar.gz" > SHA256SUMS
 	./bin/anubis version
 
 clean-dist:

@@ -21,7 +21,7 @@ func (e *Engine) captureFrontier(queue []page) {
 			continue
 		}
 		seen[p.url] = true
-		if len(e.result.Frontier) >= 2000 {
+		if len(e.result.Frontier) >= 20000 {
 			e.result.FrontierLimited = true
 			continue
 		}
@@ -37,7 +37,7 @@ func (e *Engine) captureFrontier(queue []page) {
 	}
 	if e.result.FrontierLimited && !e.frontierWarned {
 		e.frontierWarned = true
-		e.issue("coverage", "", "resume frontier capped at 2000 entries; remaining queued work is not all checkpointed")
+		e.issue("coverage", "", "resume frontier capped at 20000 entries; remaining queued work is not all checkpointed")
 	}
 	visited := map[string]bool{}
 	for _, raw := range e.options.Visited {
@@ -71,6 +71,8 @@ func (e *Engine) checkpoint(queue []page) {
 	}
 	snapshot.Requests, snapshot.Retries = e.HTTPStats()
 	snapshot.RequestsByStage = e.StageStats()
+	snapshot.AssetAttempts = e.AssetAttemptStats()
+	snapshot.AssetAttemptTelemetry = true
 	snapshot.RequestsByTool = e.ToolStats()
 	snapshot.DiscoveryCacheHits = e.CacheHits()
 	snapshot.Duration = time.Since(snapshot.Started)

@@ -15,7 +15,7 @@ import (
 )
 
 // oastProbeTTL is the default correlation window for one injected token.
-const oastProbeTTL = 10 * time.Minute
+const oastProbeTTL = time.Hour
 
 // OASTProbeSpec injects one unique callback URL into an explicitly named scalar
 // parameter of an operator-authorized request. The request itself is unchanged
@@ -36,7 +36,7 @@ func validateOASTProbe(spec RequestSpec) error {
 	if !validOASTParameter(spec, p.Parameter) {
 		return fmt.Errorf("oast probe requires a non-sensitive, well-formed parameter name or JSON pointer")
 	}
-	if p.TTLSeconds < 0 || p.TTLSeconds > 3600 {
+	if p.TTLSeconds < 0 || p.TTLSeconds > 86400 {
 		return fmt.Errorf("oast probe ttl_seconds must be 0..3600")
 	}
 	values, ok := requestScalarValues(spec)

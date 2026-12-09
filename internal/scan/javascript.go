@@ -17,7 +17,7 @@ type jsReference struct{ Value, Method, Kind string }
 func jsTokens(source string) ([]jsToken, bool) {
 	tokens := []jsToken{}
 	for i := 0; i < len(source); {
-		if len(tokens) >= 250000 {
+		if len(tokens) >= 1000000 {
 			return tokens, true
 		}
 		c := source[i]
@@ -154,7 +154,7 @@ func discoverJSWithCoverage(source string) ([]jsReference, bool) {
 	result := []jsReference{}
 	seen := map[string]bool{}
 	add := func(value, method, kind string) {
-		if value == "" || len(value) > 2048 || len(result) >= 500 {
+		if value == "" || len(value) > 8192 || len(result) >= 5000 {
 			return
 		}
 		key := method + "|" + kind + "|" + value

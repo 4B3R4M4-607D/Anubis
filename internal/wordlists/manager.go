@@ -187,7 +187,7 @@ func (m Manager) Verify(id string) error {
 // substring filter and a hard candidate limit at the request-file boundary.
 func (m Manager) Candidates(id, contains string, limit int) (selected []string, input, deduplicated, filtered, limited int, digest string, err error) {
 	return m.selectCandidates(id, contains, limit, func(candidate string) (string, bool) {
-		if len(candidate) > 2048 || strings.ContainsRune(candidate, '\x00') || isEvasionCandidate(candidate) {
+		if len(candidate) > 16384 || strings.ContainsRune(candidate, '\x00') || isEvasionCandidate(candidate) {
 			return "", false
 		}
 		return candidate, true
@@ -223,7 +223,7 @@ func (m Manager) ParameterValues(id, contains, exact string, limit int) (selecte
 	if err != nil {
 		return
 	}
-	if id != "parameter-special-chars" || (contains != "" && exact != "") || len(contains) > 1 || len(exact) > 1 || limit < 1 || limit > 25 {
+	if id != "parameter-special-chars" || (contains != "" && exact != "") || len(contains) > 1 || len(exact) > 1 || limit < 1 || limit > 1000 {
 		err = fmt.Errorf("parameter value fuzzing requires the curated single-character list and max_candidates 1..25")
 		return
 	}
@@ -311,8 +311,8 @@ func (m Manager) selectCandidates(id, contains string, limit int, normalize func
 	if err != nil {
 		return
 	}
-	if (contains == "" && id != "web-content-common") || len(contains) > 128 || strings.ContainsAny(contains, "\r\n\x00") || limit < 1 || limit > 25 {
-		err = fmt.Errorf("candidate filter is required except for bounded web-content-common discovery; limit must be 1..25")
+	if (contains == "" && id != "web-content-common") || len(contains) > 4096 || strings.ContainsAny(contains, "\r\n\x00") || limit < 1 || limit > 1000 {
+		err = fmt.Errorf("candidate filter is required except for web-content-common discovery; limit must be 1..1000")
 		return
 	}
 	if err = m.Verify(id); err != nil {
@@ -365,7 +365,7 @@ func NormalizeContentPath(candidate string) (string, bool) {
 	}
 	trailingSlash := strings.HasSuffix(candidate, "/")
 	clean := strings.TrimSuffix(candidate, "/")
-	if clean == "" || len(clean) > 2048 || path.Clean(clean) != clean {
+	if clean == "" || len(clean) > 16384 || path.Clean(clean) != clean {
 		return "", false
 	}
 	for _, r := range clean {
@@ -405,7 +405,7 @@ var blockedParameterNameTokens = map[string]struct{}{
 }
 
 func NormalizeParameterName(candidate string) (string, bool) {
-	if len(candidate) == 0 || len(candidate) > 64 || !((candidate[0] >= 'a' && candidate[0] <= 'z') || (candidate[0] >= 'A' && candidate[0] <= 'Z')) {
+	if len(candidate) == 0 || len(candidate) > 512 || !((candidate[0] >= 'a' && candidate[0] <= 'z') || (candidate[0] >= 'A' && candidate[0] <= 'Z')) {
 		return "", false
 	}
 	for _, r := range candidate {

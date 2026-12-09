@@ -2,12 +2,56 @@ package report
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"anubis/internal/model"
 )
+
+func TestExportIncludesRatingInMarkdownAndJSON(t *testing.T) {
+	dir := t.TempDir()
+	input := model.Result{ID: "scan", Findings: []model.Finding{
+		{ID: "candidate", Status: "potential", CVSS: model.AdvisoryCVSS("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "")},
+	}}
+	if err := Export(dir, input); err != nil {
+		t.Fatal(err)
+	}
+	md, err := os.ReadFile(filepath.Join(dir, "potential-findings.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"Severity: critical", "Confidence: tentative", "**Needs manual check**", "CVSS 3.1 base score: 9.8", "CVSS:3.1/AV:N/"} {
+		if !bytes.Contains(md, []byte(text)) {
+			t.Errorf("Markdown missing %q", text)
+		}
+	}
+	previous := -1
+	for _, heading := range []string{"## Summary", "## Potential findings", "## Coverage gaps and errors", "## Technical details"} {
+		index := bytes.Index(md, []byte(heading))
+		if index <= previous {
+			t.Fatalf("Markdown section missing or out of order: %s", heading)
+		}
+		previous = index
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "result.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output model.Result
+	if err := json.Unmarshal(data, &output); err != nil {
+		t.Fatal(err)
+	}
+	if f := output.Findings[0]; f.Severity != "critical" || f.Confidence != "tentative" || !f.NeedsManualCheck || f.CVSS == nil {
+		t.Fatalf("unexpected exported rating: %+v", f)
+	}
+	if input.Findings[0].Severity != "" {
+		t.Fatal("export mutated caller findings")
+	}
+}
 
 func TestSummaryShowsWordlistAccountingWithoutPayloadValues(t *testing.T) {
 	var out bytes.Buffer

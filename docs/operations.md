@@ -33,7 +33,7 @@ anubis scope check --include 'https://app.example.com' --exclude 'https://app.ex
 ```sh
 export ANUBIS_HOME=$HOME/.local/share/anubis-prod
 anubis init
-anubis doctor                 # 10/10 expected after `plugins install all`
+anubis doctor                 # report installed and missing optional plugins
 anubis plugins install all      # user-local, no sudo; needs registry/release access
 anubis templates update       # pinned Nuclei snapshot with recorded digest
 ```
@@ -44,6 +44,25 @@ tools and their language dependencies are shared across those homes from
 The `anubis-data/` directory in this repository is a development lab home, not an
 engagement home. Existing `<ANUBIS_HOME>/tools` directories are not automatically
 deleted or migrated.
+
+### Upgrade and rollback
+
+Stop the UI and any active scan processes before copying the private data home.
+Back up the whole directory with its permissions, including the SQLite database,
+any SQLite sidecars, project files, settings, logs, and artifacts. Store the
+backup privately. A separately configured plugin home is shared and needs its
+own backup if you plan to change installed plugin versions or template snapshots.
+
+Open the new binary against a copy first. Check the project scope, report
+download, and saved checkpoint before switching the data home. The database
+migration runs on first open. To roll back, reopen the untouched pre-upgrade
+backup with the old binary. Decisions and scans added after the backup belong
+to the upgraded copy.
+
+For an offline inventory, use
+`anubis doctor --provenance-only --json`. It checks installed binary and
+package hashes and the Nuclei template snapshot without executing plugins or
+checking for downloads.
 
 ## 3. Sessions and TLS
 
@@ -81,9 +100,8 @@ anubis scan --target https://app.example.com \
   across scan stages; only in that mode is a verifier reserve maintained.
 - `--duration`, `--max-pages` and `--depth` also have no default cap. They become
   limits only when explicitly supplied. Page count applies to Anubis's crawler;
-  depth is followed link hops for Anubis and Katana, not directory fuzzing depth.
-  `--skip-katana/--skip-nuclei/
-  --skip-dalfox` remove those stages and leave requests for enabled stages.
+  depth counts followed link hops. `--skip-nuclei` and `--skip-dalfox`
+  remove those stages and leave requests for enabled stages.
 - 429/503 responses are retried with a bounded backoff that honours
   `Retry-After` (max 60 s, max 3 attempts, GET only).
 - HTML and other non-JavaScript responses are capped at 2 MiB; recognized
@@ -180,3 +198,76 @@ Stop and re-scope when: responses indicate another customer's data, a write
 succeeded unexpectedly, the target returns sustained 5xx, the budget is exhausted
 before verification, or the tool gateway reports repeated scope denials. Record
 the stop reason in the engagement notes; a stopped scan is a coverage fact.
+
+## 11. UI recovery, exports, and pause
+
+The UI rechecks its credential file on each authenticated request. Changing the
+credentials invalidates existing sessions on their next request; an unreadable
+or malformed file denies access until it is repaired. Requests already admitted
+are not rolled back.
+
+At startup, the UI acquires the workspace scan lock before marking abandoned
+jobs interrupted. The same startup recovery restores staged artifact directories
+when their database records remain, or removes them when deletion committed.
+An active workspace lock prevents recovery from changing a live job.
+
+Reports show file export state. **Rebuild exported files** regenerates files from
+the saved database result after a storage failure. **JSON with reviews** and
+**Markdown with reviews** include review decisions and notes; the original
+detector result remains unchanged. Export state records pending, failed, and
+ready writes, and detects a missing file in the expected set.
+
+History uses 50 records per page. For saved results larger than 256 KiB, the UI
+reads up to 100 records per section from SQLite and up to 20 recent reviews per
+finding key. Reviewed downloads retain the complete result or review history as
+appropriate to the format. Large pages and reviewed downloads use private
+temporary files. The Web UI handles one export at a time using a separate
+SQLite read connection. Rebuild loads at most 16 MiB of saved JSON before
+decoding it. Use the downloads with reviews for larger results.
+
+The execution label distinguishes a finished run with coverage gaps from a run
+stopped before completion. New result JSON includes `execution_status` and
+`coverage_status`. Existing consumers can still read `status`.
+The estimated finish stays unknown when the remaining workload cannot be
+measured. The time budget is the configured deadline. The project page shows
+wall time, active time, and paused time separately.
+
+**Pause scan** and **Resume scan** are on the project page for UI-owned built-in
+jobs with external tools and browser crawl disabled. Pause suspends the local
+process. Requests already sent may finish remotely, and wall-clock deadlines
+continue; resuming after a deadline can end the run immediately. Paused jobs
+prevent another UI job from starting. Closing the UI terminates its child,
+including a paused child; pause is not a restart-persistent checkpoint. On the
+next startup, abandoned database records are recovered as interrupted. **Stop
+scan** terminates UI-owned jobs, including jobs with plugins or Chromium, and
+then attempts the same locked recovery. A paused job is killed while suspended.
+The engine has a short grace period to clean up a running job. Direct plugin
+and browser processes also receive a death signal if the engine exits suddenly.
+This signal does not cover every possible descendant process.
+
+These controls do not add pause support for external plugins, Chromium, or jobs
+started separately through the CLI. Full Power propagation, a hard CPU/RAM cap,
+and expansion of the pending request queue remain outside direct launches.
+
+## 12. Run the UI with Linux resource limits
+
+The optional [systemd user unit](../packaging/anubis.service) places the UI and
+its descendants in one cgroup. The unit uses half of one CPU and 512 MiB of
+memory with swap disabled by default. Set `CPUQuota` and `MemoryMax` via a user
+unit override to match the host's allocation. The limits apply to the service
+even when Full Power changes the UI's Go worker count.
+
+Install the binary at `~/.local/bin/anubis` and copy `anubis.service` from the
+release archive to `~/.config/systemd/user/anubis.service`. Run `systemctl --user daemon-reload`
+and `systemctl --user start anubis.service`. Check the unit with
+`systemctl --user status anubis.service`. Stop it with
+`systemctl --user stop anubis.service`.
+
+Systemd cleans up processes still in the service cgroup when the unit stops
+or the UI process crashes. The unit also delegates a cgroup to the UI. Each
+job starts in a separate child cgroup. After the engine exits or is stopped,
+the UI kills processes remaining in that job group and removes the group
+before allowing another job. This includes descendants in separate process
+groups. If delegation or `cgroup.kill` is unavailable, a job started through
+this unit fails to start. Standalone CLI processes run outside the unit's
+resource limits.

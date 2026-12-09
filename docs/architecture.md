@@ -36,7 +36,20 @@ Crawl and discovery ----> built-in verification
 
 ## Native engine and plugin boundary
 
-Anubis already implements DNS resolution with IP pinning, HTTP fetching, scope checks, crawl scheduling, HTML/JavaScript link extraction, robots and sitemap handling, API catalog parsing, request budgets, and several built-in verification checks inside `internal/scan`. These run without Subfinder, dnsx, httpx, Katana or Dalfox. The external implementations currently provide additional discovery and verification coverage as plugins; their source is not embedded in this repository.
+Anubis implements DNS resolution with IP pinning, HTTP fetching, scope checks, crawl scheduling, HTML/JavaScript link extraction, robots and sitemap handling, API catalog parsing, request budgets, and several built-in verification checks inside `internal/scan`. The inventory queries Certificate Transparency providers, resolves exact DNS names, and reuses Anubis's transport and HTML parser for HTTP status and same-origin navigation. Nuclei remains a managed plugin with separately updated template snapshots.
+
+The crawler coverage fixture compares the retired Katana 1.9.0 settings with
+Anubis's static, metadata, and Chromium profiles. It counts a route only when
+the fixture receives the request and the crawler emits the route. Run it with
+`python3 benchmarks/crawler-coverage.py` after building Anubis, with
+Katana 1.9.0 and Chromium available locally.
+[Measured fixture results](../benchmarks/crawler-coverage-2026-12-09.json)
+
+An offline inventory fixture measures scope filtering and preview assembly
+with 1,000 and 2,500 candidates. Half the hostnames are already exact
+targets. This benchmark records elapsed time and allocation size for the preview
+operation. It generates no provider traffic or HTTP probes.
+[Inventory preview measurements](../benchmarks/inventory-preview-2026-12-09.json)
 
 A wildcard is an authorization rule, not an asset inventory. Anubis seeds exact hosts directly, filters supplied and discovered URLs with the same include/exclude policy, and records a coverage gap when a host pattern has no concrete asset. A scan result cannot claim complete wildcard coverage from a pattern alone.
 

@@ -17,7 +17,7 @@ import (
 	"anubis/internal/toolchain"
 )
 
-const domSASTMaxTargetBytes = 4 << 20
+const domSASTMaxTargetBytes = 8 << 20
 const domSASTAdapterVersion = "eslint-no-unsanitized-v1"
 
 // DOMSASTAdapterVersion identifies file selection, invocation and JSON parsing.
@@ -84,7 +84,7 @@ func DOMSAST(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 	if len(eligible) == 0 {
 		return nil, &CoverageIncompleteError{Reason: fmt.Sprintf("DOM SAST coverage incomplete: all %d JavaScript assets exceed the %d-byte per-file limit", len(skipped), domSASTMaxTargetBytes)}
 	}
-	r, runErr := runner.Run(ctx, runner.Request{Binary: binary, Args: []string{sourceDir}, Dir: dir, Env: []string{"HOME=" + dir}, NoTimeout: true, OutputLimit: 8 << 20})
+	r, runErr := runner.Run(ctx, runner.Request{Binary: binary, Args: []string{sourceDir}, Dir: dir, Env: []string{"HOME=" + dir}, NoTimeout: true, OutputLimit: 64 << 20})
 	auditResult := r
 	auditResult.Stdout = domSASTAuditSummary(r.Stdout)
 	if auditErr := audit(scratch, "dom-sast", lock.Version, binary, []string{"scan", "bundled-no-unsanitized-rules", "json"}, auditResult, scrub...); auditErr != nil {
@@ -125,7 +125,7 @@ func DOMSAST(ctx context.Context, m toolchain.Manager, js map[string][]byte, scr
 				return nil, err
 			}
 		}
-		scriptResult, scriptErr := runner.Run(ctx, runner.Request{Binary: binary, Args: []string{scriptDir}, Dir: dir, Env: []string{"HOME=" + dir, "ANUBIS_DOM_SAST_SOURCE_TYPE=script"}, NoTimeout: true, OutputLimit: 8 << 20})
+		scriptResult, scriptErr := runner.Run(ctx, runner.Request{Binary: binary, Args: []string{scriptDir}, Dir: dir, Env: []string{"HOME=" + dir, "ANUBIS_DOM_SAST_SOURCE_TYPE=script"}, NoTimeout: true, OutputLimit: 64 << 20})
 		auditScriptResult := scriptResult
 		auditScriptResult.Stdout = domSASTAuditSummary(scriptResult.Stdout)
 		if auditErr := audit(scratch, "dom-sast-script-fallback", lock.Version, binary, []string{"scan", "legacy-script-fallback", "json"}, auditScriptResult, scrub...); auditErr != nil {

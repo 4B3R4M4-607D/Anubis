@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "measurement": "Offline Project Subdomain Discovery preview scope filtering, sorting and rendering model assembly. The fixture supplies all names in process and half of them are already exact targets.",
+  "network_requests": 0,
+  "go_cpu_workers": 4,
+  "cpu": "Intel Core i7-1165G7",
+  "platform": "linux/amd64",
+  "base_revision": "c6cfb21",
+  "baseline": "Current local working tree before indexing exact targets by hostname",
+  "command": "GOMAXPROCS=4 go test -run '^$' -bench '^BenchmarkScopeInventoryPreview$' -benchmem -benchtime=300ms -count=3 ./internal/webui",
+  "runs_by_candidate_count": {
+    "1000": {
+      "before": {
+        "samples": [
+          {
+            "ns_per_op": 7292945,
+            "bytes_per_op": 1711375,
+            "allocations_per_op": 16060
+          },
+          {
+            "ns_per_op": 7210651,
+            "bytes_per_op": 1711240,
+            "allocations_per_op": 16060
+          },
+          {
+            "ns_per_op": 7263269,
+            "bytes_per_op": 1711234,
+            "allocations_per_op": 16060
+          }
+        ],
+        "median": {
+          "ns_per_op": 7263269,
+          "bytes_per_op": 1711240,
+          "allocations_per_op": 16060
+        }
+      },
+      "after": {
+        "samples": [
+          {
+            "ns_per_op": 1854750,
+            "bytes_per_op": 1367151,
+            "allocations_per_op": 10565
+          },
+          {
+            "ns_per_op": 1779931,
+            "bytes_per_op": 1367149,
+            "allocations_per_op": 10565
+          },
+          {
+            "ns_per_op": 1962424,
+            "bytes_per_op": 1367152,
+            "allocations_per_op": 10565
+          }
+        ],
+        "median": {
+          "ns_per_op": 1854750,
+          "bytes_per_op": 1367151,
+          "allocations_per_op": 10565
+        }
+      },
+      "median_speedup": 3.92
+    },
+    "2500": {
+      "before": {
+        "samples": [
+          {
+            "ns_per_op": 36340624,
+            "bytes_per_op": 4478516,
+            "allocations_per_op": 40076
+          },
+          {
+            "ns_per_op": 36565455,
+            "bytes_per_op": 4478507,
+            "allocations_per_op": 40076
+          },
+          {
+            "ns_per_op": 37092147,
+            "bytes_per_op": 4478516,
+            "allocations_per_op": 40076
+          }
+        ],
+        "median": {
+          "ns_per_op": 36565455,
+          "bytes_per_op": 4478516,
+          "allocations_per_op": 40076
+        }
+      },
+      "after": {
+        "samples": [
+          {
+            "ns_per_op": 5194841,
+            "bytes_per_op": 3512019,
+            "allocations_per_op": 26334
+          },
+          {
+            "ns_per_op": 4954011,
+            "bytes_per_op": 3512008,
+            "allocations_per_op": 26334
+          },
+          {
+            "ns_per_op": 5125748,
+            "bytes_per_op": 3512016,
+            "allocations_per_op": 26334
+          }
+        ],
+        "median": {
+          "ns_per_op": 5125748,
+          "bytes_per_op": 3512016,
+          "allocations_per_op": 26334
+        }
+      },
+      "median_speedup": 7.13
+    }
+  }
+}

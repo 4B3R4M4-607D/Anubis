@@ -10,15 +10,19 @@ import (
 	"syscall"
 
 	"anubis/internal/cli"
+	"anubis/internal/config"
 )
 
 func main() {
+	available := runtime.GOMAXPROCS(0)
 	if err := configureCPU(); err != nil {
 		fmt.Fprintln(os.Stderr, "anubis:", err)
 		os.Exit(1)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	standard := runtime.GOMAXPROCS(0)
+	ctx = config.WithCPUCapacity(ctx, config.CPUCapacity{Standard: standard, Full: max(standard, available)})
 	if err := cli.Run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "anubis:", err)
 		os.Exit(1)
@@ -44,5 +48,5 @@ func halfWorkers(available int) int {
 	if available < 2 {
 		return 1
 	}
-	return (available + 1) / 2
+	return available / 2
 }

@@ -239,7 +239,7 @@ func (g *Gateway) issue(raw, reason string) {
 			}
 		}
 	}
-	if len(g.issues) < 1000 {
+	if len(g.issues) < 10000 {
 		g.issues = append(g.issues, model.Issue{Count: 1, Stage: "gateway", URL: g.engine.Scrub(redact.URL(raw)), Reason: g.engine.Scrub(reason)})
 	}
 }
@@ -255,23 +255,13 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "absolute proxy URL required", 400)
 		return
 	}
-	// Katana's proxy setup probes http://burpsuite/ to identify Burp and
-	// adjust TLS behavior. The probe is not a target URL; intercept this exact
-	// request locally so it neither becomes a misleading scope issue nor reaches
-	// the shared fetcher. Katana v1.8.0 calls utils/proxy.IsBurp(), which issues
-	// this exact URL (see github.com/projectdiscovery/katana/blob/v1.8.0/pkg/engine/common/http.go
-	// and github.com/projectdiscovery/utils/blob/v0.11.6/proxy/burp.go).
-	if g.toolName == "katana" && r.Method == http.MethodGet && isKatanaBurpProbe(u) {
-		http.Error(w, "Anubis gateway: Katana proxy probe intercepted", http.StatusForbidden)
-		return
-	}
 	if (r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodPost) || !safeRoute(u) {
 		g.issue(raw, "method/side-effect policy denied: "+r.Method)
 		http.Error(w, "method/side-effect policy denied", 403)
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 65537))
-	if err != nil || len(body) > 65536 {
+	if err != nil || len(body) > 8<<20 {
 		http.Error(w, "body limit exceeded", 413)
 		return
 	}
@@ -343,10 +333,6 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "close")
 	w.WriteHeader(res.Status)
 	_, _ = w.Write(res.Body)
-}
-
-func isKatanaBurpProbe(u *url.URL) bool {
-	return u != nil && u.Scheme == "http" && u.Host == "burpsuite" && u.Path == "/" && u.RawQuery == "" && u.Fragment == ""
 }
 
 func (g *Gateway) connect(w http.ResponseWriter, r *http.Request) {
@@ -424,7 +410,7 @@ func (g *Gateway) connect(w http.ResponseWriter, r *http.Request) {
 	if parent == nil {
 		parent = context.Background()
 	}
-	ctx, cancel := context.WithTimeout(parent, 25*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 60*time.Second)
 	defer cancel()
 	g.ServeHTTP(writer, req.WithContext(ctx))
 	writer.finish()
@@ -476,6 +462,33 @@ func (e *Engine) StageStats() map[string]int {
 	out := make(map[string]int, len(e.http.stages))
 	for stage, n := range e.http.stages {
 		out[stage] = n
+	}
+	return out
+}
+
+// AssetAttemptStats snapshots attempts charged against the local request budget.
+func (e *Engine) AssetAttemptStats() map[string]map[string]int {
+	e.http.mu.Lock()
+	snapshot := make(map[string]map[string]int, len(e.http.assets))
+	for host, stages := range e.http.assets {
+		counts := make(map[string]int, len(stages))
+		for stage, count := range stages {
+			counts[stage] = count
+		}
+		snapshot[host] = counts
+	}
+	e.http.mu.Unlock()
+
+	out := make(map[string]map[string]int, len(snapshot))
+	for host, stages := range snapshot {
+		key := e.Scrub(host)
+		if out[key] == nil {
+			out[key] = stages
+			continue
+		}
+		for stage, count := range stages {
+			out[key][stage] += count
+		}
 	}
 	return out
 }

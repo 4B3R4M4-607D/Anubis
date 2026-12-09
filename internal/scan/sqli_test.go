@@ -126,7 +126,7 @@ func TestSQLControlMustBeComparable(t *testing.T) {
 		{"distinct-driver-error", 500, "ER_BAD_FIELD_ERROR", true},
 		{"distinct-mysqli-error", 500, "mysqli_sql_exception: Unknown column 'abc' in 'where clause'", true},
 		{"same-driver-error", 500, "You have an error in your SQL syntax", false},
-		{"truncated-control", 200, strings.Repeat("x", 3<<20), false},
+		{"truncated-control", 200, strings.Repeat("x", 9<<20), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e, err := New(Options{Include: []string{"http://lab.example"}, Threads: 1, Rate: 1000, Transport: roundTrip(func(r *http.Request) (*http.Response, error) {

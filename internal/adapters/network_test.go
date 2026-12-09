@@ -2,42 +2,15 @@ package adapters
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 
 	"anubis/internal/scope"
 )
 
-func TestCancelledKatanaRetainsCompleteScopedRecords(t *testing.T) {
-	policy, _ := scope.New([]string{"https://lab.example"}, nil)
-	stdout := "{\"request\":{\"endpoint\":\"https://lab.example/a\"}}\n" +
-		"{\"request\":{\"endpoint\":\"https://outside.example/\"}}\n" +
-		"{\"request\":{\"endpoint\":\"https://lab.example/a\"}}\n" +
-		"{\"request\":{\"endpoint\":\"https://lab.example/incomplete"
-	urls, err := parseKatanaOutput(stdout, context.Canceled, policy)
-	if !errors.Is(err, context.Canceled) || len(urls) != 1 || urls[0] != "https://lab.example/a" {
-		t.Fatalf("partial discovery lost or escaped scope: %v %v", urls, err)
-	}
-	// Completed tools may emit a valid final record without a newline.
-	urls, err = parseKatanaOutput(`{"request":{"endpoint":"https://lab.example/final"}}`, nil, policy)
-	if err != nil || len(urls) != 1 {
-		t.Fatalf("completed final record lost: %v %v", urls, err)
-	}
-	_, err = parseKatanaOutput("invalid json\n", context.Canceled, policy)
-	if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "OUTPUT_SCHEMA_MISMATCH") {
-		t.Fatalf("diagnostics lost: %v", err)
-	}
-}
-
-func TestInterruptedSubfinderDoesNotInventTrailingHost(t *testing.T) {
-	policy, _ := scope.New([]string{"*.example.com"}, nil)
-	urls := parseSubfinderOutput(completeOutputLines("a.example.com\noutside.invalid\nb.example.com"), "example.com", policy)
-	if len(urls) != 2 || strings.Contains(strings.Join(urls, ","), "b.example.com") {
-		t.Fatalf("incomplete host accepted: %v", urls)
+func TestCompleteOutputLinesDropsUnfinishedRecord(t *testing.T) {
+	if got := completeOutputLines("finished\nunfinished"); got != "finished\n" {
+		t.Fatalf("complete output = %q", got)
 	}
 	if completeOutputLines("unfinished") != "" {
 		t.Fatal("partial first line retained")
@@ -56,45 +29,6 @@ func TestNucleiParseIsNotVerification(t *testing.T) {
 	findings, e = parseNuclei(`{"template-id":"x","matched-at":"https://outside.example/","info":{}}`, "test", p)
 	if e != nil || len(findings) != 0 {
 		t.Fatal(findings, e)
-	}
-}
-
-func TestKatanaReceivesExplicitIncludeAndExcludeScope(t *testing.T) {
-	policy, err := scope.New([]string{"*.example.test"}, []string{"https://private.example.test/admin"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	args := katanaScopeArgs(policy)
-	if len(args) == 0 || args[0] != "-ns" {
-		t.Fatalf("Katana default registered-domain scope was not replaced by explicit policy scope: %v", args)
-	}
-	var include, exclude *regexp.Regexp
-	for i := 0; i < len(args); i++ {
-		if args[i] == "-cs" && i+1 < len(args) {
-			include, err = regexp.Compile(args[i+1])
-		}
-		if args[i] == "-cos" && i+1 < len(args) {
-			exclude, err = regexp.Compile(args[i+1])
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	if include == nil || exclude == nil {
-		t.Fatalf("missing Katana include/exclude regexes: %v", args)
-	}
-	for _, raw := range []string{"https://example.test/", "http://portal.example.test/path", "https://foo.bar.example.test:8443/"} {
-		if !include.MatchString(raw) {
-			t.Errorf("in-scope URL did not match Katana scope: %s pattern=%s", raw, include)
-		}
-	}
-	for _, raw := range []string{"https://youtube.com/", "https://notexample.test/", "https://example.test.evil.test/"} {
-		if include.MatchString(raw) {
-			t.Errorf("external URL matched Katana scope: %s pattern=%s", raw, include)
-		}
-	}
-	if !exclude.MatchString("https://private.example.test/admin/users") || exclude.MatchString("https://private.example.test/admin-tools") {
-		t.Fatalf("Katana exclude regex does not respect path boundary: %s", exclude)
 	}
 }
 
@@ -123,37 +57,6 @@ func TestNucleiRefusesSingleTemplateFallbackWithoutSnapshot(t *testing.T) {
 	_, err := (NetworkOptions{}).Nuclei(context.Background(), []string{"https://lab.example/"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "managed Nuclei template snapshot unavailable") {
 		t.Fatalf("missing template snapshot was not reported clearly: %v", err)
-	}
-}
-
-func TestKatanaUsesOperatorDepthAndNoImplicitDurationOrEndpointCap(t *testing.T) {
-	args := katanaArguments("https://lab.example/", "http://127.0.0.1:1234", 25, 25, 0)
-	joined := strings.Join(args, " ")
-	if !strings.Contains(joined, "-d "+strconv.Itoa(int(^uint(0)>>1))) {
-		t.Fatalf("unbounded default depth was not passed to Katana: %s", joined)
-	}
-	if strings.Contains(joined, "-ct") {
-		t.Fatalf("Katana got an implicit crawl-duration cap: %s", joined)
-	}
-	args = katanaArguments("https://lab.example/", "http://127.0.0.1:1234", 4, 5, 7)
-	if !strings.Contains(strings.Join(args, " "), "-d 7") {
-		t.Fatalf("operator depth was not passed to Katana: %v", args)
-	}
-}
-
-func TestSubfinderParserDoesNotCapDiscoveredHosts(t *testing.T) {
-	policy, err := scope.New([]string{"*.example.com"}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var output strings.Builder
-	for i := 0; i < 501; i++ {
-		fmt.Fprintf(&output, "host-%d.example.com\n", i)
-	}
-	output.WriteString("host-0.example.com\n")
-	urls := parseSubfinderOutput(output.String(), "example.com", policy)
-	if len(urls) != 1002 {
-		t.Fatalf("discovered URL seeds = %d, want 1002 (501 unique hosts x 2 schemes)", len(urls))
 	}
 }
 
@@ -188,7 +91,7 @@ func TestWPScanParserEmitsBoundedPotentialAndHonorsScope(t *testing.T) {
 	if findings[1].Status != "potential" || findings[1].Severity != "high" || findings[1].Tool != "wpscan/4.2.0" || !strings.Contains(findings[1].Evidence, "CVE-2026-1234") {
 		t.Fatalf("core advisory was not normalized safely: %+v", findings[1])
 	}
-	if findings[2].Status != "potential" || findings[2].Severity != "medium" || findings[2].URL != "https://wp.example/blog/" {
+	if findings[2].Status != "potential" || findings[2].Severity != "unrated" || findings[2].URL != "https://wp.example/blog/" {
 		t.Fatalf("plugin advisory was not normalized safely: %+v", findings[2])
 	}
 	if _, err = parseWPScan(data, "4.2.0", "https://outside.example/", p); err == nil {
@@ -257,7 +160,7 @@ func TestDalfoxVersionSpecificBoundedArguments(t *testing.T) {
 	if !getOnly(v3) {
 		t.Fatalf("v3 Dalfox must be constrained to the supplied GET URL: %v", v3)
 	}
-	for _, want := range []string{"--workers", "--rate-limit", "--skip-mining", "--skip-discovery", "--param", "q", "--scan-timeout", "30", "--retries", "0"} {
+	for _, want := range []string{"--workers", "--rate-limit", "--skip-mining", "--skip-discovery", "--param", "q", "--scan-timeout", "300", "--retries", "0"} {
 		if !contains(v3, want) {
 			t.Fatalf("v3 args missing %q: %v", want, v3)
 		}
@@ -302,16 +205,20 @@ func TestDalfoxV2DoesNotInventV3ParameterFlags(t *testing.T) {
 	}
 }
 
-func TestKatanaPatternScopeDoesNotDiscardMatchingHost(t *testing.T) {
-	r, err := scope.Parse("https://api.*.example.org")
-	if err != nil {
-		t.Fatal(err)
+func TestNucleiSeverityUsesCVSSWithoutPromotingVerdict(t *testing.T) {
+	policy, _ := scope.New([]string{"https://lab.example"}, nil)
+	const report = `{"template-id":"test","matched-at":"https://lab.example/","info":{"name":"Fixture","severity":"low","classification":{"cvss-metrics":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H","cvss-score":3.1}}}
+{"template-id":"legacy","matched-at":"https://lab.example/","info":{"name":"Legacy fixture","severity":"medium","classification":false}}`
+	findings, err := parseNuclei(report, "fixture", policy)
+	if err != nil || len(findings) != 2 {
+		t.Fatalf("findings=%+v err=%v", findings, err)
 	}
-	expression := regexp.MustCompile(katanaRulePattern(r))
-	if !expression.MatchString("https://api.prod.example.org/path") {
-		t.Fatal("matching host filtered before gateway")
+	f := findings[0]
+	if f.Status != "potential" || f.Confidence != "tentative" || !f.NeedsManualCheck ||
+		f.Severity != "critical" || f.CVSS == nil || f.CVSS.Score != 9.8 {
+		t.Fatalf("unexpected CVSS finding: %+v", f)
 	}
-	if expression.MatchString("https://api.prod.other.org/path") {
-		t.Fatal("out-of-scope host matched")
+	if f := findings[1]; f.Severity != "medium" || f.SeverityBasis != "assessment" || f.CVSS != nil {
+		t.Fatalf("unexpected fallback finding: %+v", f)
 	}
 }

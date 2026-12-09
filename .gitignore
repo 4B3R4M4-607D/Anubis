@@ -43,4 +43,7 @@ node_modules/
 /lab/target
 /lab/docker/sources/
 /lab/docker/results/
-/scripts/
+/scripts/*
+!/scripts/verify-release.py
+/test/
+/DO_NOT_TOUCH.txt

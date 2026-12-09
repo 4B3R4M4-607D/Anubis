@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"net"
 	"net/http"
@@ -22,36 +23,52 @@ import (
 	"syscall"
 	"time"
 
+	"anubis/internal/config"
+	"anubis/internal/inventory"
 	"anubis/internal/model"
+	"anubis/internal/report"
+	"anubis/internal/scan"
 	"anubis/internal/store"
 )
 
 type App struct {
-	db       *store.Store
-	home     string
-	exe      string
-	ctx      context.Context
-	profiles profileStore
-	csrf     string
-	tmpl     *template.Template
-	mu       sync.Mutex
-	job      jobState
-	run      func(context.Context, Profile, string) error
-	remote   bool
+	db               *store.Store
+	home             string
+	exe              string
+	ctx              context.Context
+	profiles         profileStore
+	settings         localSettingsStore
+	csrf             string
+	tmpl             *template.Template
+	mu               sync.Mutex
+	exportMu         sync.Mutex
+	job              jobState
+	process          *os.Process
+	cancelJob        context.CancelFunc
+	run              func(context.Context, Profile, string) error
+	lookupSubdomains func(context.Context, string, []string, string) ([]inventory.Host, error)
+	bruteSubdomains  func(context.Context, string, inventory.BruteOptions) ([]inventory.Host, error)
+	probeInventory   func(context.Context, string, scan.WebInventoryOptions) ([]scan.WebInventoryPage, error)
+	remote           bool
 }
 
 type jobState struct {
-	ProfileID string
-	Mode      string
-	Status    string
-	Started   time.Time
-	Message   string
+	ProfileID      string
+	Mode           string
+	Status         string
+	Started        time.Time
+	Finished       time.Time
+	Message        string
+	PauseSupported bool
+	PausedAt       time.Time
+	PausedDuration time.Duration
 }
 
 type scanView struct {
 	store.Scan
-	Target          string
-	ProgressPercent int
+	Target      string
+	TargetCount int
+	Live        scanProgressView
 }
 
 type activityEntry struct {
@@ -78,27 +95,49 @@ type mapEntry struct {
 }
 
 type viewData struct {
-	Title, View, Error, Notice         string
-	CSRF, Nonce                        string
-	Profiles                           []Profile
-	Profile                            Profile
-	HasProfile                         bool
-	HeadersPresent                     bool
-	HeaderNames                        []string
-	Scans                              []scanView
-	Reports                            []scanView
-	Activity                           []activityEntry
-	Workload                           []workloadBar
-	ReportFiles                        []reportFile
-	Scan                               store.Scan
-	Result                             model.Result
-	HasResult                          bool
-	Map                                []mapEntry
-	Job                                jobState
-	WordlistReady                      bool
-	Running, Completed, Partial, Other int
-	CompletedPercent, PartialStop      int
-	Findings                           int
+	Title, View, Error, Notice                          string
+	CSRF, Nonce                                         string
+	Remote                                              bool
+	Profiles                                            []Profile
+	Profile                                             Profile
+	HasProfile                                          bool
+	DiscoveryForm                                       bool
+	HeadersPresent                                      bool
+	HeaderNames                                         []string
+	Scans                                               []scanView
+	Reports                                             []scanView
+	Activity                                            []activityEntry
+	Workload                                            []workloadBar
+	ProjectChart, FindingChart                          []dashboardBar
+	FindingChartTotal                                   int
+	ReportFiles                                         []reportFile
+	Scan                                                store.Scan
+	Result                                              model.Result
+	HasResult                                           bool
+	FindingRows                                         []findingView
+	CanReview, PendingOnly                              bool
+	PendingReviews                                      int
+	ResumableGETs                                       int
+	Map                                                 []mapEntry
+	MapTotal                                            int
+	AssetRows                                           []model.AssetCoverage
+	ProjectTargets                                      []string
+	RecordedIncludes                                    []string
+	IssueRows                                           []model.Issue
+	Job                                                 jobState
+	ProjectJob                                          projectJobView
+	ScanLive                                            scanProgressView
+	Settings                                            localSettingsView
+	WordlistReady                                       bool
+	Running, Completed, Partial, Other                  int
+	CompletedPercent, PartialStop                       int
+	Findings                                            int
+	Total, ReportTotal                                  int
+	ExportState                                         string
+	HistoryPage                                         pageNavigation
+	DetailPage                                          pageNavigation
+	LargeReport                                         bool
+	FindingTotal, AssetTotal, IssueTotal, FrontierTotal int
 }
 
 func NewApp(ctx context.Context, db *store.Store, home, exe string) (*App, error) {
@@ -108,22 +147,32 @@ func NewApp(ctx context.Context, db *store.Store, home, exe string) (*App, error
 	}
 	a := &App{db: db, home: home, exe: exe, ctx: ctx,
 		profiles: profileStore{path: filepath.Join(home, "ui", "profiles.json")},
+		settings: localSettingsStore{path: filepath.Join(home, "ui", "settings.json"), capacity: config.AppCPUCapacity(ctx)},
 		csrf:     hex.EncodeToString(raw[:]), tmpl: template.Must(template.New("app").Funcs(template.FuncMap{
-			"join": strings.Join, "duration": func(d time.Duration) string { return d.Round(time.Second).String() },
+			"join": strings.Join, "reviewLabel": func(decision string) string { return reviewLabels[decision] }, "duration": func(d time.Duration) string { return d.Round(time.Second).String() },
 		}).Parse(appPage))}
+	if err := a.settings.load(); err != nil {
+		return nil, fmt.Errorf("load UI settings: %w", err)
+	}
+	if err := a.recoverWorkspace(ctx); err != nil {
+		return nil, fmt.Errorf("recover workspace: %w", err)
+	}
 	a.run = a.runScan
+	a.lookupSubdomains = inventory.Subdomains
+	a.bruteSubdomains = inventory.Brute
+	a.probeInventory = scan.InspectWeb
 	return a, nil
 }
 
-func ServeApp(ctx context.Context, addr string, db *store.Store, home, exe string) error {
+func ServeApp(ctx context.Context, addr string, db *store.Store, home, exe string, moreAddrs ...string) error {
 	a, err := NewApp(ctx, db, home, exe)
 	if err != nil {
 		return err
 	}
-	return ServeHandler(ctx, addr, a)
+	return ServeHandler(ctx, addr, a, moreAddrs...)
 }
 
-func ServeAppTLS(ctx context.Context, addr, cert, key string, db *store.Store, home, exe string) error {
+func ServeAppTLS(ctx context.Context, addr, cert, key string, db *store.Store, home, exe string, moreAddrs ...string) error {
 	a, err := NewApp(ctx, db, home, exe)
 	if err != nil {
 		return err
@@ -133,7 +182,7 @@ func ServeAppTLS(ctx context.Context, addr, cert, key string, db *store.Store, h
 	if err != nil {
 		return err
 	}
-	return ServeHandlerTLS(ctx, addr, cert, key, h)
+	return ServeHandlerTLS(ctx, addr, cert, key, h, moreAddrs...)
 }
 
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -173,15 +222,28 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "form encoding required", http.StatusUnsupportedMediaType)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		if r.URL.Path != "/projects" && !strings.HasPrefix(r.URL.Path, "/project/") &&
+			!strings.HasPrefix(r.URL.Path, "/api/scope/inventory") {
+			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		}
 		if err := r.ParseForm(); err != nil || subtle.ConstantTimeCompare([]byte(r.PostForm.Get("csrf")), []byte(a.csrf)) != 1 {
 			http.Error(w, "invalid form or CSRF token", http.StatusForbidden)
 			return
 		}
 	}
 	switch {
+	case r.URL.Path == "/api/scope/inventory" && r.Method == http.MethodPost:
+		a.scopeInventory(w, r)
+	case r.URL.Path == "/api/scope/inventory/check" && r.Method == http.MethodPost:
+		a.checkScopeInventory(w, r)
+	case r.URL.Path == "/api/scope/review-import" && r.Method == http.MethodPost:
+		reviewImportedInventory(w, r)
 	case r.URL.Path == "/api/status" && r.Method == http.MethodGet:
 		a.statusAPI(w, r)
+	case r.URL.Path == "/settings" && r.Method == http.MethodPost:
+		a.saveSettings(w, r, nonce)
+	case r.URL.Path == "/settings":
+		a.settingsPage(w, r, nonce)
 	case r.URL.Path == "/" && r.Method != http.MethodPost:
 		a.dashboard(w, r, nonce)
 	case r.URL.Path == "/projects" && r.Method != http.MethodPost:
@@ -200,7 +262,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ids := r.PostForm["ids"]
-		if len(ids) == 0 || len(ids) > 100 {
+		if len(ids) == 0 || len(ids) > 5000 {
 			http.Error(w, "select 1 to 100 reports", http.StatusBadRequest)
 			return
 		}
@@ -256,11 +318,26 @@ func (a *App) base(r *http.Request, nonce string) (viewData, error) {
 	if err != nil {
 		return viewData{}, err
 	}
-	scans, err := a.db.ListScans(r.Context())
+	page := 1
+	if r.URL.Path == "/scans" || r.URL.Path == "/reports" || r.URL.Path == "/sitemap" {
+		page = pageNumber(r, "page")
+	}
+	scans, err := a.db.ScanPage(r.Context(), historyPageSize+1, (page-1)*historyPageSize, r.URL.Path == "/reports")
 	if err != nil {
 		return viewData{}, err
 	}
+	totals, err := a.db.ScanTotals(r.Context())
+	if err != nil {
+		return viewData{}, err
+	}
+	more := len(scans) > historyPageSize
+	if more {
+		scans = scans[:historyPageSize]
+	}
 	data := viewData{Profiles: profiles, CSRF: a.csrf, Nonce: nonce, Scans: make([]scanView, 0, len(scans))}
+	data.HistoryPage = navigation(r, "page", page, more)
+	data.Total, data.ReportTotal = totals.Total, totals.Total-totals.Running
+	data.Running, data.Completed, data.Partial = totals.Running, totals.Completed, totals.Partial
 	maxRequests := 0
 	for _, scan := range scans {
 		maxRequests = max(maxRequests, scan.Progress.Requests)
@@ -274,16 +351,8 @@ func (a *App) base(r *http.Request, nonce string) (viewData, error) {
 		if len(scope.Include) > 0 {
 			target = scope.Include[0]
 		}
-		item := scanView{Scan: scan, Target: target, ProgressPercent: estimatedProgress(scan)}
+		item := scanView{Scan: scan, Target: target, TargetCount: len(scope.Include), Live: viewScanProgress(scan)}
 		data.Scans = append(data.Scans, item)
-		switch scan.Status {
-		case "running", "created":
-			data.Running++
-		case "completed":
-			data.Completed++
-		case "partial":
-			data.Partial++
-		}
 		if scan.Status != "created" && scan.Status != "running" {
 			data.Reports = append(data.Reports, item)
 		}
@@ -312,11 +381,11 @@ func (a *App) base(r *http.Request, nonce string) (viewData, error) {
 	if len(data.Activity) > 6 {
 		data.Activity = data.Activity[:6]
 	}
-	if len(scans) > 0 {
-		data.CompletedPercent = data.Completed * 100 / len(scans)
-		data.PartialStop = (data.Completed + data.Partial) * 100 / len(scans)
+	if totals.Total > 0 {
+		data.CompletedPercent = data.Completed * 100 / totals.Total
+		data.PartialStop = (data.Completed + data.Partial) * 100 / totals.Total
 	}
-	data.Other = len(scans) - data.Completed - data.Partial
+	data.Other = totals.Total - data.Completed - data.Partial
 	a.mu.Lock()
 	data.Job = a.job
 	a.mu.Unlock()
@@ -325,81 +394,82 @@ func (a *App) base(r *http.Request, nonce string) (viewData, error) {
 	return data, nil
 }
 
-func estimatedProgress(scan store.Scan) int {
-	if scan.Status != "running" && scan.Status != "created" {
-		return 100
-	}
-	switch scan.Progress.Stage {
-	case "prepare":
-		return 5
-	case "toolchain":
-		return 12
-	case "templates":
-		return 18
-	case "discovery":
-		return 28
-	case "crawl":
-		return 48
-	case "verification":
-		return 70
-	case "sast":
-		return 85
-	case "oast":
-		return 94
-	case "complete":
-		return 99
-	default:
-		return 1
-	}
-}
-
 func (a *App) statusAPI(w http.ResponseWriter, r *http.Request) {
-	scans, err := a.db.ListScans(r.Context())
+	ids := r.URL.Query()["id"]
+	if len(ids) > 5000 {
+		http.Error(w, "too many status IDs", http.StatusBadRequest)
+		return
+	}
+	var scans []store.Scan
+	var err error
+	if len(ids) > 0 {
+		scans, err = a.db.ScanSelection(r.Context(), ids)
+	} else {
+		scans, err = a.db.ScanPage(r.Context(), historyPageSize, 0, false)
+	}
+	if err != nil {
+		http.Error(w, "status unavailable", http.StatusInternalServerError)
+		return
+	}
+	totals, err := a.db.ScanTotals(r.Context())
 	if err != nil {
 		http.Error(w, "status unavailable", http.StatusInternalServerError)
 		return
 	}
 	type row struct {
-		ID      string `json:"id"`
-		Status  string `json:"status"`
-		Stage   string `json:"stage"`
-		Percent int    `json:"percent"`
+		ID     string `json:"id"`
+		Status string `json:"status"`
+		scanProgressView
 	}
 	result := struct {
-		Running   int   `json:"running"`
-		Completed int   `json:"completed"`
-		Partial   int   `json:"partial"`
-		Total     int   `json:"total"`
-		Scans     []row `json:"scans"`
-	}{Scans: make([]row, 0, len(scans)), Total: len(scans)}
+		Running   int            `json:"running"`
+		Completed int            `json:"completed"`
+		Partial   int            `json:"partial"`
+		Total     int            `json:"total"`
+		Job       projectJobView `json:"job"`
+		Scans     []row          `json:"scans"`
+	}{Scans: make([]row, 0, len(scans)), Total: totals.Total, Running: totals.Running, Completed: totals.Completed, Partial: totals.Partial}
 	for _, scan := range scans {
-		switch scan.Status {
-		case "running", "created":
-			result.Running++
-		case "completed":
-			result.Completed++
-		case "partial":
-			result.Partial++
-		}
-		result.Scans = append(result.Scans, row{scan.ID, scan.Status, scan.Progress.Stage, estimatedProgress(scan)})
+		result.Scans = append(result.Scans, row{scan.ID, scan.Status, viewScanProgress(scan)})
 	}
+	a.mu.Lock()
+	result.Job = viewProjectJob(a.job)
+	a.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(result)
 }
 
 func (a *App) render(w http.ResponseWriter, r *http.Request, status int, data viewData) {
+	if data.View == "project" {
+		includes := data.Profile.Includes
+		if len(includes) == 0 {
+			includes = []string{data.Profile.Target}
+		}
+		data.ProjectTargets = concreteTargets(includes)
+	}
+	if data.HasResult && !data.LargeReport {
+		paginateDetails(r, &data)
+	}
 	base, err := a.base(r, data.Nonce)
 	if err != nil {
 		http.Error(w, "workspace unavailable", 500)
 		return
 	}
+	data.Remote = a.remote
 	data.CSRF, data.Profiles, data.Scans, data.Reports, data.Job = base.CSRF, base.Profiles, base.Scans, base.Reports, base.Job
+	data.ProjectJob = viewProjectJob(base.Job)
+	data.HistoryPage = base.HistoryPage
+	data.Total, data.ReportTotal = base.Total, base.ReportTotal
 	data.Activity, data.Workload = base.Activity, base.Workload
 	data.Running, data.Completed, data.Partial, data.Other, data.WordlistReady = base.Running, base.Completed, base.Partial, base.Other, base.WordlistReady
 	data.CompletedPercent, data.PartialStop = base.CompletedPercent, base.PartialStop
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	_ = a.tmpl.ExecuteTemplate(w, "layout", data)
+	if data.View == "dashboard" {
+		if err := a.dashboardCharts(r.Context(), &data); err != nil {
+			http.Error(w, "dashboard unavailable", http.StatusInternalServerError)
+			return
+		}
+	}
+	renderTemplate(w, status, a.tmpl, "layout", data)
 }
 
 func (a *App) dashboard(w http.ResponseWriter, r *http.Request, nonce string) {
@@ -426,7 +496,8 @@ func (a *App) sitemap(w http.ResponseWriter, r *http.Request, nonce string) {
 			http.NotFound(w, r)
 			return
 		}
-		result, err := a.db.Result(r.Context(), id)
+		page, err := a.db.ResultPage(r.Context(), id, pageNumber(r, "detail_page"), false)
+		result := page.Result
 		if errors.Is(err, sql.ErrNoRows) {
 			if _, scanErr := a.db.Scan(r.Context(), id); errors.Is(scanErr, sql.ErrNoRows) {
 				http.NotFound(w, r)
@@ -443,6 +514,9 @@ func (a *App) sitemap(w http.ResponseWriter, r *http.Request, nonce string) {
 			return
 		}
 		data.HasResult, data.Result, data.Map = true, result, buildSitemap(result.Endpoints)
+		if page.Large {
+			applyReportPage(r, &data, page)
+		}
 	}
 	a.render(w, r, 200, data)
 }
@@ -478,19 +552,35 @@ func (a *App) projectRoute(w http.ResponseWriter, r *http.Request, nonce string)
 		a.render(w, r, 200, viewData{View: "form", Title: "Edit target", Profile: p, HasProfile: true, Nonce: nonce, HeadersPresent: len(p.Headers) > 0, HeaderNames: headerNames(p.Headers)})
 		return
 	}
+	if len(parts) == 2 && parts[1] == "discovery" && r.Method != http.MethodPost {
+		a.render(w, r, 200, viewData{View: "form", Title: "Subdomain Discovery", Profile: p, HasProfile: true, DiscoveryForm: true, Nonce: nonce})
+		return
+	}
 	if r.Method != http.MethodPost {
 		http.NotFound(w, r)
 		return
 	}
 	switch {
+	case len(parts) == 2 && (parts[1] == "pause" || parts[1] == "resume" || parts[1] == "stop"):
+		if err := a.controlJob(p.ID, parts[1]); err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		http.Redirect(w, r, "/project/"+p.ID, http.StatusSeeOther)
 	case len(parts) == 1:
 		a.saveProject(w, r, nonce, p)
+	case parts[1] == "discovery":
+		a.saveDiscoveryScope(w, r, nonce, p)
 	case len(parts) == 2 && parts[1] == "delete":
 		if r.PostForm.Get("confirm_delete") != "1" {
 			http.Error(w, "confirm target deletion", http.StatusBadRequest)
 			return
 		}
-		if err := a.profiles.delete(p.ID); err != nil {
+		if err := a.deleteProject(p.ID); err != nil {
+			if errors.Is(err, store.ErrActiveScan) {
+				http.Error(w, "stop the active job before deleting its project", http.StatusConflict)
+				return
+			}
 			http.Error(w, "delete failed", 500)
 			return
 		}
@@ -504,6 +594,20 @@ func (a *App) projectRoute(w http.ResponseWriter, r *http.Request, nonce string)
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+func (a *App) saveDiscoveryScope(w http.ResponseWriter, r *http.Request, nonce string, p Profile) {
+	p.setIncludes(splitLines(r.PostForm.Get("in_scope")))
+	p.Excludes = splitLines(r.PostForm.Get("out_of_scope"))
+	if err := p.validate(); err != nil {
+		a.render(w, r, http.StatusBadRequest, viewData{View: "form", Title: "Subdomain Discovery", Profile: p, HasProfile: true, DiscoveryForm: true, Nonce: nonce, Error: err.Error()})
+		return
+	}
+	if _, err := a.profiles.upsert(p); err != nil {
+		http.Error(w, "save failed", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/project/"+p.ID, http.StatusSeeOther)
 }
 
 func headerNames(lines []string) []string {
@@ -551,7 +655,8 @@ func (a *App) renderScan(w http.ResponseWriter, r *http.Request, nonce, id, view
 		http.Error(w, "database unavailable", 500)
 		return
 	}
-	result, resultErr := a.db.Result(r.Context(), id)
+	page, resultErr := a.db.ResultPage(r.Context(), id, pageNumber(r, "detail_page"), view == "report" && r.URL.Query().Get("triage") == "pending")
+	result := page.Result
 	if resultErr != nil && !errors.Is(resultErr, sql.ErrNoRows) {
 		http.Error(w, "database unavailable", 500)
 		return
@@ -560,14 +665,36 @@ func (a *App) renderScan(w http.ResponseWriter, r *http.Request, nonce, id, view
 	if view == "report" {
 		title = "Report " + id
 	}
+	model.SortFindingsBySeverity(result.Findings)
 	data := viewData{View: view, Title: title, Nonce: nonce, Scan: scan, Result: result,
-		HasResult: resultErr == nil, Map: buildSitemap(result.Endpoints)}
+		HasResult: resultErr == nil, Map: buildSitemap(result.Endpoints), ScanLive: viewScanProgress(scan)}
+	scope := readReportScope(scan)
+	data.RecordedIncludes = scope.Include
+	if data.HasResult && !page.Large && len(data.Result.AssetCoverage) == 0 {
+		data.Result.AssetCoverage = model.BuildAssetCoverage(result, scope.Include)
+	}
+	for _, pending := range result.Frontier {
+		if pending.ResumeAllowed {
+			data.ResumableGETs++
+		}
+	}
+	if err := a.populateReviews(r, &data, scope); err != nil {
+		http.Error(w, "review unavailable", 500)
+		return
+	}
+	if page.Large {
+		applyReportPage(r, &data, page)
+	}
 	if view == "report" {
 		for _, file := range []reportFile{{"result.json", "JSON"}, {"verified-findings.md", "Verified findings"}, {"potential-findings.md", "Potential findings"}, {"observations.md", "Observations"}} {
 			info, err := os.Lstat(filepath.Join(a.home, "artifacts", id, file.Name))
 			if err == nil && info.Mode().IsRegular() {
 				data.ReportFiles = append(data.ReportFiles, file)
 			}
+		}
+		data.ExportState = report.ExportState(filepath.Join(a.home, "artifacts", id))
+		if data.HasResult && canReview(scan) {
+			data.ReportFiles = append(data.ReportFiles, reportFile{"reviewed-report.json", "JSON with reviews"}, reportFile{"reviewed-report.md", "Markdown with reviews"})
 		}
 	}
 	a.render(w, r, 200, data)
@@ -583,6 +710,10 @@ func (a *App) reportRoute(w http.ResponseWriter, r *http.Request, nonce string) 
 	switch {
 	case len(parts) == 1 && r.Method != http.MethodPost:
 		a.renderScan(w, r, nonce, id, "report")
+	case len(parts) == 2 && parts[1] == "triage" && r.Method == http.MethodPost:
+		a.saveReview(w, r, id)
+	case len(parts) == 2 && parts[1] == "export" && r.Method == http.MethodPost:
+		a.retryExport(w, r, id)
 	case len(parts) == 2 && parts[1] == "delete" && r.Method == http.MethodPost:
 		if r.PostForm.Get("confirm_delete") != id {
 			http.Error(w, "confirm report deletion with its scan ID", http.StatusBadRequest)
@@ -594,6 +725,10 @@ func (a *App) reportRoute(w http.ResponseWriter, r *http.Request, nonce string) 
 		}
 		http.Redirect(w, r, "/reports", http.StatusSeeOther)
 	case len(parts) == 3 && parts[1] == "download" && r.Method != http.MethodPost:
+		if parts[2] == "reviewed-report.json" || parts[2] == "reviewed-report.md" {
+			a.reviewedExport(w, r, id, parts[2])
+			return
+		}
 		allowed := map[string]bool{"result.json": true, "verified-findings.md": true, "potential-findings.md": true, "observations.md": true}
 		if !allowed[parts[2]] {
 			http.NotFound(w, r)
@@ -628,7 +763,7 @@ func (a *App) reportDeleteError(w http.ResponseWriter, r *http.Request, err erro
 }
 
 func (a *App) deleteReports(ctx context.Context, ids []string) error {
-	if len(ids) == 0 || len(ids) > 100 {
+	if len(ids) == 0 || len(ids) > 5000 {
 		return errors.New("invalid report selection")
 	}
 	seen := make(map[string]bool, len(ids))
@@ -640,7 +775,7 @@ func (a *App) deleteReports(ctx context.Context, ids []string) error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.job.Status == "running" {
+	if a.job.Status == "running" || a.job.Status == "paused" || a.job.Status == "stopping" {
 		return store.ErrActiveScan
 	}
 	lock, err := os.OpenFile(filepath.Join(a.home, "scan.lock"), os.O_CREATE|os.O_RDWR, 0600)
@@ -680,21 +815,29 @@ func (a *App) deleteReports(ctx context.Context, ids []string) error {
 		}
 	}
 	var moved []move
-	restore := func() {
+	restore := func() error {
+		var restoreErr error
 		for i := len(moved) - 1; i >= 0; i-- {
-			_ = os.Rename(moved[i].to, moved[i].from)
+			restoreErr = errors.Join(restoreErr, os.Rename(moved[i].to, moved[i].from))
 		}
+		if len(moved) > 0 {
+			restoreErr = errors.Join(restoreErr, syncDirectory(filepath.Join(a.home, "artifacts")))
+		}
+		return restoreErr
 	}
 	for _, item := range candidates {
 		if err := os.Rename(item.from, item.to); err != nil {
-			restore()
-			return err
+			return errors.Join(err, restore())
 		}
 		moved = append(moved, item)
 	}
+	if len(moved) > 0 {
+		if err := syncDirectory(filepath.Join(a.home, "artifacts")); err != nil {
+			return errors.Join(err, restore())
+		}
+	}
 	if err := a.db.DeleteScans(ctx, ids); err != nil {
-		restore()
-		return err
+		return errors.Join(err, restore())
 	}
 	for _, item := range moved {
 		if err := os.RemoveAll(item.to); err != nil {
@@ -730,23 +873,58 @@ func buildSitemap(endpoints []model.Endpoint) []mapEntry {
 
 func (a *App) start(p Profile, mode string) error {
 	a.mu.Lock()
-	if a.job.Status == "running" {
+	if a.job.Status == "cleanup_failed" {
+		a.mu.Unlock()
+		return errors.New("job cleanup failed; restart the Anubis service before starting another job")
+	}
+	if a.job.Status == "running" || a.job.Status == "paused" || a.job.Status == "stopping" {
 		a.mu.Unlock()
 		return errors.New("a scan is already running in this data home")
 	}
-	a.job = jobState{ProfileID: p.ID, Mode: mode, Status: "running", Started: time.Now().UTC(), Message: "Starting engine"}
+	if _, err := a.profiles.get(p.ID); err != nil {
+		a.mu.Unlock()
+		return errors.New("project unavailable; refresh the project list")
+	}
+	a.job = jobState{ProfileID: p.ID, Mode: mode, Status: "running", Started: time.Now().UTC(), Message: "Starting engine", PauseSupported: !p.ExternalTools && !p.BrowserCrawl}
+	ctx, cancel := context.WithCancel(a.ctx)
+	a.cancelJob = cancel
 	a.mu.Unlock()
 	go func() {
-		err := a.run(a.ctx, p, mode)
+		defer cancel()
+		err := a.run(ctx, p, mode)
+		var recoveryErr error
+		if err != nil || ctx.Err() != nil {
+			recoveryCtx, done := context.WithTimeout(context.Background(), 5*time.Second)
+			recoveryErr = a.recoverWorkspace(recoveryCtx)
+			done()
+		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		if err != nil {
+		a.job.Finished = time.Now()
+		a.cancelJob = nil
+		if errors.Is(err, errJobCgroupCleanup) {
+			a.job.Status, a.job.Message = "cleanup_failed", "Restart the Anubis service before starting another job."
+		} else if a.job.Status == "stopping" {
+			a.job.Status, a.job.Message = "cancelled", "Local job stopped; saved coverage may be incomplete."
+		} else if err != nil {
 			a.job.Status, a.job.Message = "failed", "Engine exited with an error; inspect the private log and scan coverage issues."
 		} else {
 			a.job.Status, a.job.Message = "finished", "Engine run finished. Open the latest scan for findings and coverage."
 		}
+		if recoveryErr != nil {
+			a.job.Message += " Workspace recovery failed; restart the UI after resolving storage errors."
+		}
 	}()
 	return nil
+}
+
+func (a *App) deleteProject(id string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.job.ProfileID == id && (a.job.Status == "running" || a.job.Status == "paused" || a.job.Status == "stopping") {
+		return store.ErrActiveScan
+	}
+	return a.profiles.delete(id)
 }
 
 func (a *App) runScan(ctx context.Context, p Profile, mode string) error {
@@ -758,9 +936,7 @@ func (a *App) runScan(ctx context.Context, p Profile, mode string) error {
 	if len(includes) == 0 {
 		includes = []string{p.Target}
 	}
-	for _, target := range concreteTargets(includes) {
-		args = append(args, "--target", target)
-	}
+	targets := concreteTargets(includes)
 	if !p.ExternalTools {
 		args = append(args, "--builtin-only")
 	}
@@ -791,6 +967,17 @@ func (a *App) runScan(ctx context.Context, p Profile, mode string) error {
 	if err := os.MkdirAll(filepath.Join(a.home, "logs"), 0700); err != nil {
 		return err
 	}
+	targetFile, err := os.CreateTemp(filepath.Join(a.home, "logs"), ".ui-targets-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(targetFile.Name())
+	_, writeErr := targetFile.WriteString(strings.Join(targets, "\n") + "\n")
+	if err := errors.Join(writeErr, targetFile.Close()); err != nil {
+		return err
+	}
+	args = append(args, "--targets-file", targetFile.Name())
+
 	var headersFile string
 	if len(p.Headers) > 0 {
 		f, err := os.CreateTemp(filepath.Join(a.home, "logs"), ".ui-headers-")
@@ -820,6 +1007,13 @@ func (a *App) runScan(ctx context.Context, p Profile, mode string) error {
 	}
 	defer logFile.Close()
 	cmd := exec.CommandContext(ctx, a.exe, args...)
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = 5 * time.Second
+	cmd.Env = append(os.Environ(), "ANUBIS_PROJECT_ID="+p.ID)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
-	return cmd.Run()
+	err = a.runOwnedProcess(cmd)
+	if err != nil {
+		fmt.Fprintln(logFile, err)
+	}
+	return err
 }

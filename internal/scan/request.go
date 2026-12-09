@@ -471,8 +471,8 @@ func validateRequest(s RequestSpec) error {
 	if s.Method != "GET" && s.Method != "POST" {
 		return fmt.Errorf("request method must be GET or POST")
 	}
-	if len(s.Body) > 65536 {
-		return fmt.Errorf("request body exceeds 64 KiB")
+	if len(s.Body) > 1<<20 {
+		return fmt.Errorf("request body exceeds 1 MiB")
 	}
 	u, err := url.Parse(s.URL)
 	if err != nil || !safeRoute(u) {
@@ -496,7 +496,7 @@ func validateRequest(s RequestSpec) error {
 		for _, filter := range []string{p.CandidateContains, p.CandidateExact} {
 			if filter != "" {
 				filterCount++
-				if len(filter) > 128 || strings.ContainsAny(filter, "\r\n\x00") {
+				if len(filter) > 1024 || strings.ContainsAny(filter, "\r\n\x00") {
 					return fmt.Errorf("content discovery filter is invalid")
 				}
 			}
@@ -511,13 +511,13 @@ func validateRequest(s RequestSpec) error {
 		for _, filter := range []string{p.CandidateContains, p.CandidateExact} {
 			if filter != "" {
 				filterCount++
-				if len(filter) > 128 || strings.ContainsAny(filter, "\r\n\x00") {
+				if len(filter) > 1024 || strings.ContainsAny(filter, "\r\n\x00") {
 					return fmt.Errorf("parameter discovery filter is invalid")
 				}
 			}
 		}
 		if p.CandidateValue != "" {
-			if len(p.CandidateValue) > 64 {
+			if len(p.CandidateValue) > 256 {
 				return fmt.Errorf("parameter discovery candidate_value must be 1..64 plain characters")
 			}
 			for _, r := range p.CandidateValue {
@@ -565,14 +565,14 @@ func validateRequest(s RequestSpec) error {
 		if s.ContentDiscovery != nil || s.ParameterDiscovery != nil || s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil {
 			return fmt.Errorf("request may enable only one wordlist-driven check at a time")
 		}
-		if p.Parameter == "" || sensitiveInput(p.Parameter) || len(p.Marker) < 8 || len(p.Marker) > 256 || strings.ContainsAny(p.Marker, "\r\n") {
+		if p.Parameter == "" || sensitiveInput(p.Parameter) || len(p.Marker) < 8 || len(p.Marker) > 1024 || strings.ContainsAny(p.Marker, "\r\n") {
 			return fmt.Errorf("path traversal check requires a parameter and unique 8-256 byte marker")
 		}
 		if p.Wordlist == "" {
-			if p.Payload == "" || len(p.Payload) > 2048 || p.CandidateContains != "" || p.MaxCandidates != 0 {
+			if p.Payload == "" || len(p.Payload) > 65536 || p.CandidateContains != "" || p.MaxCandidates != 0 {
 				return fmt.Errorf("explicit path traversal payload must be bounded and cannot include wordlist options")
 			}
-		} else if p.Payload != "" || p.CandidateContains == "" || len(p.CandidateContains) > 128 || p.MaxCandidates < 1 || p.MaxCandidates > 25 || strings.ContainsAny(p.CandidateContains, "\r\n\x00") {
+		} else if p.Payload != "" || p.CandidateContains == "" || len(p.CandidateContains) > 1024 || p.MaxCandidates < 1 || p.MaxCandidates > 1000 || strings.ContainsAny(p.CandidateContains, "\r\n\x00") {
 			return fmt.Errorf("wordlist path traversal requires candidate_contains and max_candidates 1..25, without a manual payload")
 		}
 	}
@@ -589,9 +589,9 @@ func validateRequest(s RequestSpec) error {
 		if s.Method != http.MethodPost || !loginRoute || !strings.HasPrefix(strings.ToLower(s.Headers.Get("Content-Type")), "application/json") ||
 			s.TokenSourceURL != "" || s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil ||
 			s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.OASTProbe != nil ||
-			!validPointer || len(segments) != 1 || sensitiveInput(segments[0]) || len(p.AbsentValue) < 8 || len(p.AbsentValue) > 64 ||
+			!validPointer || len(segments) != 1 || sensitiveInput(segments[0]) || len(p.AbsentValue) < 8 || len(p.AbsentValue) > 256 ||
 			!parameterFuzzNamePattern.MatchString(p.FailureKey) || !parameterFuzzNamePattern.MatchString(p.MessageKey) ||
-			p.FailureKey == p.MessageKey || p.FailureValue == "" || len(p.FailureValue) > 32 {
+			p.FailureKey == p.MessageKey || p.FailureValue == "" || len(p.FailureValue) > 256 {
 			return fmt.Errorf("enumeration probe requires an explicit JSON POST login route, top-level identity field, distinct failure/message keys, and bounded absent identity")
 		}
 		var body map[string]any
@@ -599,7 +599,7 @@ func validateRequest(s RequestSpec) error {
 			return fmt.Errorf("enumeration probe requires a JSON object body")
 		}
 		original, ok := body[segments[0]].(string)
-		if !ok || original == "" || original == p.AbsentValue || len(original) > 128 {
+		if !ok || original == "" || original == p.AbsentValue || len(original) > 512 {
 			return fmt.Errorf("enumeration probe identity must be a distinct nonempty string")
 		}
 		if _, ok := replaceJSONField(s.Body, p.IdentityField, p.AbsentValue); !ok {
@@ -611,11 +611,11 @@ func validateRequest(s RequestSpec) error {
 		if s.Method != http.MethodGet || s.Body != "" || s.EnumerationProbe != nil || s.OASTProbe != nil ||
 			s.PathTraversal != nil || s.ContentDiscovery != nil || s.ParameterDiscovery != nil ||
 			s.ParameterFuzzing != nil || s.XSSPayloadFuzzing != nil || s.TokenSourceURL != "" ||
-			len(p.Marker) < 12 || len(p.Marker) > 128 || strings.ContainsAny(p.Marker, "\r\n\x00") ||
+			len(p.Marker) < 12 || len(p.Marker) > 512 || strings.ContainsAny(p.Marker, "\r\n\x00") ||
 			checkErr != nil || origin(p.SessionCheckURL) != origin(s.URL) || !safeRoute(checkURL) ||
 			!sessionIdentityPathPattern.MatchString(p.IdentityPath) || p.OwnerIdentity == "" ||
 			p.OtherIdentity == "" || p.OwnerIdentity == p.OtherIdentity ||
-			len(p.OwnerIdentity) > 128 || len(p.OtherIdentity) > 128 {
+			len(p.OwnerIdentity) > 512 || len(p.OtherIdentity) > 512 {
 			return fmt.Errorf("object access probe requires a bounded, explicit GET and private marker")
 		}
 		lines := []string{}

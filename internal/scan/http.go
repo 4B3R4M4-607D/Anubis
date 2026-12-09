@@ -14,11 +14,12 @@ import (
 	"sync"
 	"time"
 
+	"anubis/internal/model"
 	"anubis/internal/scope"
 )
 
-const maxBody = 2 << 20
-const maxJavaScriptBody = 8 << 20
+const maxBody = 8 << 20
+const maxJavaScriptBody = 32 << 20
 
 func isJavaScriptContentType(contentType string) bool {
 	contentType = strings.ToLower(contentType)
@@ -48,7 +49,7 @@ func reservedBudget(maxRequests int) int {
 	if maxRequests < 16 {
 		return 0
 	}
-	return min(max(maxRequests/4, 4), 50)
+	return min(max(maxRequests/4, 4), 500)
 }
 
 type response struct {
@@ -73,6 +74,7 @@ type fetcher struct {
 	requests, retries, maxRequests int
 	reserved                       int
 	stages                         map[string]int
+	assets                         map[string]map[string]int
 	activeTool                     string
 	tools                          map[string]int
 	dynamicSecrets                 []string
@@ -97,7 +99,7 @@ func publicIP(ip netip.Addr) bool {
 // Resolve, validate and dial the same IP. No second resolver pass is allowed.
 // tlsConfig may be nil (system roots, verification on).
 func safeTransport(allowPrivate bool, tlsConfig *tls.Config) *http.Transport {
-	return &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, ForceAttemptHTTP2: true, MaxIdleConns: 20, MaxIdleConnsPerHost: 4, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 15 * time.Second,
+	return &http.Transport{Proxy: nil, TLSClientConfig: tlsConfig, ForceAttemptHTTP2: true, MaxIdleConns: 100, MaxIdleConnsPerHost: 32, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 20 * time.Second, ResponseHeaderTimeout: 30 * time.Second,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			host, port, e := net.SplitHostPort(address)
 			if e != nil {
@@ -117,7 +119,7 @@ func safeTransport(allowPrivate bool, tlsConfig *tls.Config) *http.Transport {
 			}
 			var last error
 			for _, ip := range ips {
-				c, e := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+				c, e := (&net.Dialer{Timeout: 20 * time.Second}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 				if e == nil {
 					return c, nil
 				}
@@ -140,7 +142,7 @@ func newFetcher(p scope.Policy, opts Options) *fetcher {
 		}
 	}
 	reserved := reservedBudget(opts.MaxRequests)
-	return &fetcher{cacheEnabled: opts.DiscoveryCache, cache: map[string]cacheEntry{}, slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reserved, stages: map[string]int{}, tools: map[string]int{}, cookies: opts.Cookies, headers: opts.Headers, headerOrigins: origins}
+	return &fetcher{cacheEnabled: opts.DiscoveryCache, cache: map[string]cacheEntry{}, slots: make(chan struct{}, max(1, opts.Threads)), policy: p, client: &http.Client{Transport: transport, Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, interval: time.Second / time.Duration(opts.Rate), maxRequests: opts.MaxRequests, reserved: reserved, stages: map[string]int{}, assets: map[string]map[string]int{}, tools: map[string]int{}, cookies: opts.Cookies, headers: opts.Headers, headerOrigins: origins}
 }
 
 func pause(ctx context.Context, d time.Duration) error {
@@ -182,6 +184,7 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string, t
 	if ctx.Err() != nil {
 		return response{}, ctx.Err()
 	}
+	host := model.AssetHost(raw)
 	if spec.Method != "GET" {
 		f.mu.Lock()
 		f.cache = map[string]cacheEntry{}
@@ -243,6 +246,12 @@ func (f *fetcher) request(ctx context.Context, spec RequestSpec, stage string, t
 			f.next = now.Add(f.interval)
 			f.requests++
 			f.stages[stage]++
+			if host != "" {
+				if f.assets[host] == nil {
+					f.assets[host] = make(map[string]int)
+				}
+				f.assets[host][stage]++
+			}
 			if stage == stageTool {
 				name := f.activeTool
 				if len(toolName) > 0 {

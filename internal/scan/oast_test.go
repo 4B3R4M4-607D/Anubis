@@ -191,7 +191,7 @@ func TestOASTProbeValidation(t *testing.T) {
 		"missing parameter":   {URL: "http://lab.example/f?other=1", Method: http.MethodGet, OASTProbe: &OASTProbeSpec{Parameter: "url"}},
 		"duplicate parameter": {URL: "http://lab.example/f?url=1&url=2", Method: http.MethodGet, OASTProbe: &OASTProbeSpec{Parameter: "url"}},
 		"combined checks":     {URL: "http://lab.example/f?url=1&q=1", Method: http.MethodGet, OASTProbe: &OASTProbeSpec{Parameter: "url"}, ParameterFuzzing: &ParameterFuzzingSpec{Parameter: "q", Wordlist: "parameter-special-chars", MaxCandidates: 1}},
-		"bad ttl":             {URL: "http://lab.example/f?url=1", Method: http.MethodGet, OASTProbe: &OASTProbeSpec{Parameter: "url", TTLSeconds: 4000}},
+		"bad ttl":             {URL: "http://lab.example/f?url=1", Method: http.MethodGet, OASTProbe: &OASTProbeSpec{Parameter: "url", TTLSeconds: 90000}},
 	}
 	for name, spec := range cases {
 		if err := validateRequest(spec); err == nil {

@@ -241,7 +241,7 @@ func sourceMapDetail(body []byte) string {
 }
 
 const sourceMapEmbeddedSourceLimit = 100
-const sourceMapEmbeddedBytesLimit = 4 << 20
+const sourceMapEmbeddedBytesLimit = 16 << 20
 
 type embeddedJavaScriptSource struct {
 	Index   int
@@ -466,9 +466,9 @@ func (e *Engine) sourceMaps(ctx context.Context) {
 		scripts = append(scripts, raw)
 	}
 	sort.Strings(scripts)
-	const limit = 10
+	const limit = 1000
 	if len(scripts) > limit {
-		e.issue("coverage", "", "source-map probes limited to the first 10 collected scripts")
+		e.issue("coverage", "", "source-map probes limited to the first 1000 collected scripts")
 		scripts = scripts[:limit]
 	}
 	probe := fileProbe{title: "JavaScript source map disclosure", severity: "low", evidence: "Repeated GET returned a JavaScript source map (mappings plus sources/file); a random nonexistent path returned different content. The map is public; treat original-source recovery as unverified until reviewed.", match: sourceMapSignature, detail: sourceMapDetail}
@@ -495,8 +495,8 @@ func (e *Engine) sourceMaps(ctx context.Context) {
 			if _, duplicate := e.JavaScript[rawInput]; duplicate {
 				continue
 			}
-			if e.jsBytes+len(source.Content) > 16<<20 {
-				e.issue("coverage", u.String(), "static JavaScript budget of 16 MiB reached while reading source-map contents")
+			if e.jsBytes+len(source.Content) > 64<<20 {
+				e.issue("coverage", u.String(), "static JavaScript budget of 64 MiB reached while reading source-map contents")
 				break
 			}
 			e.JavaScript[rawInput] = []byte(source.Content)

@@ -76,7 +76,7 @@ func (o WPScanOptions) Run(ctx context.Context, target, apiToken string) ([]mode
 	if apiToken != "" {
 		env = append(env, "WPSCAN_API_TOKEN="+apiToken)
 	}
-	r, runErr := runner.Run(ctx, runner.Request{Binary: binary, Args: args, Dir: dir, Env: env, NoTimeout: true, OutputLimit: 8 << 20})
+	r, runErr := runner.Run(ctx, runner.Request{Binary: binary, Args: args, Dir: dir, Env: env, NoTimeout: true, OutputLimit: 64 << 20})
 	if auditErr := audit(o.Scratch, "wpscan", lock.Version, binary, args, r, o.Scrub); auditErr != nil {
 		return nil, lock.Version, 0, fmt.Errorf("cannot persist WPScan execution log: %w", auditErr)
 	}
@@ -99,8 +99,8 @@ func (o WPScanOptions) Run(ctx context.Context, target, apiToken string) ([]mode
 	if err != nil {
 		return nil, lock.Version, 0, fmt.Errorf("WPScan report unavailable: %w", err)
 	}
-	if len(data) > 8<<20 {
-		return nil, lock.Version, 0, fmt.Errorf("WPScan report exceeds 8 MiB")
+	if len(data) > 64<<20 {
+		return nil, lock.Version, 0, fmt.Errorf("WPScan report exceeds 64 MiB")
 	}
 	findings, err := parseWPScan(o.clean(string(data)), lock.Version, target, o.Policy)
 	if err != nil {
@@ -158,6 +158,7 @@ func combinedCABundle(gatewayCA, dir string) (string, error) {
 
 type wpVulnerability struct {
 	Title      string         `json:"title"`
+	Severity   string         `json:"severity"`
 	FixedIn    string         `json:"fixed_in"`
 	References map[string]any `json:"references"`
 	CVSS       map[string]any `json:"cvss"`
@@ -250,7 +251,7 @@ func parseWPScan(data, version, target string, policy scope.Policy) ([]model.Fin
 	appendComponents("theme", report.Themes)
 	findings := make([]model.Finding, 0, len(entries)+len(report.InterestingFindings)+1)
 	for i, item := range report.InterestingFindings {
-		if i >= 100 {
+		if i >= 5000 {
 			break
 		}
 		rawURL := item.URL
@@ -275,7 +276,7 @@ func parseWPScan(data, version, target string, policy scope.Policy) ([]model.Fin
 			details = append(details, "confidence="+strconv.Itoa(item.Confidence)+"%")
 		}
 		for _, entry := range item.InterestingEntries {
-			if len(details) >= 6 || len(entry) > 180 {
+			if len(details) >= 50 || len(entry) > 1024 {
 				break
 			}
 			details = append(details, entry)
@@ -322,12 +323,12 @@ func parseWPScan(data, version, target string, policy scope.Policy) ([]model.Fin
 		if refs := wpReferences(item.vuln.References); refs != "" {
 			evidence += "; references: " + refs
 		}
-		findings = append(findings, model.Finding{
-			ID: hex.EncodeToString(sum[:16]), Status: "potential", Severity: wpSeverity(item.vuln.CVSS),
+		findings = append(findings, model.RateFinding(model.Finding{
+			ID: hex.EncodeToString(sum[:16]), Status: "potential", Severity: item.vuln.Severity, CVSS: wpCVSS(item.vuln.CVSS),
 			Title: "WPScan: " + title, URL: redact.URL(target), Tool: "wpscan/" + version,
 			Evidence: evidence + ". Confirm installed version and applicability manually.",
 			PoC:      "curl --globoff --max-time 20 -i -- " + redact.Shell(redact.URL(target)),
-		})
+		}))
 	}
 	return findings, nil
 }
@@ -347,7 +348,7 @@ func wpReferences(refs map[string]any) string {
 		add = func(value any) {
 			switch v := value.(type) {
 			case string:
-				if len(values) < 8 && len(v) <= 160 {
+				if len(values) < 50 && len(v) <= 1024 {
 					values = append(values, v)
 				}
 			case []any:
@@ -361,32 +362,16 @@ func wpReferences(refs map[string]any) string {
 	return strings.Join(values, ", ")
 }
 
-func wpSeverity(cvss map[string]any) string {
-	if cvss == nil {
-		return "medium"
+func wpCVSS(cvss map[string]any) *model.CVSSRating {
+	for _, key := range []string{"vector", "vector_string", "vectorString", "metrics"} {
+		if vector, ok := cvss[key].(string); ok && strings.TrimSpace(vector) != "" {
+			return model.AdvisoryCVSS(vector, "")
+		}
 	}
 	for _, key := range []string{"score", "base_score", "baseScore"} {
-		value, ok := cvss[key]
-		if !ok {
-			continue
-		}
-		score := 0.0
-		switch v := value.(type) {
-		case float64:
-			score = v
-		case string:
-			score, _ = strconv.ParseFloat(v, 64)
-		}
-		switch {
-		case score >= 9:
-			return "critical"
-		case score >= 7:
-			return "high"
-		case score >= 4:
-			return "medium"
-		case score > 0:
-			return "low"
+		if rating := model.AdvisoryCVSS("", fmt.Sprint(cvss[key])); rating != nil {
+			return rating
 		}
 	}
-	return "medium"
+	return nil
 }

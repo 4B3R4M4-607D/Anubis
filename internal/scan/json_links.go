@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-const maxJSONAPILinks = 100
-const maxJSONAPILinkDepth = 12
+const maxJSONAPILinks = 10000
+const maxJSONAPILinkDepth = 50
 
 var jsonURLKeys = map[string]bool{
 	"href": true, "url": true, "uri": true, "endpoint": true, "link": true,
@@ -18,7 +18,7 @@ var jsonURLKeys = map[string]bool{
 // JSON. It accepts only queryless same-origin HTTP(S) routes; callers still pass
 // each result through ordinary scope, route, request and page budgets.
 func discoverJSONLinks(base string, body []byte) ([]discoveredLink, int, bool) {
-	if len(body) == 0 || len(body) > 2<<20 {
+	if len(body) == 0 || len(body) > 16<<20 {
 		return nil, 0, false
 	}
 	var document any
@@ -83,7 +83,7 @@ func discoverJSONLinks(base string, body []byte) ([]discoveredLink, int, bool) {
 
 func sameOriginJSONRoute(base, raw, baseOrigin string) (string, bool) {
 	raw = strings.TrimSpace(raw)
-	if raw == "" || len(raw) > 2048 || strings.ContainsAny(raw, "\r\n\x00") {
+	if raw == "" || len(raw) > 16384 || strings.ContainsAny(raw, "\r\n\x00") {
 		return "", false
 	}
 	u, err := url.Parse(raw)

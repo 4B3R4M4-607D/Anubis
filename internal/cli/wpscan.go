@@ -9,7 +9,7 @@ import (
 	"anubis/internal/scope"
 )
 
-const maxWPScanTargets = 5
+const maxWPScanTargets = 50
 
 func selectWPScanTargets(includes []string, endpoints []model.Endpoint, policy scope.Policy) []string {
 	selected := []string{}

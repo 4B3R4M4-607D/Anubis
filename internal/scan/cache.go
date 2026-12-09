@@ -65,7 +65,7 @@ func (f *fetcher) cachePut(raw string, r response) {
 	if _, exists := f.cache[raw]; exists {
 		return
 	}
-	for len(f.cache) >= 32 || f.cacheBytes+len(r.Body) > 8<<20 {
+	for len(f.cache) >= 256 || f.cacheBytes+len(r.Body) > 64<<20 {
 		key := ""
 		oldest := ^uint64(0)
 		for k, v := range f.cache {

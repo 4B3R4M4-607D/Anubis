@@ -36,6 +36,7 @@ type ExpectIssue struct {
 type Case struct {
 	ID                  string `json:"id"`
 	Category            string `json:"category"`
+	Detector            string `json:"detector"`
 	Description         string `json:"description"`
 	ExpectedVerified    int    `json:"expected_verified"`
 	ExpectedPotential   int    `json:"expected_potential"`
@@ -69,111 +70,111 @@ func apiReflectionRequest() scan.RequestSpec {
 // silently trade a false negative for a false positive.
 func Cases() []Case {
 	return []Case{
-		{ID: "git-symbolic-head", Category: "git-exposure", Description: "Symbolic HEAD is repeatedly public", ExpectedVerified: 1, Variant: "symbolic"},
-		{ID: "git-detached-head", Category: "git-exposure", Description: "Detached SHA-1 HEAD is repeatedly public", ExpectedVerified: 1, Variant: "detached"},
-		{ID: "git-sha256-head", Category: "git-exposure", Description: "Detached SHA-256 HEAD is repeatedly public", ExpectedVerified: 1, Variant: "sha256"},
-		{ID: "git-crlf-head", Category: "git-exposure", Description: "Valid symbolic HEAD uses CRLF", ExpectedVerified: 1, Variant: "crlf"},
-		{ID: "git-patched-404", Category: "git-exposure", Description: "Git metadata is unavailable", Variant: "patched"},
-		{ID: "git-forbidden", Category: "git-exposure", Description: "HEAD body exists behind HTTP 403", Variant: "forbidden"},
-		{ID: "git-soft404", Category: "git-exposure", Description: "Every unknown path returns identical Git-looking bytes", Variant: "soft404"},
-		{ID: "git-html-decoy", Category: "git-exposure", Description: "HTML page quotes a Git reference", Variant: "html-decoy"},
-		{ID: "git-invalid-reference", Category: "git-exposure", Description: "Git-looking but invalid reference", Variant: "invalid"},
-		{ID: "git-flaky", Category: "git-exposure", Description: "Initial exposure disappears on confirmation", Variant: "flaky"},
-		{ID: "redirect-302", Category: "redirect", Description: "External parameter controls HTTP 302 Location", ExpectedVerified: 1, Variant: "302"},
-		{ID: "redirect-307", Category: "redirect", Description: "External parameter controls HTTP 307 Location", ExpectedVerified: 1, Variant: "307"},
-		{ID: "redirect-308", Category: "redirect", Description: "External parameter controls HTTP 308 Location", ExpectedVerified: 1, Variant: "308"},
-		{ID: "redirect-allowlist", Category: "redirect", Description: "Only local relative destinations accepted", Variant: "allowlist"},
-		{ID: "redirect-relative-only", Category: "redirect", Description: "External input converted to local path", Variant: "relative"},
-		{ID: "redirect-body-only", Category: "redirect", Description: "URL appears in body but is not a redirect", Variant: "body"},
-		{ID: "redirect-status200", Category: "redirect", Description: "Location on HTTP 200 is not an HTTP redirect", Variant: "status200"},
-		{ID: "redirect-constant", Category: "redirect", Description: "Constant external Location is not controlled by input", Variant: "constant"},
-		{ID: "redirect-flaky", Category: "redirect", Description: "Only the first verification redirects externally", Variant: "flaky"},
-		{ID: "reflection-html", Category: "html-reflection", Description: "Unescaped HTML input, execution unverified", ExpectedPotential: 1, Variant: "raw"},
-		{ID: "reflection-escaped", Category: "html-reflection", Description: "HTML entities encode the input", Variant: "escaped"},
-		{ID: "reflection-text", Category: "html-reflection", Description: "Raw input in text/plain is not executable HTML", Variant: "text"},
-		{ID: "reflection-json", Category: "html-reflection", Description: "Raw input in JSON is not executable HTML", Variant: "json"},
-		{ID: "reflection-csp", Category: "html-reflection", Description: "CSP does not prove a reflection is exploitable", ExpectedPotential: 1, Variant: "csp"},
-		{ID: "reflection-dynamic", Category: "html-reflection", Description: "Nonce changes per response, marker still reflected", ExpectedPotential: 1, Variant: "dynamic"},
-		{ID: "reflection-attribute", Category: "html-reflection", Description: "Attribute reflection remains a candidate, not verified XSS", ExpectedPotential: 1, Variant: "attribute"},
-		{ID: "reflection-comment", Category: "html-reflection", Description: "Comment reflection is not enough to verify XSS", ExpectedPotential: 1, Variant: "comment"},
-		{ID: "reflection-forbidden", Category: "html-reflection", Description: "Reflection occurs only on a forbidden error response", ExpectStatus: "partial", Variant: "forbidden"},
-		{ID: "api-json-echo", Category: "api-reflection", Description: "JSON API echoes an explicitly supplied scalar as data; echo is observation only", ExpectedObservation: 1,
+		{ID: "git-symbolic-head", Detector: "git-head", Category: "git-exposure", Description: "Symbolic HEAD is repeatedly public", ExpectedVerified: 1, Variant: "symbolic"},
+		{ID: "git-detached-head", Detector: "git-head", Category: "git-exposure", Description: "Detached SHA-1 HEAD is repeatedly public", ExpectedVerified: 1, Variant: "detached"},
+		{ID: "git-sha256-head", Detector: "git-head", Category: "git-exposure", Description: "Detached SHA-256 HEAD is repeatedly public", ExpectedVerified: 1, Variant: "sha256"},
+		{ID: "git-crlf-head", Detector: "git-head", Category: "git-exposure", Description: "Valid symbolic HEAD uses CRLF", ExpectedVerified: 1, Variant: "crlf"},
+		{ID: "git-patched-404", Detector: "git-head", Category: "git-exposure", Description: "Git metadata is unavailable", Variant: "patched"},
+		{ID: "git-forbidden", Detector: "git-head", Category: "git-exposure", Description: "HEAD body exists behind HTTP 403", Variant: "forbidden"},
+		{ID: "git-soft404", Detector: "git-head", Category: "git-exposure", Description: "Every unknown path returns identical Git-looking bytes", Variant: "soft404"},
+		{ID: "git-html-decoy", Detector: "git-head", Category: "git-exposure", Description: "HTML page quotes a Git reference", Variant: "html-decoy"},
+		{ID: "git-invalid-reference", Detector: "git-head", Category: "git-exposure", Description: "Git-looking but invalid reference", Variant: "invalid"},
+		{ID: "git-flaky", Detector: "git-head", Category: "git-exposure", Description: "Initial exposure disappears on confirmation", Variant: "flaky"},
+		{ID: "redirect-302", Detector: "redirect", Category: "redirect", Description: "External parameter controls HTTP 302 Location", ExpectedVerified: 1, Variant: "302"},
+		{ID: "redirect-307", Detector: "redirect", Category: "redirect", Description: "External parameter controls HTTP 307 Location", ExpectedVerified: 1, Variant: "307"},
+		{ID: "redirect-308", Detector: "redirect", Category: "redirect", Description: "External parameter controls HTTP 308 Location", ExpectedVerified: 1, Variant: "308"},
+		{ID: "redirect-allowlist", Detector: "redirect", Category: "redirect", Description: "Only local relative destinations accepted", Variant: "allowlist"},
+		{ID: "redirect-relative-only", Detector: "redirect", Category: "redirect", Description: "External input converted to local path", Variant: "relative"},
+		{ID: "redirect-body-only", Detector: "redirect", Category: "redirect", Description: "URL appears in body but is not a redirect", Variant: "body"},
+		{ID: "redirect-status200", Detector: "redirect", Category: "redirect", Description: "Location on HTTP 200 is not an HTTP redirect", Variant: "status200"},
+		{ID: "redirect-constant", Detector: "redirect", Category: "redirect", Description: "Constant external Location is not controlled by input", Variant: "constant"},
+		{ID: "redirect-flaky", Detector: "redirect", Category: "redirect", Description: "Only the first verification redirects externally", Variant: "flaky"},
+		{ID: "reflection-html", Detector: "html-reflection", Category: "html-reflection", Description: "Unescaped HTML input, execution unverified", ExpectedPotential: 1, Variant: "raw"},
+		{ID: "reflection-escaped", Detector: "html-reflection", Category: "html-reflection", Description: "HTML entities encode the input", Variant: "escaped"},
+		{ID: "reflection-text", Detector: "html-reflection", Category: "html-reflection", Description: "Raw input in text/plain is not executable HTML", Variant: "text"},
+		{ID: "reflection-json", Detector: "html-reflection", Category: "html-reflection", Description: "Raw input in JSON is not executable HTML", Variant: "json"},
+		{ID: "reflection-csp", Detector: "html-reflection", Category: "html-reflection", Description: "CSP does not prove a reflection is exploitable", ExpectedPotential: 1, Variant: "csp"},
+		{ID: "reflection-dynamic", Detector: "html-reflection", Category: "html-reflection", Description: "Nonce changes per response, marker still reflected", ExpectedPotential: 1, Variant: "dynamic"},
+		{ID: "reflection-attribute", Detector: "html-reflection", Category: "html-reflection", Description: "Attribute reflection remains a candidate, not verified XSS", ExpectedPotential: 1, Variant: "attribute"},
+		{ID: "reflection-comment", Detector: "html-reflection", Category: "html-reflection", Description: "Comment reflection is not enough to verify XSS", ExpectedPotential: 1, Variant: "comment"},
+		{ID: "reflection-forbidden", Detector: "html-reflection", Category: "html-reflection", Description: "Reflection occurs only on a forbidden error response", ExpectStatus: "partial", Variant: "forbidden"},
+		{ID: "api-json-echo", Detector: "api-json-echo", Category: "api-reflection", Description: "JSON API echoes an explicitly supplied scalar as data; echo is observation only", ExpectedObservation: 1,
 			ExpectFindings: []ExpectFinding{{Status: "observation", Severity: "info", TitleContains: "JSON request input reflection", EvidenceContains: "API input echo only"}},
 			ForbidFindings: []ExpectFinding{{Status: "potential", TitleContains: "JSON request input reflection"}}, ForbidInResult: []string{"lab-api-key-canary"}, Requests: []scan.RequestSpec{apiReflectionRequest()}, Variant: "echo"},
-		{ID: "api-json-no-echo", Category: "api-reflection", Description: "JSON API does not echo request fields", ForbidFindings: []ExpectFinding{{Status: "potential", TitleContains: "JSON request input reflection"}, {Status: "observation", TitleContains: "JSON request input reflection"}}, ForbidInResult: []string{"lab-api-key-canary"}, Requests: []scan.RequestSpec{apiReflectionRequest()}, Variant: "no-echo"},
+		{ID: "api-json-no-echo", Detector: "api-json-echo", Category: "api-reflection", Description: "JSON API does not echo request fields", ForbidFindings: []ExpectFinding{{Status: "potential", TitleContains: "JSON request input reflection"}, {Status: "observation", TitleContains: "JSON request input reflection"}}, ForbidInResult: []string{"lab-api-key-canary"}, Requests: []scan.RequestSpec{apiReflectionRequest()}, Variant: "no-echo"},
 		// Access/coverage gates: HTTP 200 does not prove the authenticated workflow
 		// was assessed. These cases assert gaps, not vulnerabilities.
-		{ID: "access-login-200", Category: "coverage", Description: "HTTP 200 login form signals a session/workflow gap", ExpectStatus: "partial",
+		{ID: "access-login-200", Detector: "access", Category: "coverage", Description: "HTTP 200 login form signals a session/workflow gap", ExpectStatus: "partial",
 			ExpectIssues: []ExpectIssue{{Stage: "access", ReasonContains: "login form"}}, Variant: "login"},
-		{ID: "access-login-get", Category: "coverage", Description: "GET search form is not a login submission", ExpectStatus: "partial", ForbidIssueStages: []string{"access"}, Variant: "login-get"},
-		{ID: "access-registration-200", Category: "coverage", Description: "Registration form is not reported as a login gap", ExpectStatus: "partial", ForbidIssueStages: []string{"access"}, Variant: "registration"},
-		{ID: "availability-db-error", Category: "coverage", Description: "HTTP 200 body reports a database connection failure", ExpectStatus: "partial",
+		{ID: "access-login-get", Detector: "access", Category: "coverage", Description: "GET search form is not a login submission", ExpectStatus: "partial", ForbidIssueStages: []string{"access"}, Variant: "login-get"},
+		{ID: "access-registration-200", Detector: "access", Category: "coverage", Description: "Registration form is not reported as a login gap", ExpectStatus: "partial", ForbidIssueStages: []string{"access"}, Variant: "registration"},
+		{ID: "availability-db-error", Detector: "availability", Category: "coverage", Description: "HTTP 200 body reports a database connection failure", ExpectStatus: "partial",
 			ExpectIssues: []ExpectIssue{{Stage: "availability", ReasonContains: "database"}}, Variant: "db-error"},
-		{ID: "availability-db-timeout", Category: "coverage", Description: "Generic database timeout is not asserted as unavailable", ForbidIssueStages: []string{"availability"}, Variant: "db-timeout"},
+		{ID: "availability-db-timeout", Detector: "availability", Category: "coverage", Description: "Generic database timeout is not asserted as unavailable", ForbidIssueStages: []string{"availability"}, Variant: "db-timeout"},
 		// File/source retrieval checks need patched or decoy controls so a
 		// signature change cannot turn a 200-OK response into a finding.
-		{ID: "env-exposed", Category: "file-exposure", Description: "Dotenv-formatted file is readable; secret impact is not established", ExpectedVerified: 0,
+		{ID: "env-exposed", Detector: "dotenv", Category: "file-exposure", Description: "Dotenv-formatted file is readable; secret impact is not established", ExpectedVerified: 0,
 			ExpectFindings: []ExpectFinding{{Status: "observation", Severity: "info", TitleContains: "Environment configuration file exposed", EvidenceContains: "security impact were not established", EvidenceNotContains: "lab-canary-value"}},
 			ForbidInResult: []string{"lab-canary-value"}, Variant: "env"},
-		{ID: "env-patched-404", Category: "file-exposure", Description: "Dotenv file is not served", Variant: "env-patched"},
-		{ID: "env-html-decoy", Category: "file-exposure", Description: "HTML error page mentions KEY=value", Variant: "env-html-decoy"},
-		{ID: "env-soft404", Category: "file-exposure", Description: "Every path returns the same dotenv body", Variant: "env-soft404"},
-		{ID: "env-after-redirect", Category: "file-exposure", Description: "Root redirects to a landing page, dotenv remains readable", ExpectedVerified: 0,
+		{ID: "env-patched-404", Detector: "dotenv", Category: "file-exposure", Description: "Dotenv file is not served", Variant: "env-patched"},
+		{ID: "env-html-decoy", Detector: "dotenv", Category: "file-exposure", Description: "HTML error page mentions KEY=value", Variant: "env-html-decoy"},
+		{ID: "env-soft404", Detector: "dotenv", Category: "file-exposure", Description: "Every path returns the same dotenv body", Variant: "env-soft404"},
+		{ID: "env-after-redirect", Detector: "dotenv", Category: "file-exposure", Description: "Root redirects to a landing page, dotenv remains readable", ExpectedVerified: 0,
 			ExpectFindings: []ExpectFinding{{Status: "observation", Severity: "info", TitleContains: "Environment configuration file exposed", EvidenceContains: "security impact were not established", EvidenceNotContains: "lab-canary-value"}},
 			ForbidInResult: []string{"lab-canary-value"}, Variant: "env-redirect"},
-		{ID: "gitconfig-exposed", Category: "file-exposure", Description: "Git repository config is public", ExpectedVerified: 1,
+		{ID: "gitconfig-exposed", Detector: "git-config", Category: "file-exposure", Description: "Git repository config is public", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Git config disclosure"}}, Variant: "gitconfig"},
-		{ID: "gitconfig-patched-404", Category: "file-exposure", Description: "Git config is not served", Variant: "gitconfig-patched"},
-		{ID: "dsstore-exposed", Category: "file-exposure", Description: "Structurally valid Finder metadata file is public", ExpectedVerified: 1,
+		{ID: "gitconfig-patched-404", Detector: "git-config", Category: "file-exposure", Description: "Git config is not served", Variant: "gitconfig-patched"},
+		{ID: "dsstore-exposed", Detector: "ds-store", Category: "file-exposure", Description: "Structurally valid Finder metadata file is public", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: ".DS_Store disclosure"}}, Variant: "dsstore"},
-		{ID: "dsstore-text-decoy", Category: "file-exposure", Description: "Text file starts with Bud1 but lacks the binary magic", Variant: "dsstore-decoy"},
-		{ID: "dsstore-malformed-header", Category: "file-exposure", Description: "Magic-prefixed blob has invalid allocator structure", Variant: "dsstore-malformed"},
-		{ID: "dsstore-allocator-oob", Category: "file-exposure", Description: "Allocator offset points outside the response", Variant: "dsstore-allocator-oob"},
-		{ID: "dsstore-no-dsdb", Category: "file-exposure", Description: "Allocator directory has no DSDB master block", Variant: "dsstore-no-dsdb"},
-		{ID: "dsstore-invalid-master", Category: "file-exposure", Description: "DSDB master block has an invalid page size", Variant: "dsstore-invalid-master"},
-		{ID: "sourcemap-exposed", Category: "file-exposure", Description: "JavaScript source map is public; impact unverified", ExpectedVerified: 0,
+		{ID: "dsstore-text-decoy", Detector: "ds-store", Category: "file-exposure", Description: "Text file starts with Bud1 but lacks the binary magic", Variant: "dsstore-decoy"},
+		{ID: "dsstore-malformed-header", Detector: "ds-store", Category: "file-exposure", Description: "Magic-prefixed blob has invalid allocator structure", Variant: "dsstore-malformed"},
+		{ID: "dsstore-allocator-oob", Detector: "ds-store", Category: "file-exposure", Description: "Allocator offset points outside the response", Variant: "dsstore-allocator-oob"},
+		{ID: "dsstore-no-dsdb", Detector: "ds-store", Category: "file-exposure", Description: "Allocator directory has no DSDB master block", Variant: "dsstore-no-dsdb"},
+		{ID: "dsstore-invalid-master", Detector: "ds-store", Category: "file-exposure", Description: "DSDB master block has an invalid page size", Variant: "dsstore-invalid-master"},
+		{ID: "sourcemap-exposed", Detector: "source-map", Category: "file-exposure", Description: "JavaScript source map is public; impact unverified", ExpectedVerified: 0,
 			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "source map disclosure"}},
 			ForbidInResult: []string{"lab-source-canary"}, Variant: "sourcemap"},
-		{ID: "sourcemap-patched-404", Category: "file-exposure", Description: "Source map is not served", Variant: "sourcemap-patched"},
-		{ID: "sourcemap-html-decoy", Category: "file-exposure", Description: "HTML page mentions mappings", Variant: "sourcemap-decoy"},
-		{ID: "gitlogs-exposed", Category: "file-exposure", Description: "Git reflog is public", ExpectedVerified: 1,
+		{ID: "sourcemap-patched-404", Detector: "source-map", Category: "file-exposure", Description: "Source map is not served", Variant: "sourcemap-patched"},
+		{ID: "sourcemap-html-decoy", Detector: "source-map", Category: "file-exposure", Description: "HTML page mentions mappings", Variant: "sourcemap-decoy"},
+		{ID: "gitlogs-exposed", Detector: "git-reflog", Category: "file-exposure", Description: "Git reflog is public", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Git reflog disclosure"}}, Variant: "gitlogs"},
-		{ID: "gitlogs-text-decoy", Category: "file-exposure", Description: "Prose with hex ids is not a reflog", Variant: "gitlogs-decoy"},
-		{ID: "htpasswd-exposed", Category: "file-exposure", Description: "htpasswd hash file is public", ExpectedVerified: 1,
+		{ID: "gitlogs-text-decoy", Detector: "git-reflog", Category: "file-exposure", Description: "Prose with hex ids is not a reflog", Variant: "gitlogs-decoy"},
+		{ID: "htpasswd-exposed", Detector: "htpasswd", Category: "file-exposure", Description: "htpasswd hash file is public", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "htpasswd-format hash file disclosure", EvidenceNotContains: "labhashedcanary1234567"}},
 			ForbidInResult: []string{"labhashedcanary1234567"}, Variant: "htpasswd"},
-		{ID: "privatekey-exposed", Category: "file-exposure", Description: "PEM private key is public", ExpectedVerified: 1,
+		{ID: "privatekey-exposed", Detector: "private-key", Category: "file-exposure", Description: "PEM private key is public", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Private key disclosure", EvidenceNotContains: "lab-key-canary"}},
 			ForbidInResult: []string{"lab-key-canary"}, Variant: "privatekey"},
-		{ID: "envlocal-html-decoy", Category: "file-exposure", Description: "HTML response at .env.local is not a dotenv file", Variant: "envlocal-decoy"},
+		{ID: "envlocal-html-decoy", Detector: "dotenv", Category: "file-exposure", Description: "HTML response at .env.local is not a dotenv file", Variant: "envlocal-decoy"},
 		// Static JavaScript secrets stay observations: presence does not prove the
 		// credential is valid, and the value must never reach evidence.
-		{ID: "js-secret-aws-key", Category: "js-secret", Description: "AWS access key id shipped in public JavaScript",
+		{ID: "js-secret-aws-key", Detector: "js-key-material", Category: "js-secret", Description: "AWS access key id shipped in public JavaScript",
 			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "JavaScript key material: AWS key identifier", EvidenceNotContains: "AKIAIOSFODNN7EXAMPLE"}},
 			ForbidInResult: []string{"AKIAIOSFODNN7EXAMPLE"}, Variant: "aws"},
-		{ID: "js-secret-private-key", Category: "js-secret", Description: "Private key block shipped in public JavaScript",
+		{ID: "js-secret-private-key", Detector: "js-key-material", Category: "js-secret", Description: "Private key block shipped in public JavaScript",
 			ExpectFindings: []ExpectFinding{{Status: "observation", TitleContains: "JavaScript key material: private key block", EvidenceNotContains: "MIIEowIBAAKCAQEA"}},
 			ForbidInResult: []string{"MIIEowIBAAKCAQEA"}, Variant: "pem"},
-		{ID: "js-secret-clean", Category: "js-secret", Description: "Test key prefixes and short decoys are not secrets",
+		{ID: "js-secret-clean", Detector: "js-key-material", Category: "js-secret", Description: "Test key prefixes and short decoys are not secrets",
 			ForbidFindings: []ExpectFinding{{Status: "observation", TitleContains: "JavaScript key material"}}, Variant: "clean"},
 		// SQL injection. Error-based detection is verified only with a positive
 		// signature, a control request that stays clean and a repeated identical
 		// observation. Boolean differential stays potential: application logic can
 		// produce the same shape.
-		{ID: "sqli-error-mysql", Category: "sqli", Description: "Single quote produces a repeated MySQL syntax error",
+		{ID: "sqli-error-mysql", Detector: "sqli-error", Category: "sqli", Description: "Single quote produces a repeated MySQL syntax error",
 			ExpectedVerified: 1, ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Error-based SQL injection"}}, Variant: "error"},
-		{ID: "sqli-error-patched", Category: "sqli", Description: "Input is escaped and no driver error appears", Variant: "patched"},
-		{ID: "sqli-error-decoy", Category: "sqli", Description: "Documentation page always quotes a driver error", Variant: "decoy"},
-		{ID: "sqli-error-flaky", Category: "sqli", Description: "Driver error appears once and not on confirmation", Variant: "flaky"},
-		{ID: "sqli-error-waf", Category: "sqli", Description: "Web application firewall blocks the probe with HTTP 403", Variant: "waf"},
-		{ID: "sqli-error-http500", Category: "sqli", Description: "Driver error is returned with HTTP 500", ExpectedVerified: 1,
+		{ID: "sqli-error-patched", Detector: "sqli-error", Category: "sqli", Description: "Input is escaped and no driver error appears", Variant: "patched"},
+		{ID: "sqli-error-decoy", Detector: "sqli-error", Category: "sqli", Description: "Documentation page always quotes a driver error", Variant: "decoy"},
+		{ID: "sqli-error-flaky", Detector: "sqli-error", Category: "sqli", Description: "Driver error appears once and not on confirmation", Variant: "flaky"},
+		{ID: "sqli-error-waf", Detector: "sqli-error", Category: "sqli", Description: "Web application firewall blocks the probe with HTTP 403", Variant: "waf"},
+		{ID: "sqli-error-http500", Detector: "sqli-error", Category: "sqli", Description: "Driver error is returned with HTTP 500", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Error-based SQL injection"}}, Variant: "http500"},
-		{ID: "sqli-error-distinct-control", Category: "sqli", Description: "Control raises a different unrelated database error", ExpectedVerified: 1,
+		{ID: "sqli-error-distinct-control", Detector: "sqli-error", Category: "sqli", Description: "Control raises a different unrelated database error", ExpectedVerified: 1,
 			ExpectFindings: []ExpectFinding{{Status: "verified", TitleContains: "Error-based SQL injection"}}, Variant: "other-control"},
-		{ID: "sqli-boolean-numeric", Category: "sqli", Description: "Falsified conjunct removes result rows", ExpectedPotential: 1,
+		{ID: "sqli-boolean-numeric", Detector: "sqli-boolean", Category: "sqli", Description: "Falsified conjunct removes result rows", ExpectedPotential: 1,
 			ExpectFindings: []ExpectFinding{{Status: "potential", TitleContains: "Boolean-based SQL injection differential"}}, Variant: "boolean"},
-		{ID: "sqli-boolean-constant", Category: "sqli", Description: "Conjuncts do not change the response", Variant: "constant"},
-		{ID: "sqli-boolean-dynamic", Category: "sqli", Description: "Per-request nonce defeats the differential comparison", Variant: "dynamic"},
+		{ID: "sqli-boolean-constant", Detector: "sqli-boolean", Category: "sqli", Description: "Conjuncts do not change the response", Variant: "constant"},
+		{ID: "sqli-boolean-dynamic", Detector: "sqli-boolean", Category: "sqli", Description: "Per-request nonce defeats the differential comparison", Variant: "dynamic"},
 	}
 }
 
@@ -640,8 +641,12 @@ type CaseResult struct {
 }
 type Matrix struct{ TP, FP, FN, TN int }
 type Benchmark struct {
-	Started              time.Time     `json:"started"`
-	Duration             time.Duration `json:"duration_ns"`
+	Build                BenchmarkBuild              `json:"build"`
+	CorpusSHA256         string                      `json:"corpus_sha256"`
+	TemplateSnapshot     string                      `json:"template_snapshot"`
+	Detectors            map[string]DetectorAccuracy `json:"detectors"`
+	Started              time.Time                   `json:"started"`
+	Duration             time.Duration               `json:"duration_ns"`
 	Passed, Failed       int
 	Verified, Reflection Matrix
 	APIReflection        Matrix `json:"api_input_echo"`
@@ -750,8 +755,21 @@ func (c Case) Check(r model.Result) (bool, []string) {
 }
 
 func RunBenchmark(ctx context.Context) (Benchmark, error) {
-	b := Benchmark{Started: time.Now().UTC(), Cases: []CaseResult{}}
-	for _, c := range Cases() {
+	b := Benchmark{
+		Started: time.Now().UTC(), Cases: []CaseResult{},
+		TemplateSnapshot: "not_used", Detectors: make(map[string]DetectorAccuracy),
+	}
+	cases := Cases()
+	corpusHash, err := benchmarkCorpusHash(cases)
+	if err != nil {
+		return b, err
+	}
+	b.CorpusSHA256 = corpusHash
+	for _, c := range cases {
+		label, ok := detectors[c.Detector]
+		if !ok {
+			return b, fmt.Errorf("case %s has unknown detector %q", c.ID, c.Detector)
+		}
 		if ctx.Err() != nil {
 			return b, ctx.Err()
 		}
@@ -787,6 +805,14 @@ func RunBenchmark(ctx context.Context) (Benchmark, error) {
 		default:
 			record(&b.Verified, c.ExpectedVerified > 0, cr.Verified > 0)
 		}
+		metric := b.Detectors[c.Detector]
+		metric.Verdict = label.verdict
+		if label.stage != "" {
+			metric.Verdict = "coverage_issue"
+		}
+		expected, actual := label.observe(c, r)
+		record(&metric.Matrix, expected, actual)
+		b.Detectors[c.Detector] = metric
 		b.Cases = append(b.Cases, cr)
 	}
 	b.Duration = time.Since(b.Started)

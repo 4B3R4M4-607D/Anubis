@@ -59,6 +59,8 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return nil
 	case "scope":
 		return scopeCommand(args[1:], out, errOut)
+	case "inventory":
+		return inventoryCommand(ctx, args[1:], out, errOut)
 	}
 	paths, e := config.Resolve(*home)
 	if e != nil {
@@ -123,7 +125,8 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	case "serve":
 		fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 		fs.SetOutput(errOut)
-		addr := fs.String("listen", "127.0.0.1:6969", "UI address")
+		var addrs values
+		fs.Var(&addrs, "listen", "UI address (repeatable for the same workspace; default 127.0.0.1:6969)")
 		cert := fs.String("tls-cert", "", "TLS certificate for remote UI")
 		key := fs.String("tls-key", "", "TLS private key for remote UI")
 		selfSigned := fs.Bool("self-signed", false, "create and reuse a user-local self-signed TLS certificate")
@@ -134,6 +137,9 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		if fs.NArg() != 0 {
 			return fmt.Errorf("unexpected serve arguments")
 		}
+		if len(addrs) == 0 {
+			addrs = values{"127.0.0.1:6969"}
+		}
 		exe, err := os.Executable()
 		if err != nil {
 			return err
@@ -142,13 +148,15 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 			if *cert != "" || *key != "" {
 				return fmt.Errorf("--self-signed cannot be combined with --tls-cert or --tls-key")
 			}
-			bindHost, _, splitErr := net.SplitHostPort(*addr)
-			if splitErr != nil {
-				return splitErr
-			}
-			bindIP := net.ParseIP(bindHost)
-			if *tlsHost == "" && bindHost != "localhost" && (bindIP == nil || !bindIP.IsLoopback()) {
-				return fmt.Errorf("--tls-host is required for a non-loopback self-signed UI")
+			for _, addr := range addrs {
+				bindHost, _, splitErr := net.SplitHostPort(addr)
+				if splitErr != nil {
+					return splitErr
+				}
+				bindIP := net.ParseIP(bindHost)
+				if *tlsHost == "" && bindHost != "localhost" && (bindIP == nil || !bindIP.IsLoopback()) {
+					return fmt.Errorf("--tls-host is required for a non-loopback self-signed UI")
+				}
 			}
 			*cert, *key, e = webui.SelfSignedCertificate(paths.Root, *tlsHost)
 			if e != nil {
@@ -157,15 +165,21 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		} else if *tlsHost != "" {
 			return fmt.Errorf("--tls-host requires --self-signed")
 		}
+		scheme := "http"
 		if *cert != "" || *key != "" {
 			if *cert == "" || *key == "" {
 				return fmt.Errorf("both --tls-cert and --tls-key are required")
 			}
-			fmt.Fprintf(out, "Anubis workspace: https://%s\n", *addr)
-			return webui.ServeAppTLS(ctx, *addr, *cert, *key, db, paths.Root, exe)
+			scheme = "https"
 		}
-		fmt.Fprintf(out, "Anubis workspace: http://%s\n", *addr)
-		return webui.ServeApp(ctx, *addr, db, paths.Root, exe)
+		for _, addr := range addrs {
+			fmt.Fprintf(out, "Anubis workspace: %s://%s\n", scheme, addr)
+		}
+		fmt.Fprintf(out, "Database: %s\n", paths.Database)
+		if scheme == "https" {
+			return webui.ServeAppTLS(ctx, addrs[0], *cert, *key, db, paths.Root, exe, addrs[1:]...)
+		}
+		return webui.ServeApp(ctx, addrs[0], db, paths.Root, exe, addrs[1:]...)
 	case "init":
 		fmt.Fprintf(out, "Anubis initialized\nData: %s\nDatabase: %s\n", paths.Root, paths.Database)
 		fmt.Fprintf(out, "Shared plugins: %s\n", paths.Tools)
@@ -174,19 +188,41 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 		fs.SetOutput(errOut)
 		jsonOut := fs.Bool("json", false, "JSON output")
+		provenanceOnly := fs.Bool("provenance-only", false, "verify installed manifests without running plugin processes")
 		if e = fs.Parse(args[1:]); e != nil {
 			return e
 		}
 		if fs.NArg() != 0 {
-			return fmt.Errorf("usage: anubis doctor [--json]")
+			return fmt.Errorf("usage: anubis doctor [--json] [--provenance-only]")
 		}
-		statuses := toolchain.Inspect(ctx, paths.Tools)
+		var statuses []toolchain.Status
+		if *provenanceOnly {
+			statuses = toolchain.InspectProvenance(paths.Tools)
+		} else {
+			statuses = toolchain.Inspect(ctx, paths.Tools)
+		}
 		if *jsonOut {
 			return json.NewEncoder(out).Encode(statuses)
 		}
 		fmt.Fprintf(out, "Data: %s\nShared plugins: %s\nSQLite: ready\n", paths.Root, paths.Tools)
 		for _, s := range statuses {
 			fmt.Fprintf(out, "%-12s %s\n", s.Name, s.State)
+			if s.Version != "" {
+				fmt.Fprintf(out, "  %s sha256:%s\n", s.Version, s.BinarySHA256)
+			}
+			if s.PackageSHA256 != "" {
+				fmt.Fprintf(out, "  Package sha256:%s\n", s.PackageSHA256)
+			}
+			if s.TemplateState != "" {
+				fmt.Fprintf(out, "  Templates %s", s.TemplateState)
+				if s.TemplateSHA256 != "" {
+					fmt.Fprintf(out, " sha256:%s", s.TemplateSHA256)
+				}
+				fmt.Fprintln(out)
+			}
+			if s.TemplateError != "" {
+				fmt.Fprintln(errOut, s.TemplateError)
+			}
 			if s.Error != "" {
 				fmt.Fprintln(errOut, s.Error)
 			}
@@ -219,7 +255,7 @@ func scopeCommand(args []string, out, errOut io.Writer) error {
 	fs.Var(&excludes, "exclude", "exclude rule; repeatable")
 	input := fs.String("targets-file", "", "include rules from file")
 	oos := fs.String("oos-file", "", "exclusions from file")
-	checkFile := fs.String("check-file", "", "candidate URLs to check, one per line; no network requests")
+	checkFile := fs.String("check-file", "", "candidate hosts or HTTP(S) URLs, one per line; no network requests")
 	requireAll := fs.Bool("require-all", false, "return non-zero if any candidate URL is outside scope")
 	if e := fs.Parse(args[1:]); e != nil {
 		return e
@@ -308,6 +344,7 @@ Commands:
   oast correlate Map received callbacks to injected tokens (verdict only)
   oast listen   Collect callbacks from an explicit Interactsh provider
   scope check   Evaluate URL scope without making network requests
+  inventory     Inspect subdomains, DNS records, HTTP status or site links
   scans list    List stored scans as JSON
   scan          Run the built-in scoped web profile (flags before targets)
   benchmark     Run the labelled in-memory engine benchmark
