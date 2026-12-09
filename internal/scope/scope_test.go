@@ -76,10 +76,40 @@ func TestURLOriginAndPath(t *testing.T) {
 }
 
 func TestInvalidRules(t *testing.T) {
-	for _, raw := range []string{"", "*.127.0.0.1", "*.*.example.com", "example.com/path", "https:///xxx", "https://u:p@example.com", "https://example.com?q=1"} {
+	for _, raw := range []string{"", "*.127.0.0.1", "example.com/path", "https:///xxx", "https://u:p@example.com", "https://example.com?q=1"} {
 		if _, e := Parse(raw); e == nil {
 			t.Errorf("accepted %q", raw)
 		}
+	}
+}
+
+func TestCompoundWildcardAuthorityAndExclusions(t *testing.T) {
+	p, err := New([]string{"*.xxx.yyy.com", "xxx.*.yyy.com", "xxx-*.yyy.com", "https://.example.com"},
+		[]string{"zzz.xxx.yyy.com", "internal.*.yyy.com", "xxx-zzz.yyy.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		host string
+		want bool
+	}{
+		{"api.xxx.yyy.com", true}, {"zzz.xxx.yyy.com", false},
+		{"xxx.api.yyy.com", true}, {"internal.api.yyy.com", false},
+		{"xxx-prod.yyy.com", true}, {"xxx-zzz.yyy.com", false},
+	} {
+		if got, _ := p.Allows("https://" + tc.host); got != tc.want {
+			t.Errorf("%s allowed=%v want=%v", tc.host, got, tc.want)
+		}
+	}
+	if !p.AllowsAuthority("https", "XXX-PROD.YYY.COM", "443") {
+		t.Fatal("pattern CONNECT authority rejected")
+	}
+	if p.AllowsAuthority("https", "outside.test", "443") {
+		t.Fatal("out-of-scope CONNECT authority accepted")
+	}
+	compound, err := Parse("https://*.api.*.example.org")
+	if err != nil || !compound.Pattern {
+		t.Fatalf("compound wildcard parse: %+v %v", compound, err)
 	}
 }
 

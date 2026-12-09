@@ -23,7 +23,7 @@ import (
 // Version, Commit and BuildDate are stamped at build time by the Makefile so a
 // distributed binary can be tied back to an exact source revision.
 var (
-	Version   = "0.2.0-beta.7"
+	Version   = "0.2.0-beta.8"
 	Commit    = "unknown"
 	BuildDate = "unknown"
 )

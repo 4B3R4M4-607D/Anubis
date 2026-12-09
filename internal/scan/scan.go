@@ -439,6 +439,10 @@ func (e *Engine) Run(ctx context.Context) model.Result {
 	}
 	if e.options.ResumeFrom == "" {
 		for _, r := range e.policy.Include {
+			if r.Pattern {
+				e.issue("coverage", r.Host, "host pattern is a scope filter; only concrete supplied or discovered assets can be assessed")
+				continue
+			}
 			if r.Scheme != "" {
 				u := url.URL{Scheme: r.Scheme, Host: r.Host, Path: r.Path}
 				if r.Port != "443" && r.Scheme == "https" || r.Port != "80" && r.Scheme == "http" {

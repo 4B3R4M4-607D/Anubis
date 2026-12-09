@@ -301,3 +301,17 @@ func TestDalfoxV2DoesNotInventV3ParameterFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestKatanaPatternScopeDoesNotDiscardMatchingHost(t *testing.T) {
+	r, err := scope.Parse("https://api.*.example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expression := regexp.MustCompile(katanaRulePattern(r))
+	if !expression.MatchString("https://api.prod.example.org/path") {
+		t.Fatal("matching host filtered before gateway")
+	}
+	if expression.MatchString("https://api.prod.other.org/path") {
+		t.Fatal("out-of-scope host matched")
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -495,12 +496,30 @@ func scanCommand(ctx context.Context, args []string, paths config.Paths, db *sto
 	var gateway *scan.Gateway
 	var network adapters.NetworkOptions
 	seeds := []string{}
-	for _, rule := range includes {
-		if strings.HasPrefix(rule, "http://") || strings.HasPrefix(rule, "https://") {
-			seeds = append(seeds, rule)
-		} else {
-			domain := strings.TrimPrefix(rule, "*.")
-			seeds = append(seeds, "https://"+domain, "http://"+domain)
+	for i, rule := range e.Policy().Include {
+		if rule.Pattern {
+			continue
+		}
+		raw := includes[i]
+		if rule.Wildcard {
+			if rule.Scheme != "" {
+				host := rule.Host
+				if rule.Port != "" && !(rule.Scheme == "https" && rule.Port == "443" || rule.Scheme == "http" && rule.Port == "80") {
+					host = net.JoinHostPort(host, rule.Port)
+				}
+				raw = (&url.URL{Scheme: rule.Scheme, Host: host, Path: rule.Path}).String()
+			} else {
+				raw = rule.Host
+			}
+		}
+		candidates := []string{raw}
+		if !strings.Contains(raw, "://") {
+			candidates = []string{"https://" + raw, "http://" + raw}
+		}
+		for _, candidate := range candidates {
+			if allowed, _ := e.Policy().Allows(candidate); allowed {
+				seeds = append(seeds, candidate)
+			}
 		}
 	}
 	for _, rule := range e.Policy().Include {

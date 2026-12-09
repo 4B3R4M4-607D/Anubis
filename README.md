@@ -71,7 +71,7 @@ make build
 ./bin/anubis version
 ```
 
-The [latest release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.7) contain a static binary. The archive is unsigned; verify the checksum before use.
+The [latest release archive and checksum](https://github.com/4B3R4M4-607D/Anubis/releases/tag/v0.2.0-beta.8) contain a static binary. The archive is unsigned; verify the checksum before use.
 
 
 For VPS access, configure a private password through stdin, then create a user-local self-signed certificate for the address clients will use:
@@ -113,7 +113,7 @@ selects another path.
 ## CLI help: `anubis -h`
 
 Run `./bin/anubis -h` after building, or `anubis -h` after installing it on
-`PATH`. The top-level help lists the available commands (shown from beta.7):
+`PATH`. The top-level help lists the available commands (shown from beta.8):
 
 ```text
 Anubis — local security assessment engine

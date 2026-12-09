@@ -45,7 +45,7 @@ func ParseHeaders(lines []string) (http.Header, error) {
 
 func origin(raw string) string {
 	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+	if err != nil || u.Hostname() == "" || strings.Contains(u.Hostname(), "*") || (u.Scheme != "http" && u.Scheme != "https") {
 		return ""
 	}
 	p := u.Port()

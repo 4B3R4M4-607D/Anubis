@@ -29,7 +29,7 @@ func Parse(raw string) (Rule, error) {
 		scheme, rest, _ := strings.Cut(raw, "://")
 		raw = scheme + "://*" + rest
 	}
-	if strings.HasPrefix(raw, "*.") {
+	if strings.HasPrefix(raw, "*.") && !strings.Contains(raw[2:], "*") {
 		h, err := host(raw[2:])
 		if err != nil {
 			return Rule{}, err
@@ -51,7 +51,7 @@ func Parse(raw string) (Rule, error) {
 	if err != nil {
 		return Rule{}, err
 	}
-	if strings.HasPrefix(u.Hostname(), "*.") {
+	if strings.HasPrefix(u.Hostname(), "*.") && !strings.Contains(u.Hostname()[2:], "*") {
 		h, err := host(u.Hostname()[2:])
 		if err != nil || net.ParseIP(h) != nil {
 			return Rule{}, fmt.Errorf("invalid wildcard host")
@@ -139,11 +139,7 @@ func (p Policy) Allows(raw string) (bool, string) {
 }
 
 func (r Rule) matches(u *url.URL, h string) bool {
-	matched := h == r.Host || (r.Wildcard && strings.HasSuffix(h, "."+r.Host))
-	if r.Pattern {
-		matched = matchHostPattern(r.Host, h)
-	}
-	if !matched {
+	if !r.matchesHost(h) {
 		return false
 	}
 	if r.Scheme != "" && (u.Scheme != r.Scheme || port(u) != r.Port) {
@@ -151,6 +147,25 @@ func (r Rule) matches(u *url.URL, h string) bool {
 	}
 	path := u.Path
 	return r.Path == "" || path == r.Path || strings.HasPrefix(path, r.Path+"/")
+}
+
+func (r Rule) matchesHost(h string) bool {
+	if r.Pattern {
+		return matchHostPattern(r.Host, h)
+	}
+	return h == r.Host || r.Wildcard && strings.HasSuffix(h, "."+r.Host)
+}
+
+// AllowsAuthority checks whether an HTTPS proxy tunnel can carry any path for
+// the requested authority. Full URL scope and exclusions are checked per request.
+func (p Policy) AllowsAuthority(scheme, hostname, port string) bool {
+	hostname = strings.ToLower(strings.TrimSuffix(hostname, "."))
+	for _, r := range p.Include {
+		if r.matchesHost(hostname) && (r.Scheme == "" || r.Scheme == scheme && r.Port == port) {
+			return true
+		}
+	}
+	return false
 }
 
 func hostPattern(raw string) (string, error) {

@@ -152,6 +152,9 @@ func katanaScopeArgs(policy scope.Policy) []string {
 
 func katanaRulePattern(rule scope.Rule) string {
 	host := regexp.QuoteMeta(rule.Host)
+	if rule.Pattern {
+		host = strings.ReplaceAll(host, `\*`, `[a-z0-9-]*`)
+	}
 	if rule.Wildcard {
 		host = `(?:[a-z0-9-]+\.)*` + host
 	}

@@ -358,13 +358,7 @@ func (g *Gateway) connect(w http.ResponseWriter, r *http.Request) {
 	}
 	base := &url.URL{Scheme: "https", Host: net.JoinHostPort(host, port), Path: "/"}
 	// Path-specific scope is checked on each decrypted request below.
-	allowedHost := false
-	for _, rule := range g.engine.policy.Include {
-		if (host == rule.Host || rule.Wildcard && strings.HasSuffix(host, "."+rule.Host)) && (rule.Scheme == "" || rule.Scheme == "https" && rule.Port == port) {
-			allowedHost = true
-		}
-	}
-	if !allowedHost {
+	if !g.engine.policy.AllowsAuthority("https", host, port) {
 		g.issue(base.String(), "CONNECT host outside scope")
 		http.Error(w, "outside scope", 403)
 		return
